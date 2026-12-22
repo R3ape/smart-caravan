@@ -36,15 +36,6 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
           df -h /
 
-      # SCons sucht beim Start nach Fortran-Compilern und laedt dann dafuer Werkzeugmodule.
-      # In der abgespeckten SCons-Fassung 4.11.1 von pioarduino fehlt dafuer FortranCommon
-      # ("ModuleNotFoundError: SCons.Tool.FortranCommon"). Auf dem Mac gibt es keinen
-      # Fortran-Compiler, auf dem Linux-Runner schon - daher faellt es nur dort auf.
-      - name: Fortran-Compiler entfernen (SCons-Werkzeugsuche)
-        run: |
-          sudo rm -f /usr/bin/gfortran* /usr/bin/*-gfortran* /usr/bin/f77 /usr/bin/f95 /usr/bin/g77 /usr/local/bin/gfortran*
-          command -v gfortran || echo "kein gfortran mehr im Pfad"
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -64,15 +55,16 @@ jobs:
         working-directory: sensor-esp
         run: pio run -e esp32dev
 
-      # Der Display-Build startet intern eine zweite PlatformIO-Kopie (pioarduino, 6.2.x).
-      # Weicht deren Version vom gemerkten Stand in .pio-core/appstate.json ab, "aktualisiert"
-      # sie sich beim ersten Lauf und holt ein SCons, mit dem der Build nicht baut
-      # (ModuleNotFoundError: SCons.Tool.FortranCommon). Ein hoher gemerkter Stand
-      # unterdrueckt das; lokal tritt es nicht auf, weil beide Kopien gleich alt sind.
-      - name: Aktualisierung der PlatformIO-Kopie unterbinden
+      # Die pioarduino-Umgebung des Displays (.pio-core/penv) installiert sich "pioarduino>=6.1.19"
+      # aus PyPI. Frisch bekommt man dort 6.2.x, das ein neueres SCons nachlaedt, mit dem der
+      # Build nicht baut (ModuleNotFoundError: SCons.Tool.FortranCommon). Lokal steht seit der
+      # Einrichtung 6.1.19 darin, und die Plattform aktualisiert eine vorhandene Installation nicht.
+      # Deshalb die Umgebung vorab mit genau dieser Version anlegen.
+      - name: pioarduino-Umgebung des Displays auf 6.1.19 festlegen
         run: |
-          mkdir -p display-esp-next/.pio-core
-          echo '{"last_version": "99.0.0"}' > display-esp-next/.pio-core/appstate.json
+          python -m venv display-esp-next/.pio-core/penv
+          display-esp-next/.pio-core/penv/bin/python -m pip install --quiet "pioarduino==6.1.19"
+          display-esp-next/.pio-core/penv/bin/python -c "import platformio; print('penv: pioarduino', platformio.__version__)"
 
       - name: Display bauen (dauert lange)
         working-directory: display-esp-next
