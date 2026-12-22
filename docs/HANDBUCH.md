@@ -201,7 +201,7 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 | Victron Solar (VE.Direct) | Sensor-ESP | UART1, 19200 Bd, nur Empfang | implementiert, **noch nicht am Gerät erprobt** |
 | HX711 Gaswaage | Sensor-ESP | GPIO 34 (DT) / 32 (SCK) | implementiert; am Display kalibrierbar; am Gerät in Betrieb genommen (Wägezellen neu verschaltet) |
 | Mopeka Pro Gassensor | Sensor-ESP | BLE, **nur passives Mitlesen** | implementiert, Hosttest vorhanden, **noch nicht am Gerät mit einem echten Sensor erprobt** |
-| Shelly Landstromzähler | **Display-ESP** | WLAN / HTTP | implementiert, am Gerät erprobt; der Gen1-Faktor stützt sich nur auf die Herstellerdokumentation |
+| Shelly Landstromzähler | **Display-ESP** | WLAN / HTTP | implementiert; am Gerät erprobt mit einem **Shelly Plus 1PM (Gen2)**; der Gen1-Faktor stützt sich nur auf die Herstellerdokumentation |
 | Türkontakt | — | — | **nur vorbereitet**, keine Auswertung |
 
 ## Verfügbare Messwerte
@@ -796,7 +796,7 @@ einzubinden (5 s, 10 s, 20 s, 40 s, 80 s, dann alle 2 Minuten) und läuft ohne K
   Die abgeschätzte kälteste Innenfläche (Faktor 0,3 in `Feuchte.h`) unterstellt ein schlecht
   gedämmtes Fenster — sie ist eine Schätzung, keine Messung.
 - **Shelly Gen1** — der Umrechnungsfaktor stützt sich allein auf die Herstellerdokumentation
-  und ist an keinem Gerät geprüft.
+  und ist an keinem Gerät geprüft. Erprobt ist nur ein Shelly Plus 1PM (Gen2).
 - **Türkontakt** ist nur im Protokoll vorgesehen, es gibt keine Auswertung.
 - **Zweiter Wassertank** (`fill2Percent`) steht im Protokoll, wird aber von keinem Fühler
   befüllt.

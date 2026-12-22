@@ -507,7 +507,7 @@ bringen.
 | **Funkupdate** | Display- und Sensor-Update sind am Gerät erprobt; die Dauer des Sensor-Updates hängt vom Funk ab |
 | **NVS unverschlüsselt** | WLAN-Passwort im Klartext; Flash-Verschlüsselung bewusst nicht aktiviert |
 | **Kopplung ohne Passkey** | „Just Works“: verschlüsselt, aber ein aktiver Angreifer beim allerersten Koppeln wäre nicht erkennbar; neue Displays koppeln nur nach BOOT-Taste am Sensor |
-| **Shelly Gen1** | Umrechnungsfaktor stützt sich allein auf die Herstellerdoku, kein Gen1-Gerät zum Prüfen vorhanden |
+| **Shelly Gen1** | Umrechnungsfaktor stützt sich allein auf die Herstellerdoku, kein Gen1-Gerät zum Prüfen vorhanden; erprobt ist ein Shelly Plus 1PM (Gen2) |
 | **Kondensationswarnung** | braucht einen BME280; mit einem BMP280 fehlt die Luftfeuchte und die Warnung bleibt stumm |
 | Betriebssystem | nur unter macOS erprobt |
 

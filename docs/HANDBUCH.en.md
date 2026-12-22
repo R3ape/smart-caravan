@@ -201,7 +201,7 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 | Victron solar (VE.Direct) | sensor ESP | UART1, 19200 baud, receive only | implemented, **not yet tried on the device** |
 | HX711 gas scale | sensor ESP | GPIO 34 (DT) / 32 (SCK) | implemented; calibratable on the display; in use on the device (load cells rewired) |
 | Mopeka Pro gas sensor | sensor ESP | BLE, **passive listening only** | implemented, host test available, **not yet tried on the device with a real sensor** |
-| Shelly shore-power meter | **display ESP** | Wi-Fi / HTTP | implemented, tried on the device; the Gen1 factor rests only on the manufacturer's documentation |
+| Shelly shore-power meter | **display ESP** | Wi-Fi / HTTP | implemented; tried on the device with a **Shelly Plus 1PM (Gen2)**; the Gen1 factor rests only on the manufacturer's documentation |
 | Door contact | — | — | **only prepared**, no evaluation |
 
 ## Available measurements
@@ -791,7 +791,7 @@ After a card error the display tries to mount the card again at growing interval
   The estimated coldest interior surface (factor 0.3 in `Feuchte.h`) assumes a poorly
   insulated window; it is an estimate, not a measurement.
 - **Shelly Gen1**: the conversion factor rests solely on the manufacturer's documentation
-  and is not verified on any device.
+  and is not verified on any device. Only a Shelly Plus 1PM (Gen2) has been tried.
 - **Door contact** is only provided for in the protocol; there is no evaluation.
 - **Second water tank** (`fill2Percent`) is in the protocol but is filled by no sensor.
 - **Wireless updates** are proven on the devices (display and sensor); how long the sensor update takes over BLE

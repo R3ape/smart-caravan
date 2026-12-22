@@ -503,7 +503,7 @@ With a boot loop the device can be brought into download mode with **BOOT + RESE
 | **Wireless update** | display and sensor updates are proven on the device; the duration of the sensor update depends on the radio |
 | **NVS unencrypted** | Wi-Fi password in plain text; flash encryption deliberately not enabled |
 | **Pairing without a passkey** | "Just Works": encrypted, but an active attacker at the very first pairing would not be noticed; new displays pair only after the BOOT button on the sensor |
-| **Shelly Gen1** | conversion factor rests solely on the manufacturer's documentation, no Gen1 device available to check |
+| **Shelly Gen1** | conversion factor rests solely on the manufacturer's documentation, no Gen1 device available to check; a Shelly Plus 1PM (Gen2) has been tried |
 | **Condensation warning** | needs a BME280; with a BMP280 the humidity is missing and the warning stays silent |
 | Operating system | tested on macOS only |
 
