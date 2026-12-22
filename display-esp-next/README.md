@@ -4,7 +4,7 @@
 
 Bedien- und Anzeigefirmware für das **Waveshare ESP32-S3-Touch-LCD-7B**, quer oder hochkant. Der Sensor muss zur
 Fassung **1.17.x** passen: das BLE-Protokoll ist **10**, bei einer Änderung also **beide** Geräte aufspielen. Das
-Zusammenspiel der Geräte beschreibt das [Haupt-README](../README.md), Hardware, Pins und Schnittstellen die
+Zusammenspiel der Geräte beschreibt das [Handbuch](../docs/HANDBUCH.md), Hardware, Pins und Schnittstellen die
 [Gerätedokumentation](docs/GERAET.md).
 
 ## Funktionen

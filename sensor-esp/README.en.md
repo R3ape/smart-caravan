@@ -2,7 +2,7 @@
 
 [Deutsch](README.md) · **English**
 
-Acquisition unit of the [Smart Caravan system](../README.en.md). This device reads all
+Acquisition unit of the [Smart Caravan system](../docs/HANDBUCH.en.md). This device reads all
 sensors and third-party devices, checks the values for plausibility and sends them once per
 second over Bluetooth to the [display ESP](../display-esp-next/README.en.md).
 
@@ -528,6 +528,6 @@ A single failed sensor therefore **never** takes down the whole device.
 
 ## Related documentation
 
-- [Overall system and getting-started guide](../README.en.md)
+- [Overall system and getting-started guide](../docs/HANDBUCH.en.md)
 - [Display ESP](../display-esp-next/README.en.md)
 - [Circuit diagram of the sensors](schaltplan.svg)

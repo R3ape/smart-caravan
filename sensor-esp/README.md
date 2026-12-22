@@ -2,7 +2,7 @@
 
 **Deutsch** · [English](README.en.md)
 
-Erfassungseinheit des [Smart-Caravan-Systems](../README.md). Dieses Gerät liest alle
+Erfassungseinheit des [Smart-Caravan-Systems](../docs/HANDBUCH.md). Dieses Gerät liest alle
 Messfühler und Fremdgeräte aus, prüft die Werte auf Plausibilität und schickt sie im
 Sekundentakt über Bluetooth an den [Display-ESP](../display-esp-next/README.md).
 
@@ -531,6 +531,6 @@ Ein einzelner ausgefallener Fühler legt also **nie** das ganze Gerät lahm.
 
 ## Verwandte Dokumentation
 
-- [Gesamtsystem und Einsteigeranleitung](../README.md)
+- [Gesamtsystem und Einsteigeranleitung](../docs/HANDBUCH.md)
 - [Display-ESP](../display-esp-next/README.md)
 - [Schaltplan der Messfühler](schaltplan.svg)

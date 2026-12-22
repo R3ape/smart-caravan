@@ -4,7 +4,7 @@
 
 Operating and display firmware for the **Waveshare ESP32-S3-Touch-LCD-7B**, landscape or portrait. The sensor must match
 version **1.17.x**: the BLE protocol is **10**, so after a change **both** devices have to be flashed. How the
-devices work together is described in the [main README](../README.en.md); hardware, pins and interfaces in the
+devices work together is described in the [manual](../docs/HANDBUCH.en.md); hardware, pins and interfaces in the
 [device documentation](docs/GERAET.en.md).
 
 ## Features

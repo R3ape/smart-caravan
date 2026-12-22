@@ -2,7 +2,7 @@
 
 [Deutsch](GERAET.md) · **English**
 
-Operating and display unit of the [Smart Caravan system](../../README.en.md). This device shows the
+Operating and display unit of the [Smart Caravan system](../../docs/HANDBUCH.en.md). This device shows the
 measurements, is operated by touch, runs the own access point with a web interface and
 writes the measurement log to the microSD card.
 
@@ -511,5 +511,5 @@ With a boot loop the device can be brought into download mode with **BOOT + RESE
 
 ## Related documentation
 
-- [Overall system and getting-started guide](../../README.en.md)
+- [Overall system and getting-started guide](../../docs/HANDBUCH.en.md)
 - [Sensor ESP](../../sensor-esp/README.en.md)

@@ -2,7 +2,7 @@
 
 **Deutsch** · [English](GERAET.en.md)
 
-Bedien- und Anzeigeeinheit des [Smart-Caravan-Systems](../../README.md). Dieses Gerät zeigt die
+Bedien- und Anzeigeeinheit des [Smart-Caravan-Systems](../../docs/HANDBUCH.md). Dieses Gerät zeigt die
 Messwerte an, bedient sich über Touch, betreibt den eigenen Access Point mit Weboberfläche und
 schreibt das Messwertprotokoll auf die microSD-Karte.
 
@@ -515,6 +515,6 @@ bringen.
 
 ## Verwandte Dokumentation
 
-- [Gesamtsystem und Einsteigeranleitung](../../README.md)
+- [Gesamtsystem und Einsteigeranleitung](../../docs/HANDBUCH.md)
 - [Sensor-ESP](../../sensor-esp/README.md)
-- [Aufspielen beider Geräte](../../README.md#komplettanleitung-von-null-bis-zum-laufenden-system)
+- [Aufspielen beider Geräte](../../docs/HANDBUCH.md#komplettanleitung-von-null-bis-zum-laufenden-system)
