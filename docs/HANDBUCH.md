@@ -195,10 +195,10 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 | BNO055 **oder** BNO08x Lagesensor | Sensor-ESP | I²C, `0x28`/`0x29` bzw. `0x4A`/`0x4B` | implementiert; der Baustein wird beim Start selbst erkannt |
 | BME280 **oder** BMP280 Klimasensor | Sensor-ESP | I²C, `0x76` oder `0x77` | implementiert; der Baustein wird beim Start selbst erkannt. Ein BMP280 hat **keinen Feuchtefühler** |
 | DS18B20 (2 Stück) | Sensor-ESP | OneWire, GPIO 27 | implementiert; Zuordnung Außen/Vorzelt **am Display**, im Sensorspeicher abgelegt |
-| A02YYUW Ultraschall | Sensor-ESP | UART2, 9600 Bd | implementiert |
+| A02YYUW Ultraschall | Sensor-ESP | UART2, 9600 Bd | implementiert und am Gerät in Betrieb; der Füllstand wird **nicht immer richtig erkannt**, ein Umbau auf einen Lasersensor wird erwogen |
 | JBD-BMS | Sensor-ESP | BLE (Client) | implementiert |
-| Victron Solar (Instant Readout) | Sensor-ESP | BLE (passiv mitlesend) | implementiert |
-| Victron Solar (VE.Direct) | Sensor-ESP | UART1, 19200 Bd, nur Empfang | implementiert |
+| Victron Solar (Instant Readout) | Sensor-ESP | BLE (passiv mitlesend) | implementiert, **noch nicht am Gerät erprobt** |
+| Victron Solar (VE.Direct) | Sensor-ESP | UART1, 19200 Bd, nur Empfang | implementiert, **noch nicht am Gerät erprobt** |
 | HX711 Gaswaage | Sensor-ESP | GPIO 34 (DT) / 32 (SCK) | implementiert; am Display kalibrierbar; am Gerät in Betrieb genommen (Wägezellen neu verschaltet) |
 | Mopeka Pro Gassensor | Sensor-ESP | BLE, **nur passives Mitlesen** | implementiert, Hosttest vorhanden, **noch nicht am Gerät mit einem echten Sensor erprobt** |
 | Shelly Landstromzähler | **Display-ESP** | WLAN / HTTP | implementiert; Gen1-Faktor ungeprüft |
@@ -806,6 +806,10 @@ einzubinden (5 s, 10 s, 20 s, 40 s, 80 s, dann alle 2 Minuten) und läuft ohne K
   muss das Display neu mit dem Sensor gekoppelt werden (alte Bindungen gelten nicht mehr).
 - **Sonnenstand-Abdunkeln** rechnet mit der fest eingestellten Zeitzone (Mitteleuropa mit Sommerzeit); Gegenden in anderen
   Zeitzonen fehlen in der Liste. Die Abweichung der Rechnung liegt bei ein bis zwei Minuten.
+- **Noch nicht am Gerät erprobt:** der Mopeka-Gassensor und die Victron-Anbindung (Bluetooth wie VE.Direct). Sie sind
+  programmiert und, soweit möglich, am Rechner geprüft, können aber Fehler oder Komplikationen zeigen.
+- **Frischwasser:** Der Ultraschallsensor läuft, erkennt den Füllstand aber nicht immer richtig. Ein Umbau auf einen
+  Lasersensor wird erwogen.
 - **Gas-Reichweite** beruht erst nach etwa einem Tag Laufzeit auf dem gemessenen Verbrauch; der Verlauf der letzten 24 Stunden
   liegt nur im Arbeitsspeicher und beginnt nach einem Neustart neu.
 - **Sprachen:** Die Schrift der Anzeige kennt keine ë, é und ï. Wo eine Übersetzung fehlt, erscheint der deutsche Text.

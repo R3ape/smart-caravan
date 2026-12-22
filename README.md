@@ -59,6 +59,23 @@ Welcher Fühler an welchen Anschluss kommt, zeigen der [Schaltplan](sensor-esp/s
 > **Sicherheit:** Vor jedem Anschließen die Spannung abschalten. Die Anschlüsse der ESP32 vertragen nur **3,3 Volt**.
 > Arbeiten an Gasanlage und Bordnetz gehören in kundige Hände.
 
+## Was ist schon getestet?
+
+Das meiste läuft am echten Gerät. Einiges ist noch nicht ausprobiert oder hat bekannte Schwächen. Hier der ehrliche Stand:
+
+| Funktion | Stand |
+|---|---|
+| Neigung und Nivellieren, Temperatur und Klima, Batterie (JBD), Landstrom (Shelly), Verlauf auf der Karte, WLAN und Weboberfläche, Funkupdate, Kopplung, Sprachen, Hoch- und Querformat, Dimmen nach Sonnenstand | **Am Gerät erprobt** |
+| Gas mit Waage (HX711) | **Am Gerät erprobt** |
+| Frischwasser (Ultraschallsensor) | **Läuft, aber mit Einschränkung:** der Füllstand wird nicht immer richtig erkannt. Ein Umbau auf einen Lasersensor wird erwogen |
+| Gas mit Mopeka-Sensor | **Noch nicht getestet** (der Sensor fehlt noch). Die Berechnung ist am Rechner geprüft, am Gerät noch nicht |
+| Victron-Solarregler über Bluetooth | **Noch nicht getestet** |
+| Victron-Solarregler über Kabel (VE.Direct) | **Noch nicht getestet** |
+| Shelly der ersten Generation | **Umrechnung ungeprüft** |
+| Türkontakt | **Nur vorbereitet**, ohne Funktion |
+
+Was als „noch nicht getestet“ steht, ist programmiert, kann aber Fehler oder Komplikationen zeigen. Melde sie gern.
+
 ## Anleitung
 
 ### 1. Teile anschließen

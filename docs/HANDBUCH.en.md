@@ -195,10 +195,10 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 | BNO055 **or** BNO08x orientation sensor | sensor ESP | I²C, `0x28`/`0x29` or `0x4A`/`0x4B` | implemented; the chip is detected automatically at start |
 | BME280 **or** BMP280 climate sensor | sensor ESP | I²C, `0x76` or `0x77` | implemented; the chip is detected automatically at start. A BMP280 has **no humidity sensor** |
 | DS18B20 (2 units) | sensor ESP | OneWire, GPIO 27 | implemented; outside/awning assignment **on the display**, stored in the sensor's memory |
-| A02YYUW ultrasonic | sensor ESP | UART2, 9600 baud | implemented |
+| A02YYUW ultrasonic | sensor ESP | UART2, 9600 baud | implemented and in use on the device; the level is **not always detected correctly**, switching to a laser sensor is being considered |
 | JBD BMS | sensor ESP | BLE (client) | implemented |
-| Victron solar (Instant Readout) | sensor ESP | BLE (passive listening) | implemented |
-| Victron solar (VE.Direct) | sensor ESP | UART1, 19200 baud, receive only | implemented |
+| Victron solar (Instant Readout) | sensor ESP | BLE (passive listening) | implemented, **not yet tried on the device** |
+| Victron solar (VE.Direct) | sensor ESP | UART1, 19200 baud, receive only | implemented, **not yet tried on the device** |
 | HX711 gas scale | sensor ESP | GPIO 34 (DT) / 32 (SCK) | implemented; calibratable on the display; in use on the device (load cells rewired) |
 | Mopeka Pro gas sensor | sensor ESP | BLE, **passive listening only** | implemented, host test available, **not yet tried on the device with a real sensor** |
 | Shelly shore-power meter | **display ESP** | Wi-Fi / HTTP | implemented; Gen1 factor unverified |
@@ -800,6 +800,10 @@ After a card error the display tries to mount the card again at growing interval
   paired with the sensor again (old bonds no longer apply).
 - **Sun-based dimming** calculates with the fixed configured time zone (Central Europe with daylight saving); regions in other
   time zones are missing from the list. The deviation of the calculation is one to two minutes.
+- **Not yet tried on the device:** the Mopeka gas sensor and the Victron connection (Bluetooth as well as VE.Direct). They
+  are programmed and, as far as possible, checked on a computer, but may show errors or complications.
+- **Fresh water:** The ultrasonic sensor works but does not always detect the level correctly. Switching to a laser
+  sensor is being considered.
 - **Gas range** is based on measured consumption only after about a day of running; the history of the last 24 hours
   lives only in working memory and starts again after a restart.
 - **Languages:** the display font has no ë, é and ï. Where a translation is missing, the German text appears.

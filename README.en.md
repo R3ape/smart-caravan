@@ -58,6 +58,23 @@ Which sensor goes to which connection is shown by the [circuit diagram](sensor-e
 > **Safety:** switch the power off before connecting anything. The ESP32 connections tolerate only **3.3 volts**.
 > Work on the gas system and the on-board electrics belongs in competent hands.
 
+## What has been tested?
+
+Most of it runs on the real device. Some parts have not been tried yet or have known weaknesses. The honest status:
+
+| Function | Status |
+|---|---|
+| Tilt and levelling, temperature and climate, battery (JBD), shore power (Shelly), history on the card, Wi-Fi and web interface, wireless update, pairing, languages, portrait and landscape, dimming by sun position | **Tried on the device** |
+| Gas with scale (HX711) | **Tried on the device** |
+| Fresh water (ultrasonic sensor) | **Works, with a limitation:** the level is not always detected correctly. Switching to a laser sensor is being considered |
+| Gas with Mopeka sensor | **Not tested yet** (the sensor is still missing). The calculation is checked on a computer, not on the device |
+| Victron solar charger over Bluetooth | **Not tested yet** |
+| Victron solar charger over cable (VE.Direct) | **Not tested yet** |
+| First-generation Shelly | **Conversion unchecked** |
+| Door contact | **Prepared only**, no function |
+
+Anything listed as "not tested yet" is programmed but may show errors or complications. Please report them.
+
 ## Guide
 
 ### 1. Connect the parts
