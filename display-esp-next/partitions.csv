@@ -1,0 +1,12 @@
+# INAKTIV - altes 8-MB-Layout, wird von KEINEM Environment verwendet.
+# Aktiv ist partitions16.csv (16 MB), siehe board_build.partitions in
+# platformio.ini. Diese Datei bleibt nur als Referenz fuer Geraete mit
+# 8 MB Flash liegen - NICHT zum Flashen des 7B verwenden.
+# Name,     Type, SubType, Offset,   Size,     Flags
+nvs,        data, nvs,     0x9000,   0x5000,
+otadata,    data, ota,     0xe000,   0x2000,
+app0,       app,  ota_0,   0x10000,  0x280000,
+app1,       app,  ota_1,   0x290000, 0x280000,
+littlefs,   data, spiffs,  0x510000, 0x2E0000,
+coredump,   data, coredump,0x7F0000, 0x10000,
+

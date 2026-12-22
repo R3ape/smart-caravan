@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Caravan – Web-Flasher</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0f1419; color: #e6edf3; font: 16px/1.55 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 60px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 30px 0 8px; }
+  .karte { background: #161d26; border: 1px solid #2a3441; border-radius: 12px; padding: 16px 18px; margin: 14px 0; }
+  .karte h3 { margin: 0 0 4px; font-size: 1.05rem; }
+  .klein { color: #9aa7b4; font-size: .9rem; }
+  .warn { border-left: 4px solid #d29922; padding: 8px 12px; background: #1d1a10; border-radius: 6px; margin: 12px 0; }
+  code { background: #1e2733; padding: 1px 5px; border-radius: 4px; }
+  a { color: #58a6ff; }
+  .sprache { float: right; }
+  .sprache button { background: #1e2733; color: inherit; border: 1px solid #2a3441; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  [data-l] { display: none; }
+  html[lang="de"] [data-l="de"], html[lang="en"] [data-l="en"] { display: block; }
+  html[lang="de"] span[data-l="de"], html[lang="en"] span[data-l="en"] { display: inline; }
+  esp-web-install-button button { background: #238636; color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; font-size: 1rem; cursor: pointer; }
+</style>
+<script type="module" src="esp-web-tools/install-button.js"></script>
+</head>
+<body>
+<main>
+  <div class="sprache"><button onclick="document.documentElement.lang='de'">DE</button> <button onclick="document.documentElement.lang='en'">EN</button></div>
+  <h1>Smart Caravan – Web-Flasher</h1>
+
+  <div data-l="de">
+    <p class="klein">Spielt die fertige, offizielle Firmware per USB direkt aus dem Browser auf das Gerät – ohne Entwicklungsumgebung.</p>
+  </div>
+  <div data-l="en">
+    <p class="klein">Installs the official, prebuilt firmware over USB straight from the browser – no development environment needed.</p>
+  </div>
+
+  <div class="karte">
+    <h3>Sensor-ESP</h3>
+    <p class="klein"><span data-l="de">Klassischer ESP32 (<code>esp32dev</code>), sitzt im Wohnwagen bei den Sensoren.</span><span data-l="en">Classic ESP32 (<code>esp32dev</code>), sits in the caravan next to the sensors.</span></p>
+    <esp-web-install-button manifest="manifest-sensor.json">
+      <span slot="unsupported"><span data-l="de">Dieser Browser kann nicht per USB flashen. Bitte Chrome oder Edge am Computer verwenden.</span><span data-l="en">This browser cannot flash over USB. Please use Chrome or Edge on a computer.</span></span>
+    </esp-web-install-button>
+  </div>
+
+  <div class="karte">
+    <h3>Display (Cockpit)</h3>
+    <p class="klein"><span data-l="de">Waveshare ESP32-S3-Touch-LCD-7B, spielt auch das Startbild mit auf.</span><span data-l="en">Waveshare ESP32-S3-Touch-LCD-7B, also installs the boot image.</span></p>
+    <esp-web-install-button manifest="manifest-display.json">
+      <span slot="unsupported"><span data-l="de">Dieser Browser kann nicht per USB flashen. Bitte Chrome oder Edge am Computer verwenden.</span><span data-l="en">This browser cannot flash over USB. Please use Chrome or Edge on a computer.</span></span>
+    </esp-web-install-button>
+  </div>
+
+  <div data-l="de">
+    <h2>Vor dem Start</h2>
+    <ul>
+      <li>Chrome oder Edge am Computer, Gerät per USB-Datenkabel verbinden.</li>
+      <li>Klappt die Verbindung nicht, beim Einstecken die <b>BOOT</b>-Taste des Geräts gedrückt halten.</li>
+      <li>Ein Neuaufspielen setzt die Einstellungen nicht zurück, außer man wählt „Löschen“.</li>
+    </ul>
+    <div class="warn"><b>Danach unbedingt ändern:</b> Das WLAN-Passwort des Display-Zugangspunkts ist ab Werk <code>change-me</code> und damit für alle gleich. Im Einrichtungsassistenten ein eigenes Passwort setzen.</div>
+    <h2>Kopplung</h2>
+    <p>Display und Sensor koppeln sich beim ersten Start von selbst. Ist der Sensor schon mit einem anderen Display gekoppelt (z. B. nach einem Tausch), am Sensor die <b>BOOT</b>-Taste drücken – das öffnet fünf Minuten lang die Kopplung.</p>
+    <h2>Nur offizielle Dateien</h2>
+    <p>Diese Seite spielt ausschließlich die hier hinterlegten Dateien ein und bietet keinen Datei-Upload an. Spätere Updates laufen über das Funkupdate des Displays; es nimmt nur Pakete (<code>.scu</code>) an, die mit dem Schlüssel des Projekts signiert sind. Prüfsummen und die rohen Firmware-Dateien stehen in den <a href="https://github.com/R3ape/smart-caravan/releases">Releases</a>.</p>
+  </div>
+
+  <div data-l="en">
+    <h2>Before you start</h2>
+    <ul>
+      <li>Chrome or Edge on a computer; connect the device with a USB data cable.</li>
+      <li>If it does not connect, hold the device's <b>BOOT</b> button while plugging it in.</li>
+      <li>Reinstalling does not reset the settings unless you choose "erase".</li>
+    </ul>
+    <div class="warn"><b>Change this afterwards:</b> the Wi-Fi password of the display's access point is <code>change-me</code> from the factory, i.e. the same for everybody. Set your own in the setup wizard.</div>
+    <h2>Pairing</h2>
+    <p>Display and sensor pair by themselves on first start. If the sensor is already paired with another display (e.g. after a replacement), press the <b>BOOT</b> button on the sensor – that opens pairing for five minutes.</p>
+    <h2>Official files only</h2>
+    <p>This page installs only the files stored here and offers no file upload. Later updates go through the display's wireless update, which accepts only packages (<code>.scu</code>) signed with the project's key. Checksums and the raw firmware files are in the <a href="https://github.com/R3ape/smart-caravan/releases">releases</a>.</p>
+  </div>
+
+  <p class="klein"><a href="https://github.com/R3ape/smart-caravan">GitHub</a> · MIT</p>
+</main>
+</body>
+</html>

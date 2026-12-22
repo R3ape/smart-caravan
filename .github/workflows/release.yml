@@ -1,0 +1,109 @@
+name: Release
+
+# Wird durch ein Versions-Tag ausgeloest (z. B. v1.48.0) oder von Hand gestartet.
+# Baut beide Firmwares aus dem Quelltext, stellt den Web-Flasher zusammen,
+# legt die rohen Firmware-Dateien samt Pruefsummen in ein GitHub-Release und
+# veroeffentlicht den Web-Flasher auf GitHub Pages.
+#
+# Der Update-Schluessel zum Signieren von Funkupdate-Paketen (.scu) liegt NICHT
+# in GitHub. Pakete werden lokal mit dem Signierwerkzeug des Autors aus den
+# rohen Firmware-Dateien dieses Releases erzeugt und per Hand ans Release gehaengt.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  bauen:
+    name: Firmware bauen und Web-Flasher zusammenstellen
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Platz schaffen (Display-Build braucht mehrere GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Werkzeuge
+        run: |
+          sudo apt-get update && sudo apt-get install -y clang
+          pip install platformio
+
+      - name: Hosttests
+        run: ./tests/run.sh
+
+      - name: Sensor bauen
+        working-directory: sensor-esp
+        run: pio run -e esp32dev
+
+      - name: Display bauen (dauert lange)
+        working-directory: display-esp-next
+        run: pio run -e waveshare_7
+
+      - name: Display-Dateisystem (Startbild) bauen
+        working-directory: display-esp-next
+        run: pio run -e waveshare_7 -t buildfs
+
+      - name: Web-Flasher zusammenstellen
+        run: python3 scripts/build_site.py site
+
+      - name: ESP Web Tools einbinden (keine Fremdquelle zur Laufzeit)
+        run: |
+          npm install --prefix _npm esp-web-tools@10
+          mkdir -p site/esp-web-tools
+          cp -r _npm/node_modules/esp-web-tools/dist/web/. site/esp-web-tools/
+          cp _npm/node_modules/esp-web-tools/LICENSE site/esp-web-tools/LICENSE
+          test -f site/esp-web-tools/install-button.js
+          cp web/index.html site/index.html
+
+      - name: Inhalt der Seite
+        run: find site -type f | sort | head -80
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-release
+          path: site/release/*
+
+      - name: GitHub-Release anlegen
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" site/release/* \
+            --title "$TAG" \
+            --notes "Rohe Firmware-Dateien (zum Signieren von Funkupdate-Paketen) und SHA256SUMS. Den Web-Flasher gibt es auf der GitHub-Pages-Seite dieser Repo."
+
+  seite:
+    name: Web-Flasher veroeffentlichen
+    needs: bauen
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,479 @@
+#pragma once
+#include <Arduino.h>
+
+// Einstellungsseite der eigenstaendigen Cockpit-Weboberflaeche.
+// Nutzt dieselben gesicherten API-Endpunkte wie die Bestands-Firmware.
+static const char CONFIG_WEB_PAGE[] PROGMEM = R"CFGPAGE(<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smart Caravan Konfiguration</title>
+<script src="/i18n.js"></script>
+<style>
+:root{color-scheme:light;--bg:#edf2ed;--panel:#fbfcf9;--panel2:#f0f5ef;--line:#d9e5da;--txt:#19312b;--muted:#64766d;
+--cyan:#176a50;--blue:#3474a0;--green:#176a50;--amber:#a76626;--red:#b74d42}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.top{background:#123a32;color:#f5fbf5;padding:16px max(18px,calc((100vw - 1080px)/2)) 0;position:sticky;top:0;z-index:5}
+.top h1{margin:0;font-size:18px;letter-spacing:-.04em}
+.top a{display:inline-block;color:#d0e4d8;font-size:13px;font-weight:650;text-decoration:none;padding:10px 15px;min-height:43px;border-radius:9px 9px 0 0}.top a.active{background:var(--bg);color:var(--txt)}
+.wrap{max-width:1080px;margin:0 auto;padding:22px 18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:15px}.card:first-child{grid-column:1/-1}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.card>summary{list-style:none;cursor:pointer;padding:15px 16px;font-size:16px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.card>summary::-webkit-details-marker{display:none}
+.card>summary::after{content:"\25be";color:var(--muted)}
+.card[open]>summary::after{content:"\25b4"}
+.body{padding:0 16px 16px}
+.hint{color:var(--muted);font-size:13px;margin:2px 0 10px}
+label.f{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input[type=text],input[type=password],input[type=number],select{width:100%;padding:12px;border-radius:10px;
+border:1px solid var(--line);background:#fff;color:var(--txt);font-size:16px}
+input[type=range]{width:100%}
+.btn{appearance:none;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--txt);font-size:14px;font-weight:700;padding:12px 14px;cursor:pointer;margin-top:10px}
+.btn:active{filter:brightness(.96)}.btn.cyan{background:var(--cyan);color:#fff;border-color:var(--cyan)}.btn.sm{padding:9px 12px;font-size:14px;margin-top:0}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+.msg{font-size:13px;margin-top:8px;min-height:16px}.msg.ok{color:var(--green)}.msg.err{color:var(--red)}
+.list{margin-top:8px;display:grid;gap:6px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
+.item small{color:var(--muted)}
+.pill{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--panel2);color:var(--muted)}
+.pill.on{background:#dceee2;color:var(--green)}.pill.off{background:#f6e2df;color:var(--red)}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:7px 0;border-bottom:1px solid var(--line)}
+.sw{display:flex;align-items:center;gap:10px;font-size:15px;margin-top:12px}
+.sw input{width:24px;height:24px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mods label{display:flex;align-items:center;gap:8px;font-size:14px;padding:6px 0}
+.mods input{width:22px;height:22px}
+b.val{color:var(--cyan)}
+.hist-tools{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}.hist-tools .btn{margin:0;flex:1;min-width:90px}.hist-tools .selected{background:var(--cyan);border-color:var(--cyan);color:#fff}
+.hist-plot{width:100%;height:210px;display:block;background:#f1f6f1;border:1px solid var(--line);border-radius:12px}.hist-legend{color:var(--muted);font-size:12px;margin-top:8px}
+@media(max-width:760px){.wrap{grid-template-columns:1fr}.card:first-child{grid-column:auto}.top{padding-left:18px;padding-right:18px}}
+</style></head>
+<body>
+<div class="top"><h1>Smart Caravan · Web-Konsole</h1><nav aria-label="Bereiche"><a href="/waage">Wasserwaage</a><a href="#historyCard">Verlauf</a><a class="active" href="/konfig">Einstellungen &amp; Geräte</a></nav></div>
+<div class="wrap">
+
+<details class="card" open><summary>Status</summary><div class="body">
+  <div class="kv"><span>Sensor-Hub</span><span id="stSensor" class="pill">?</span></div>
+  <div class="kv"><span>Externes WLAN</span><span id="stWifi" class="pill">?</span></div>
+  <div class="kv"><span>Landstrom (Shelly)</span><span id="stShore" class="pill">?</span></div>
+  <div class="kv"><span>Firmware Display / Sensor</span><span id="stFw" class="val">?</span></div>
+  <div class="kv" style="border:0"><span>Uptime / Heap</span><span id="stSys" class="val">?</span></div>
+</div></details>
+
+<details class="card"><summary>Sensor-Hub (BLE)</summary><div class="body">
+  <p class="hint">Display mit dem Sensor-ESP koppeln.</p>
+  <button class="btn cyan" onclick="bleScan()">Ger&auml;te suchen</button>
+  <div id="bleList" class="list"></div><div id="bleMsg" class="msg"></div>
+</div></details>
+
+<details class="card"><summary>Batterie (JBD-BMS) &amp; Victron</summary><div class="body">
+  <p class="hint">Geraete am Sensor-ESP koppeln (Suche laeuft dort).</p>
+  <div class="row"><button class="btn cyan" onclick="devScan(0)">BMS suchen</button>
+    <button class="btn cyan" onclick="devScan(1)">Victron suchen</button></div>
+  <div id="devList" class="list"></div>
+  <label class="f">Victron Instant-Readout Schl&uuml;ssel (32 Hex)</label>
+  <input type="text" id="vicKey" maxlength="32" placeholder="AA11...">
+  <button class="btn sm" onclick="saveVicKey()">Schl&uuml;ssel speichern</button>
+  <label class="f">Victron-Quelle</label>
+  <select id="vicPrio" onchange="saveVicPrio()"><option value="0">Auto</option><option value="1">VE.Direct</option><option value="2">BLE</option></select>
+  <div id="devMsg" class="msg"></div>
+</div></details>
+
+<details class="card"><summary>Sensoren / Module</summary><div class="body">
+  <p class="hint">Nur aktivieren, was verbaut ist. Deaktivierte Module werden nicht abgefragt.</p>
+  <div class="mods grid2" id="mods"></div>
+  <button class="btn" onclick="saveMods()">Module speichern</button><div id="modMsg" class="msg"></div>
+</div></details>
+
+<details class="card"><summary>WLAN</summary><div class="body">
+  <label class="f">Eigener Access Point &ndash; Name (SSID)</label><input type="text" id="apSsid" maxlength="32">
+  <label class="f">AP-Passwort (leer = unver&auml;ndert, sonst 8&ndash;63 Zeichen)</label><input type="password" id="apPass">
+  <button class="btn" onclick="saveAp()">Access Point speichern</button>
+  <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+  <label class="f">Externes WLAN</label>
+  <button class="btn cyan sm" onclick="wifiScan()">Netze suchen</button>
+  <button class="btn sm" onclick="wifiDisconnect()">Externes WLAN trennen</button>
+  <div id="wifiList" class="list"></div><div id="apMsg" class="msg"></div>
+</div></details>
+
+<details class="card"><summary>Frischwassertank</summary><div class="body">
+  <div class="kv"><span>Aktuell gemessener Abstand</span><b class="val" id="wDist">-- mm</b></div>
+  <div class="kv" style="border:0"><span>F&uuml;llstand</span><b class="val" id="wFill">--</b></div>
+  <label class="f">Tankvolumen (Liter)</label><input type="number" id="tankCap" min="5" max="1000">
+  <div class="row" style="margin-top:10px">
+    <button class="btn cyan sm" onclick="capLeer()">Leer messen</button>
+    <button class="btn cyan sm" onclick="capVoll()">Voll messen</button></div>
+  <div class="kv" style="margin-top:8px"><span>Leerpunkt</span><b class="val" id="tEmpty">-- mm</b></div>
+  <div class="kv" style="border:0"><span>Vollpunkt</span><b class="val" id="tFull">-- mm</b></div>
+  <button class="btn" onclick="saveTank()">Tank speichern</button><div id="tankMsg" class="msg"></div>
+</div></details>
+
+<details class="card" id="level"><summary>Wasserwaage (Fahrzeugma&szlig;e)</summary><div class="body">
+  <label class="f">Fahrzeugbreite &ndash; Spurweite (mm)</label><input type="number" id="vWidth" min="1000" max="4000">
+  <label class="f">Fahrzeugl&auml;nge &ndash; Achse bis St&uuml;tzrad (mm)</label><input type="number" id="vLen" min="1000" max="20000">
+  <button class="btn" onclick="saveLevel()">Ma&szlig;e speichern</button>
+  <button class="btn cyan" onclick="zeroLevel()">Aktuelle Position als Nullpunkt</button>
+  <div id="lvlMsg" class="msg"></div>
+</div></details>
+
+<details class="card"><summary>Gas</summary><div class="body">
+  <div class="kv" style="border:0"><span>Aktuell</span><b class="val" id="gasNow">--</b></div>
+  <label class="f">Quelle</label>
+  <select id="gasSrc" onchange="gasSource()"><option value="off">Aus</option><option value="hx711">Waage</option><option value="mopeka">Mopeka (Funk)</option></select>
+  <div id="mopBox" style="display:none">
+    <div class="kv"><span>F&uuml;llh&ouml;he</span><b class="val" id="mopH">--</b></div>
+    <div class="kv"><span>Temperatur</span><b class="val" id="mopT">--</b></div>
+    <div class="kv"><span>Sensorbatterie</span><b class="val" id="mopB">--</b></div>
+    <div class="kv"><span>Qualit&auml;t / Empfang</span><b class="val" id="mopQ">--</b></div>
+    <p class="hint">Der Sensor wird am Display ausgew&auml;hlt (Einstellungen &rarr; Gas). Die Messung ist nur auf wenige Prozent genau.</p>
+    <label class="f">F&uuml;llgewicht (kg)</label><input type="number" id="mopFill" step="0.5" placeholder="z.B. 11">
+    <label class="f">H&ouml;he leer (mm)</label><input type="number" id="mopEmpty" step="1">
+    <label class="f">H&ouml;he voll (mm)</label><input type="number" id="mopFull" step="1">
+    <button class="btn cyan sm" onclick="mopMark('empty')">Jetzt als LEER</button>
+    <button class="btn cyan sm" onclick="mopMark('full')">Jetzt als VOLL</button>
+    <button class="btn" onclick="mopSave()">Speichern</button>
+  </div>
+  <div id="hxBox">
+  <p class="hint">1. Leere Waage &rarr; Tara. 2. Flaschen-Leergewicht eintragen + Gr&ouml;&szlig;e w&auml;hlen &rarr; Speichern.</p>
+  <button class="btn cyan sm" onclick="gasTare()">Waage leeren (Tara)</button>
+  <label class="f">Flaschen-Leergewicht (kg)</label><input type="number" id="gasTareKg" step="0.1" placeholder="z.B. 11.3">
+  <label class="f">Flaschengr&ouml;&szlig;e</label>
+  <select id="gasCap"><option value="11">11 kg</option><option value="5">5 kg</option><option value="33">33 kg</option></select>
+  <button class="btn" onclick="gasSave()">Gasflasche speichern</button>
+  </div>
+  <div id="gasMsg" class="msg"></div>
+</div></details>
+
+<details class="card"><summary>Landstrom (Shelly)</summary><div class="body">
+  <p class="hint">IP/Hostname des Shelly (z.B. 192.168.4.3). Leer = deaktiviert.</p>
+  <label class="f">Shelly-Host</label><input type="text" id="shelly" maxlength="40" placeholder="192.168.4.3">
+  <div class="row"><button class="btn cyan" onclick="detectShelly()">Automatisch suchen</button>
+    <button class="btn" onclick="saveShelly()">Speichern</button></div>
+  <div class="kv" style="margin-top:8px"><span>Status</span><span id="shoreP" class="pill">?</span></div>
+  <div class="kv" style="border:0"><span>Spannung / Stromstärke</span><b class="val" id="shoreVF">--</b></div>
+  <div id="shellyMsg" class="msg"></div>
+</div></details>
+
+<details class="card"><summary>Batterie / Restlaufzeit</summary><div class="body">
+  <div class="kv"><span>SoC / Spannung</span><b class="val" id="batSoc">--</b></div>
+  <div class="kv" style="border:0"><span>Restlaufzeit</span><b class="val" id="batRt">--</b></div>
+  <label class="f">Nennkapazit&auml;t (Ah) &ndash; nur Fallback, falls das BMS keine liefert</label>
+  <input type="number" id="batAh" min="1" max="2000">
+  <label class="f">Reserve-Puffer (%) &ndash; Restlaufzeit endet bei diesem Rest-SoC</label>
+  <input type="number" id="batRes" min="0" max="80">
+  <button class="btn" onclick="saveBatt()">Speichern</button><div id="batMsg" class="msg"></div>
+</div></details>
+
+<details class="card"><summary>Strompreis</summary><div class="body">
+  <label class="f">Strompreis (EUR/kWh)</label><input type="number" id="price" step="0.01" min="0" max="10">
+  <button class="btn" onclick="savePrice()">Speichern</button><div id="priceMsg" class="msg"></div>
+</div></details>
+
+<details class="card"><summary>Urlaubsverbrauch</summary><div class="body">
+  <div class="kv"><span>Status</span><b class="val" id="tripState">--</b></div>
+  <div class="kv"><span>Startdatum</span><b class="val" id="tripStart">--</b></div>
+  <div class="kv"><span>Enddatum</span><b class="val" id="tripStop">--</b></div>
+  <div class="kv"><span>Landstrom seit Start</span><b class="val" id="tripKwh">-- kWh</b></div>
+  <div class="kv"><span>Kosten seit Start</span><b class="val" id="tripCost">-- EUR</b></div>
+  <div class="row"><button class="btn cyan" onclick="startTrip()">Neuen Urlaub starten</button>
+    <button class="btn" onclick="stopTrip()">Urlaub stoppen</button></div>
+  <div id="tripMsg" class="msg" role="status"></div>
+</div></details>
+
+<details class="card" id="historyCard"><summary>Verlauf</summary><div class="body">
+  <p class="hint">Messwerte der SD-Karte. Leere Abschnitte bedeuten fehlende Messungen.</p>
+  <div class="hist-tools"><button class="btn selected" id="histDay" onclick="histSetDays(1)">24 Stunden</button><button class="btn" id="histWeek" onclick="histSetDays(7)">7 Tage</button></div>
+  <div class="hist-tools"><button class="btn selected" data-hist="temperature" onclick="histSetSeries('temperature')">Temperatur</button><button class="btn" data-hist="water" onclick="histSetSeries('water')">Wasser</button><button class="btn" data-hist="solar" onclick="histSetSeries('solar')">Solar</button><button class="btn" data-hist="shore" onclick="histSetSeries('shore')">Landstrom</button><button class="btn" data-hist="battery" onclick="histSetSeries('battery')">Batterie</button></div>
+  <svg id="histPlot" class="hist-plot" viewBox="0 0 600 210" role="img" aria-label="Messwertverlauf"></svg>
+  <div class="hist-legend" id="histLegend">—</div>
+  <div class="kv"><span>Innen 1 min/max</span><b class="val" id="histIn">—</b></div>
+  <div class="kv"><span>Innen 2 min/max</span><b class="val" id="histIn2">—</b></div>
+  <div class="kv"><span>Außen min/max</span><b class="val" id="histOut">—</b></div>
+  <div class="kv"><span>Batterie min/max</span><b class="val" id="histBat">—</b></div>
+  <div class="kv"><span>Solar / Landstrom</span><b class="val" id="histEnergy">—</b></div>
+  <div class="kv"><span>Wasseränderung</span><b class="val" id="histWater">—</b></div>
+  <div id="histMsg" class="msg" role="status"></div>
+</div></details>
+
+<details class="card"><summary>Display</summary><div class="body">
+  <label class="f">Helligkeit: <b class="val" id="brV">--</b>%</label>
+  <input type="range" id="br" min="6" max="100" oninput="document.getElementById('brV').textContent=this.value" onchange="saveBr()">
+  <label class="sw"><input type="checkbox" id="demo" onchange="saveDemo()"> Demo-Daten (Testwerte, BMS bleibt echt)</label>
+  <label class="f">Sprache</label>
+  <select id="lang" onchange="saveLang()"><option value="0">Deutsch</option><option value="1">English</option><option value="2">Nederlands</option></select>
+  <p class="hint">Wirkt nach dem Neustart des Displays.</p>
+  <div id="dispMsg" class="msg"></div>
+</div></details>
+
+<details class="card"><summary>System</summary><div class="body">
+  <button class="btn cyan" onclick="setTime()">Uhrzeit vom Handy &uuml;bernehmen</button><div id="timeMsg" class="msg"></div>
+  <p class="hint">Zuerst am Touchdisplay unter Setup &rarr; System das Funkupdate
+  f&uuml;r 15 Minuten freigeben. Dann signiertes Updatepaket (.scu) laden. Das Display
+  &uuml;bertr&auml;gt Sensor-Updates per BLE. W&auml;hrenddessen die Stromversorgung nicht trennen.</p>
+  <input type="file" id="otaFile" accept=".scu">
+  <button class="btn cyan" onclick="uploadOta()">Firmware aktualisieren</button>
+  <div id="otaMsg" class="msg"></div>
+  <label class="f">Zugriffsschutz</label>
+  <p class="hint" id="admState">&nbsp;</p>
+  <p class="hint">Das Passwort wird <b>am Display</b> gesetzt und ge&auml;ndert
+  (Einstellungen &rarr; Sicherheit). Absichtlich nicht hier: so wandert es nie
+  &uuml;ber unverschl&uuml;sseltes HTTP und l&auml;sst sich nicht aus der Ferne
+  abschalten. Diese Seite ist ausserdem nur &uuml;ber den Caravan-WLAN-Zugang
+  erreichbar, nicht aus einem externen Netz. Die Wasserwaage-Seite bleibt immer
+  ohne Anmeldung offen. Benutzername: <b>admin</b>.</p>
+</div></details>
+
+</div>
+<script>
+var $=function(i){return document.getElementById(i)};
+function gj(u){return fetch(u,{cache:"no-store"}).then(function(r){if(r.status==401){location.reload();throw new Error("login")}return r.json()})}
+function send(u,o,m){return fetch(u,{method:m||"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)})}
+function msg(id,t,ok){var e=$(id);e.className="msg "+(ok?"ok":"err");e.textContent=t}
+function pill(el,on,tOn,tOff){el.className="pill "+(on?"on":"off");el.textContent=on?tOn:tOff}
+var otaPoll=null;
+function uploadOta(){var file=$("otaFile").files[0];
+ if(!file)return msg("otaMsg","Bitte eine signierte .scu-Datei waehlen",0);
+ var body=new FormData();body.append("firmware",file);
+ msg("otaMsg","Datei wird hochgeladen und geprueft ...",1);
+ fetch("/api/ota/upload",{method:"POST",body:body}).then(async function(r){
+   var d=await r.json();if(!r.ok)throw new Error(d.error||"Upload fehlgeschlagen");
+   msg("otaMsg","Paket angenommen; Update laeuft ...",1);
+   if(otaPoll)clearInterval(otaPoll);
+   otaPoll=setInterval(function(){gj("/api/ota/status").then(function(s){
+     var pct=s.total?Math.round(s.progress*100/s.total):0;
+     msg("otaMsg",(s.message||"Update")+(s.total?" ("+pct+" %)":""),s.phase!=5);
+     if(s.phase==4||s.phase==5){clearInterval(otaPoll);otaPoll=null}
+   }).catch(function(){msg("otaMsg","Verbindung unterbrochen; Display startet eventuell neu",1)})},1000);
+ }).catch(function(e){msg("otaMsg",e.message||"Upload fehlgeschlagen",0)})}
+
+var MODS=[["Innen 1",1],["Außentemperatur",2],["Innen 2 (bisher Vorzelt)",4],["Frischwassertank",8],
+["Wasserwaage",16],["JBD-BMS",32],["Victron",64],["Landstrom",128],["Gaswaage",256]];
+var modMask=511;
+function buildMods(){var h="";for(var i=0;i<MODS.length;i++){h+='<label><input type="checkbox" data-bit="'+MODS[i][1]+'">'+MODS[i][0]+'</label>'}$("mods").innerHTML=h;syncMods()}
+function syncMods(){var c=$("mods").querySelectorAll("input");for(var i=0;i<c.length;i++){c[i].checked=(modMask & +c[i].getAttribute("data-bit"))!=0}}
+function saveMods(){var c=$("mods").querySelectorAll("input"),m=0;for(var i=0;i<c.length;i++){if(c[i].checked)m|=+c[i].getAttribute("data-bit")}
+ send("/api/config/modules",{mask:m}).then(function(r){modMask=m;msg("modMsg",r.ok?"Gespeichert":"Fehler",r.ok)})}
+
+var tEmpty=0,tFull=0;
+function loadCfg(){gj("/api/config").then(function(c){
+  $("apSsid").value=c.ap_ssid||"";$("shelly").value=c.shelly_host||"";
+  $("price").value=(c.energy_price||0).toFixed(2);$("br").value=c.brightness||80;$("lang").value=c.lang||0;$("brV").textContent=c.brightness||80;
+  $("demo").checked=!!c.demo;modMask=c.modules_mask||511;syncMods();
+  $("vicPrio").value=c.victron_prio||0;
+  $("tankCap").value=Math.round(c.tank_capacity_l||120);tEmpty=c.tank_empty_mm||0;tFull=c.tank_full_mm||0;
+  $("tEmpty").textContent=Math.round(tEmpty)+" mm";$("tFull").textContent=Math.round(tFull)+" mm";
+  $("vWidth").value=Math.round(c.vehicle_width_mm||2300);$("vLen").value=Math.round(c.vehicle_length_mm||7600);
+  $("batAh").value=Math.round(c.battery_capacity_ah||100);
+  $("batRes").value=(c.battery_reserve_pct!=null?c.battery_reserve_pct:20);
+  var a=$("admState");
+  if(c.auth_enabled){a.textContent="Schutz ist aktiv (Benutzer: admin).";a.style.color="var(--green)"}
+  else{a.textContent="Schutz ist AUS - am Display unter Sicherheit ein Passwort setzen.";a.style.color="var(--amber)"}
+})}
+function dur(h){if(!(h>0)||!isFinite(h))return "--";var m=Math.round(h*60);if(m<60)return m+" min";
+ if(h<48)return Math.floor(m/60)+"h "+("0"+(m%60)).slice(-2)+"min";return (Math.round(h/24*10)/10)+" Tage"}
+function saveBatt(){send("/api/config/battery",{capacity_ah:+$("batAh").value,reserve_pct:+$("batRes").value}).then(function(r){msg("batMsg",r.ok?"Gespeichert":"Fehler",r.ok)})}
+function loadNet(){gj("/api/network").then(function(n){pill($("stWifi"),n.sta_connected,(n.sta_ssid||"verbunden"),"nur AP")})}
+function loadSys(){gj("/api/system").then(function(s){
+  $("stFw").textContent=(s.firmware||"?")+" / "+(s.sensor_firmware||"?");
+  var up=Math.floor((s.uptime_ms||0)/60000);$("stSys").textContent=up+" min, "+Math.round((s.heap_free||0)/1024)+" KB frei";
+  pill($("stSensor"),s.sensor_online,"verbunden","offline")})}
+function loadVic(){gj("/api/victron").then(function(v){if(v.key_configured)$("vicKey").placeholder="hinterlegt"})}
+
+var lastDist=NaN,emaA=null;
+function loadTel(){gj("/api/telemetry").then(function(t){
+  var w=t.water||{},g=t.gas||{},sh=t.shore||{};
+  lastDist=+w.distance_mm;
+  $("wDist").textContent=isFinite(lastDist)&&lastDist>0?Math.round(lastDist)+" mm":"-- mm";
+  $("wFill").textContent=(w.fresh_liters!=null?Math.round(w.fresh_liters):"--")+" L / "+(w.fresh_percent!=null?Math.round(w.fresh_percent):"--")+" %";
+  $("gasNow").textContent=(g.kg_known?(Math.round(g.kg*10)/10+" kg / "+Math.round(g.percent)+" %"):(g.source=="off"?"aus":"kein Messwert"));
+  if(g.source){var sel=$("gasSrc");if(document.activeElement!==sel)sel.value=g.source;
+   $("mopBox").style.display=g.source=="mopeka"?"block":"none";$("hxBox").style.display=g.source=="hx711"?"block":"none";
+   var m=g.mopeka;if(m){$("mopH").textContent=m.valid?Math.round(m.height_mm)+" mm":(m.paired?(m.seen?"keine g\u00fcltige Messung":"noch kein Paket"):"kein Sensor gew\u00e4hlt");
+    $("mopT").textContent=m.seen?m.temp_c+" \u00b0C":"--";$("mopB").textContent=m.seen?(Math.round(m.battery_v*100)/100+" V"):"--";
+    $("mopQ").textContent=m.seen?(m.quality+" von 3 / "+m.rssi+" dBm"):"--";
+    var a=document.activeElement;if(!m._f&&a!==$("mopFill")&&a!==$("mopEmpty")&&a!==$("mopFull")){if(m.fill_kg>0&&!$("mopFill").value)$("mopFill").value=m.fill_kg;
+     if(!$("mopEmpty").value)$("mopEmpty").value=Math.round(m.empty_mm);if(!$("mopFull").value)$("mopFull").value=Math.round(m.full_mm)}}}
+  pill($("stShore"),!!sh.online,(Math.round(sh.power||0)+" W"),sh.configured?"nicht erreichbar":"aus");
+  pill($("shoreP"),!!sh.online,(Math.round(sh.power||0)+" W"),sh.configured?"nicht erreichbar":"kein Host");
+  $("shoreVF").textContent=(sh.voltage>1?Math.round(sh.voltage)+" V":"-- V")+" / "+(sh.current!=null?Number(sh.current).toFixed(2).replace(".",",")+" A":"-- A");
+  var trip=t.trip||{};
+  $("tripState").textContent=trip.active?"Läuft":trip.stop_epoch?"Beendet":"Nicht gestartet";
+  $("tripStart").textContent=tripDate(trip.start_epoch);
+  $("tripStop").textContent=trip.active===false?tripDate(trip.stop_epoch):"—";
+  $("tripKwh").textContent=sh.energy_kwh_trip!=null?Number(sh.energy_kwh_trip).toFixed(2).replace(".",",")+" kWh":"-- kWh";
+  $("tripCost").textContent=sh.energy_kwh_trip!=null?(Number(sh.energy_kwh_trip)*(+($("price").value||0.39))).toFixed(2).replace(".",",")+" EUR":"-- EUR";
+  var b=t.battery||{};
+  $("batSoc").textContent=(b.soc!=null?Math.round(b.soc)+" %":"--")+" / "+(b.voltage!=null?(Math.round(b.voltage*100)/100)+" V":"--");
+  var fullAh=b.full_ah>1?b.full_ah:((+$("batAh").value)||100);
+  var remAh=b.full_ah>1?b.remain_ah:fullAh*((b.soc||0)/100);
+  var a=b.current||0; emaA=(emaA==null)?a:emaA*0.9+a*0.1;
+  var res=(+$("batRes").value||0)/100, usable=remAh-fullAh*res;
+  $("batRt").textContent=emaA>0.05?("Voll in "+dur((fullAh-remAh)/emaA)):emaA<-0.05?(usable>0?("Rest "+dur(usable/(-emaA))):"Reserve erreicht"):"Ruhe";
+})}
+// Die Suche laeuft jetzt im Hintergrundtask des Geraets: POST stoesst nur an
+// (202), das Ergebnis wird per GET abgeholt. Vorher hing die Antwort bis zu
+// sieben Sekunden - und blockierte dabei die Anzeige des Displays mit.
+var shellyT=null;
+function detectShelly(){msg("shellyMsg","Suche im Netz (kann ein paar Sekunden dauern)...",1);
+ if(shellyT)clearInterval(shellyT);
+ fetch("/api/shelly/detect",{method:"POST"}).then(function(){
+   var n=0;
+   shellyT=setInterval(function(){gj("/api/shelly/detect").then(function(d){
+     if(d.scanning){if(++n>30){clearInterval(shellyT);msg("shellyMsg","Zeitueberschreitung",0)}return}
+     clearInterval(shellyT);
+     if(d.found){$("shelly").value=d.host;msg("shellyMsg","Gefunden: "+d.host+" (gespeichert)",1)}
+     else msg("shellyMsg","Kein Shelly gefunden",0)})},700)})
+ .catch(function(){msg("shellyMsg","Fehler bei der Suche",0)})}
+
+function capLeer(){if(!(lastDist>0))return msg("tankMsg","Kein Abstand gemessen",0);tEmpty=lastDist;$("tEmpty").textContent=Math.round(tEmpty)+" mm";msg("tankMsg","Leerpunkt uebernommen",1)}
+function capVoll(){if(!(lastDist>0))return msg("tankMsg","Kein Abstand gemessen",0);tFull=lastDist;$("tFull").textContent=Math.round(tFull)+" mm";msg("tankMsg","Vollpunkt uebernommen",1)}
+function saveTank(){var cap=+$("tankCap").value;if(!(cap>=5))return msg("tankMsg","Tankvolumen fehlt",0);
+ if(!(tEmpty>0)||!(tFull>0))return msg("tankMsg","Erst Leer und Voll messen",0);
+ send("/api/config/calibration",{tank:{emptyMm:tEmpty,fullMm:tFull,capacityL:cap}}).then(function(r){msg("tankMsg",r.ok?"Gespeichert":"Sensor offline / ungueltig",r.ok)})}
+function saveLevel(){var w=+$("vWidth").value,l=+$("vLen").value;
+ send("/api/config/calibration",{level:{widthMm:w,lengthMm:l}}).then(function(r){msg("lvlMsg",r.ok?"Gespeichert":"Sensor offline / ungueltig",r.ok)})}
+function zeroLevel(){fetch("/api/level/zero",{method:"POST"}).then(function(r){msg("lvlMsg",r.ok?"Nullpunkt gesetzt":"Sensor offline",r.ok)})}
+
+function gasSource(){send("/api/gas/source",{source:$("gasSrc").value}).then(function(r){msg("gasMsg",r.ok?"Quelle gespeichert":"Gespeichert, Sensor offline (wird beim Verbinden \u00fcbernommen)",r.ok)})}
+function mopMark(p){send("/api/gas/mark",{point:p},"POST").then(function(r){msg("gasMsg",r.ok?"Aktuelle H\u00f6he gespeichert":"Keine g\u00fcltige Messung oder Sensor offline",r.ok);
+ if(r.ok)setTimeout(function(){$("mopEmpty").value="";$("mopFull").value=""},1800)})}
+function mopSave(){var f=+$("mopFill").value,e=+$("mopEmpty").value,v=+$("mopFull").value;if(!(f>=0.5))return msg("gasMsg","F\u00fcllgewicht eintragen",0);
+ if(!(e==0&&v==0)&&!(v>e+1))return msg("gasMsg","Voll muss h\u00f6her als leer liegen",0);
+ send("/api/gas/mopeka",{fill_kg:f,empty_mm:e,full_mm:v}).then(function(r){msg("gasMsg",r.ok?"Gespeichert":"Ung\u00fcltig oder Sensor offline",r.ok)})}
+function gasTare(){fetch("/api/gas/tare",{method:"POST"}).then(function(r){msg("gasMsg",r.ok?"Tara gesetzt":"Sensor offline",r.ok)})}
+function gasSave(){var tk=+$("gasTareKg").value,cap=+$("gasCap").value;if(!(tk>0))return msg("gasMsg","Leergewicht eintragen",0);
+ send("/api/gas/bottle",{tare_kg:tk,capacity_kg:cap}).then(function(r){msg("gasMsg",r.ok?"Gespeichert":"Sensor offline",r.ok)})}
+
+function saveAp(){send("/api/config/ap",{ssid:$("apSsid").value,password:$("apPass").value}).then(function(r){msg("apMsg",r.ok?"AP gespeichert (Neustart des AP)":"Fehler (SSID 1-32, neues Passwort 8-63 Zeichen)",r.ok)})}
+function saveShelly(){send("/api/config/shelly",{host:$("shelly").value.trim()}).then(function(r){msg("shellyMsg",r.ok?"Gespeichert":"Fehler",r.ok)})}
+function savePrice(){send("/api/config/energy",{price:+$("price").value}).then(function(r){msg("priceMsg",r.ok?"Gespeichert":"Wert 0-10",r.ok)})}
+function tripDate(epoch){return epoch>1700000000?new Date(epoch*1000).toLocaleDateString("de-DE"):"nicht verfügbar"}
+function startTrip(){if(!confirm("Neuen Urlaub starten und den bisherigen Urlaubsverbrauch zurücksetzen?"))return;
+ fetch("/api/trip/start",{method:"POST"}).then(function(r){msg("tripMsg",r.ok?"Neuer Urlaub gestartet.":"Start fehlgeschlagen.",r.ok);loadTel()})}
+function stopTrip(){if(!confirm("Laufenden Urlaub beenden und Gesamtwerte einfrieren?"))return;
+ fetch("/api/trip/stop",{method:"POST"}).then(function(r){msg("tripMsg",r.ok?"Urlaub beendet.":"Beenden fehlgeschlagen.",r.ok);loadTel()})}
+var histDays=1,histSeries="temperature",histData=null;
+function histSetDays(days){histDays=days;$("histDay").classList.toggle("selected",days===1);$("histWeek").classList.toggle("selected",days===7);loadHistory()}
+function histSetSeries(series){histSeries=series;document.querySelectorAll("[data-hist]").forEach(function(b){b.classList.toggle("selected",b.dataset.hist===series)});renderHistory()}
+function histNum(v,d,u){return typeof v==="number"&&isFinite(v)?v.toFixed(d).replace(".",",")+u:"—"}
+function histRange(a,b,unit){return histNum(a,unit===" %"?0:1,unit)+" / "+histNum(b,unit===" %"?0:1,unit)}
+function histSvg(tag,attrs){var e=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.keys(attrs).forEach(function(k){e.setAttribute(k,attrs[k])});return e}
+var histRetry=null;
+function loadHistory(){gj("/api/history?days="+histDays).then(function(d){if(histRetry){clearTimeout(histRetry);histRetry=null}histData=d;if(d&&d.loading){histRetry=setTimeout(loadHistory,3000)}renderHistory()}).catch(function(){histData=null;renderHistory();msg("histMsg","Verlauf konnte nicht geladen werden.",false)})}
+function renderHistory(){var d=histData,svg=$("histPlot");clear(svg);
+ if(!d||!d.available||!d.samples){$("histLegend").textContent="Noch keine Protokolldaten im gewählten Zeitraum";["histIn","histIn2","histOut","histBat","histEnergy","histWater"].forEach(function(id){$(id).textContent="—"});return}
+ $("histIn").textContent=histRange(d.inside_min,d.inside_max," °C");$("histIn2").textContent=histRange(d.awning_min,d.awning_max," °C");
+ $("histOut").textContent=histRange(d.outside_min,d.outside_max," °C");$("histBat").textContent=histRange(d.battery_min,d.battery_max," %");
+ $("histEnergy").textContent=histNum(d.solar_kwh,2," kWh")+" / "+histNum(d.shore_kwh,2," kWh");$("histWater").textContent=histNum(d.water_delta,0," L");
+ var keys=histSeries==="temperature"?["inside","awning"]:[histSeries],colors=["#a76626","#3474a0"],values=[];
+ keys.forEach(function(k){(d[k]||[]).forEach(function(v){if(typeof v==="number"&&isFinite(v))values.push(v)})});
+ if(!values.length){$("histLegend").textContent=histSeries==="battery"?"Noch keine Batteriedaten im Protokoll":"Keine Messwerte für diese Auswahl";return}
+ var lo=Math.min.apply(null,values),hi=Math.max.apply(null,values);if(hi<=lo){lo-=1;hi+=1}else{var pad=(hi-lo)*.12;lo-=pad;hi+=pad}
+ [0,1,2,3,4].forEach(function(i){svg.appendChild(histSvg("line",{x1:34,y1:16+i*44,x2:588,y2:16+i*44,stroke:"#d9e5da"}))});
+ keys.forEach(function(k,s){var a=d[k]||[],part=[];function flush(){if(part.length>1)svg.appendChild(histSvg("polyline",{points:part.join(" "),fill:"none",stroke:colors[s],"stroke-width":3,"stroke-linecap":"round","stroke-linejoin":"round"}));part=[]}
+ a.forEach(function(v,i){if(typeof v!=="number"||!isFinite(v)){flush();return}part.push((34+i*554/Math.max(1,a.length-1)).toFixed(1)+","+(192-(v-lo)*176/(hi-lo)).toFixed(1))});flush()});
+ $("histLegend").textContent=(histSeries==="temperature"?"Innen 1 (ocker) · Innen 2 (blau)":"Wertebereich: "+histNum(lo,1,"")+" bis "+histNum(hi,1,""))+" · "+(histDays===1?"24 Stunden":"7 Tage")+" · "+d.samples+" Messungen"}
+function saveLang(){send("/api/config/language",{value:+$("lang").value}).then(function(r){msg("dispMsg",r.ok?"Gespeichert":"Fehler",r.ok);if(r.ok)setTimeout(function(){location.reload()},2500)})}
+function saveBr(){send("/api/config/brightness",{value:+$("br").value}).then(function(r){msg("dispMsg",r.ok?"Helligkeit gesetzt":"Fehler",r.ok)})}
+function saveDemo(){send("/api/config/demo",{enabled:$("demo").checked}).then(function(r){msg("dispMsg",r.ok?"Demo "+($("demo").checked?"an":"aus"):"Sensor offline",r.ok)})}
+function saveVicKey(){var k=$("vicKey").value.trim();if(k.length!=32)return msg("devMsg","Schluessel muss 32 Hex-Zeichen haben",0);
+ send("/api/victron",{key:k}).then(function(r){msg("devMsg",r.ok?"Schluessel gespeichert":"Sensor offline / ungueltig",r.ok)})}
+function saveVicPrio(){send("/api/config/victron_prio",{prio:+$("vicPrio").value}).then(function(r){msg("devMsg",r.ok?"Victron-Quelle gesetzt":"Fehler",r.ok)})}
+
+// --- Listenaufbau OHNE innerHTML -------------------------------------------
+// SSIDs und BLE-Geraetenamen sind Fremdtext aus der Luft. Frueher wurden sie
+// per innerHTML eingesetzt; ein Netz namens <img src=x onerror=...> hat dann
+// beim Antippen von "Suchen" Code in dieser Seite ausgefuehrt. Deshalb: nur
+// textContent, Knoepfe per addEventListener, keine Fremdwerte in onclick.
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;
+ if(txt!==undefined&&txt!==null)e.textContent=String(txt);return e}
+function clear(node){while(node.firstChild)node.removeChild(node.firstChild)}
+function listItem(titel,unterzeile,aktiv,knopfText,beiKlick){
+ var row=el("div","item"),links=el("span");
+ links.appendChild(document.createTextNode(titel));
+ links.appendChild(document.createElement("br"));
+ links.appendChild(el("small",null,unterzeile));
+ row.appendChild(links);
+ if(aktiv){row.appendChild(el("span","pill on","gekoppelt"))}
+ else{var b=el("button","btn sm",knopfText);b.addEventListener("click",beiKlick);row.appendChild(b)}
+ return row}
+function fillList(node,rows,leerText){clear(node);
+ if(!rows.length){node.appendChild(el("div","hint",leerText));return}
+ rows.forEach(function(r){node.appendChild(r)})}
+
+var bleT=null;
+function bleScan(){fetch("/api/ble/scan",{method:"POST"});msg("bleMsg","Suche laeuft...",1);if(bleT)clearInterval(bleT);var n=0;
+ bleT=setInterval(function(){gj("/api/ble/scan").then(function(d){
+   var rows=(d.devices||[]).map(function(v){
+     return listItem(v.name||"(ohne Name)", v.mac+" \u00b7 "+v.rssi+" dBm", !!v.active,
+                     "Koppeln", function(){blePick(v.mac)})});
+   fillList($("bleList"),rows,"noch nichts gefunden");
+   if(!d.scanning&&++n>1){clearInterval(bleT);msg("bleMsg",(d.devices||[]).length?"Fertig":"Kein Sensor gefunden",1)}})},1500)}
+function blePick(mac){send("/api/ble/select",{mac:mac}).then(function(r){msg("bleMsg",r.ok?"Gekoppelt: "+mac:"Fehler",r.ok)})}
+
+var devT=null;
+function devScan(role){fetch("/api/device/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({role:role})});
+ msg("devMsg",(role?"Victron":"BMS")+"-Suche laeuft...",1);if(devT)clearInterval(devT);var n=0;
+ devT=setInterval(function(){gj("/api/device/scan").then(function(d){
+   var rows=(d.devices||[]).map(function(v){
+     var sel=(v.role==0?d.selected_bms:d.selected_victron);
+     var aktiv=!!(sel&&String(sel).toLowerCase()==String(v.mac).toLowerCase());
+     return listItem(v.name||"(ohne Name)",
+                     v.mac+" \u00b7 "+(v.role?"Victron":"BMS")+" \u00b7 "+v.rssi+" dBm",
+                     aktiv,"Koppeln",function(){devPick(v.role,v.mac)})});
+   fillList($("devList"),rows,"noch nichts gefunden");
+   if(!d.scanning&&++n>1){clearInterval(devT)}})},1500)}
+function devPick(role,mac){send("/api/device/select",{role:role,mac:mac}).then(function(r){msg("devMsg",r.ok?"Gekoppelt":"Fehler",r.ok)})}
+
+var wifiT=null;
+function wifiScan(){msg("apMsg","Suche laeuft...",1);if(wifiT)clearInterval(wifiT);var n=0;
+ wifiT=setInterval(function(){gj("/api/wifi/scan").then(function(d){
+   if(d.error){clearInterval(wifiT);msg("apMsg",d.error,0);return}
+   if(d.scanning){if(++n>12){clearInterval(wifiT);msg("apMsg","WLAN-Suche dauert zu lange. Bitte erneut versuchen.",0)}return}
+   clearInterval(wifiT);
+   var rows=(d.networks||[]).map(function(v){
+     return listItem(v.ssid, v.rssi+" dBm"+(v.open?" \u00b7 offen":""), false,
+                     "W\u00e4hlen", function(){wifiPick(v.ssid)})});
+   fillList($("wifiList"),rows,"keine Netze")})},1200)}
+function wifiPick(ssid){var pw=prompt("Passwort fuer "+ssid+" (leer wenn offen):");if(pw===null)return;
+ send("/api/wifi/connect",{ssid:ssid,password:pw}).then(function(r){msg("apMsg",r.ok?"Verbinde mit "+ssid+"...":"Fehler",r.ok);setTimeout(loadNet,4000)})}
+function wifiDisconnect(){send("/api/wifi/disconnect",{}).then(function(r){msg("apMsg",r.ok?"Externes WLAN entfernt. Eigener AP bleibt aktiv.":"Fehler",r.ok);setTimeout(loadNet,1000)})}
+
+function setTime(){send("/api/time",{epoch:Math.floor(Date.now()/1000)}).then(function(r){msg("timeMsg",r.ok?"Uhr gestellt: "+new Date().toLocaleString():"Fehler",r.ok)})}
+
+$("historyCard").addEventListener("toggle",function(){if(this.open)loadHistory()});
+function openAnchor(){var id=location.hash.slice(1);if(id==="historyCard"||id==="level")$(id).open=true}
+window.addEventListener("hashchange",openAnchor);openAnchor();
+loadCfg();loadNet();loadSys();loadVic();loadTel();
+setInterval(loadTel,2500);setInterval(loadSys,8000);
+</script>
+</body></html>
+)CFGPAGE";
+
+// Anmeldeseite: erscheint statt des Browser-Passwortdialogs (der im Captive-Portal-Fenster
+// fehlt). Schickt das Passwort an /api/login und laedt danach die Konfiguration.
+static const char LOGIN_PAGE[] PROGMEM = R"LOGINPAGE(<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Caravan Anmeldung</title>
+<script src="/i18n.js"></script>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#edf2ed;color:#19312b;
+font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.box{width:min(92vw,360px);background:#fbfcf9;border:1px solid #d9e5da;border-radius:18px;padding:22px}
+h1{margin:0 0 4px;font-size:20px}p{margin:0 0 14px;color:#64766d;font-size:14px}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #d9e5da;font-size:16px;margin-bottom:12px}
+button{width:100%;padding:13px;border:0;border-radius:10px;background:#176a50;color:#fff;font-size:16px;font-weight:700}
+#m{min-height:20px;color:#b74d42;font-size:14px;margin-top:10px}
+</style></head><body><div class="box">
+<h1>Smart Caravan</h1><p>Einstellungen - bitte anmelden</p>
+<input id="pw" type="password" placeholder="Passwort" autocomplete="current-password" autofocus>
+<button id="go">Anmelden</button><div id="m"></div></div>
+<script>
+function $(i){return document.getElementById(i)}
+function go(){var b=$("go");b.disabled=true;$("m").textContent="";
+fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("pw").value})})
+.then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+.then(function(x){if(x.ok){location.href="/konfig"}else{$("m").textContent=x.d.error||"Anmeldung fehlgeschlagen";b.disabled=false}})
+.catch(function(){$("m").textContent="Keine Verbindung";b.disabled=false})}
+$("go").onclick=go;$("pw").onkeydown=function(e){if(e.key==="Enter")go()};
+</script></body></html>)LOGINPAGE";

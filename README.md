@@ -1,0 +1,895 @@
+# Smart Caravan
+
+**Deutsch** · [English](README.en.md)
+
+Wohnwagen-Überwachung aus zwei ESP32-Geräten: einem **Display-ESP** mit 7-Zoll-Touchscreen
+im Innenraum und einem **Sensor-ESP**, der die Messfühler und die Fremdgeräte einsammelt.
+
+| | |
+|---|---|
+| Display-ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit-Oberfläche 1.48.0**, quer oder hochkant · [Details](display-esp-next/README.md) · [Gerätedokumentation](display-esp-next/docs/GERAET.md) |
+| Sensor-ESP | klassischer ESP32 (`esp32dev`) · Firmware **1.18.0** · [Details](sensor-esp/README.md) |
+| Lizenz | MIT · [Web-Flasher und Releases](#release-und-web-flasher) |
+| Verbindung | Bluetooth Low Energy, Telemetrie im Sekundentakt, Protokollfassung **11** |
+| Sprachen | Deutsch, English, Nederlands (Anzeige und Weboberfläche) |
+| Aufspielen | einmalig über USB, danach signierte Funkupdates über Display-WLAN und BLE |
+
+---
+
+## Inhalt
+
+- [Ziel und Nutzen](#ziel-und-nutzen)
+- [Die beiden Geräte](#die-beiden-geräte)
+- [Systemarchitektur](#systemarchitektur)
+- [Kommunikation zwischen Sensor und Display](#kommunikation-zwischen-sensor-und-display)
+- [Unterstützte Sensoren und Fremdgeräte](#unterstützte-sensoren-und-fremdgeräte)
+- [Verfügbare Messwerte](#verfügbare-messwerte)
+- [Bedienoberfläche und Weboberfläche](#bedienoberfläche-und-weboberfläche)
+- [Kondensationswarnung](#kondensationswarnung)
+- [WLAN, Access Point und BLE](#wlan-access-point-und-ble)
+- [Projektstruktur](#projektstruktur)
+- [Benötigte Hardware](#benötigte-hardware)
+- [Softwarevoraussetzungen](#softwarevoraussetzungen)
+- [Komplettanleitung: von null bis zum laufenden System](#komplettanleitung-von-null-bis-zum-laufenden-system)
+- [Grundkonfiguration](#grundkonfiguration)
+- [Datenprotokollierung und Diagnose](#datenprotokollierung-und-diagnose)
+- [Fehlerdiagnose](#fehlerdiagnose)
+- [Bekannte Einschränkungen](#bekannte-einschränkungen)
+- [Sicherheit und Wartung](#sicherheit-und-wartung)
+- [Hinweise zur Nutzung](#hinweise-zur-nutzung)
+- [Release und Web-Flasher](#release-und-web-flasher)
+- [Änderungsverlauf](#änderungsverlauf)
+
+---
+
+## Ziel und Nutzen
+
+Im Wohnwagen sind die interessanten Werte über viele Geräte verstreut: das Batterie-Management
+im Staufach, der Solarregler unter der Sitzbank, der Frischwassertank im Boden, die Gasflasche
+in der Deichselbox. Jedes davon hat bestenfalls eine eigene App.
+
+Smart Caravan fasst das auf **einem Bildschirm** zusammen:
+
+- **Ein Blick statt fünf Apps** — Batterie, Solar, Landstrom, Wasser, Temperaturen und die
+  Fahrzeugneigung auf einer Übersichtsseite.
+- **Nivellieren ohne Wasserwaage** — der Neigungssensor rechnet die Schräglage direkt in
+  Millimeter Auffahrhöhe um.
+- **Verlauf statt Momentaufnahme** — alle 30 Sekunden schreibt das Display die Messwerte auf
+  eine microSD-Karte; die Historienseite zeigt daraus den Tagesverlauf.
+- **Eigenständig** — das System braucht keine Cloud, kein Internet und kein Fremdkonto. Der
+  eigene Access Point genügt.
+
+## Die beiden Geräte
+
+Die Aufgabenteilung ist strikt: der Sensor-ESP **misst**, der Display-ESP **zeigt an,
+speichert und bedient**.
+
+| Aufgabe | Sensor-ESP | Display-ESP |
+|---|:---:|:---:|
+| Messfühler auslesen (I²C, OneWire, UART) | ✅ | — |
+| JBD-Batteriemanagement über BLE | ✅ | — |
+| Victron Solar über BLE und VE.Direct | ✅ | — |
+| Gasfüllstand: Waage (HX711) **oder** Mopeka Pro (Funk), wählbar | ✅ | — |
+| Plausibilitätsprüfung der Messwerte | ✅ | — |
+| Touchbedienung, LVGL-Oberfläche | — | ✅ |
+| WLAN, Access Point, Weboberfläche | — | ✅ |
+| Shelly-Landstrommessung über HTTP | — | ✅ |
+| Protokollierung auf microSD | — | ✅ |
+| Einstellungen dauerhaft speichern | ✅ (eigene) | ✅ (führend) |
+| Uhrzeit über NTP | — | ✅ |
+
+**Der Sensor-ESP hat kein WLAN.** Er ist ausschließlich über Bluetooth erreichbar. Alle
+Einstellungen erreichen ihn als Kommando vom Display.
+
+## Systemarchitektur
+
+```mermaid
+flowchart LR
+    subgraph Fremdgeraete["Fremdgeräte im Wohnwagen"]
+        BMS["JBD-BMS<br/>Batteriemanagement"]
+        VIC["Victron<br/>Solarregler"]
+        SHELLY["Shelly<br/>Landstrommessung"]
+    end
+
+    subgraph Fuehler["Messfühler am Sensor-ESP"]
+        BNO["BNO055 / BNO08x<br/>Neigung"]
+        BME["BME280 / BMP280<br/>Innenklima"]
+        DS["2x DS18B20<br/>Außen / Vorzelt"]
+        TANK["A02YYUW<br/>Frischwasser"]
+        HX["HX711<br/>Gaswaage"]
+    end
+
+    SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.18.0"]
+    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.48.0"]
+    SD[("microSD<br/>Messwertprotokoll")]
+    BROWSER["Handy / Notebook<br/>Weboberfläche"]
+
+    BNO -->|I²C| SENSOR
+    BME -->|I²C| SENSOR
+    DS -->|OneWire| SENSOR
+    TANK -->|UART2| SENSOR
+    HX -->|GPIO| SENSOR
+    BMS -->|BLE| SENSOR
+    VIC -->|"BLE + VE.Direct (UART1)"| SENSOR
+
+    SENSOR <==>|"<b>BLE</b><br/>Telemetrie 1x/s"| DISPLAY
+    SHELLY -->|"WLAN / HTTP"| DISPLAY
+    DISPLAY --> SD
+    DISPLAY <-->|"eigener Access Point"| BROWSER
+```
+
+Der Sensor-ESP ist dabei **gleichzeitig BLE-Server und BLE-Client**: Server gegenüber dem
+Display, Client gegenüber dem JBD-BMS. Die Victron-Daten liest er passiv aus den
+Bluetooth-Rundrufen mit, ohne sich zu verbinden.
+
+## Kommunikation zwischen Sensor und Display
+
+Die Verbindung läuft über **BLE GATT**. Der Sensor betreibt einen Dienst mit sieben
+Charakteristiken; der gemeinsame Vertrag steht in `include/BleLink.h` — diese Datei ist in
+**beiden** Projekten (Sensor und Cockpit) byteweise identisch und muss es bleiben.
+
+*GATT = das Datenmodell von Bluetooth Low Energy. Ein „Dienst" bündelt mehrere
+„Charakteristiken"; das sind einzelne Datenpunkte, die gelesen, geschrieben oder als
+„Notify" von selbst gesendet werden können.*
+
+| Charakteristik | UUID (Kurzform) | Zugriff | Inhalt |
+|---|---|---|---|
+| Telemetrie | `…0002…` | Lesen + Notify | alle Messwerte, 180 Byte, **jede Sekunde** |
+| Kalibrierung | `…0003…` | Lesen + Schreiben | Tankmaße und Fahrzeugmaße |
+| Kommando | `…0004…` | Schreiben | Steuerbefehle vom Display |
+| Gerätesuche | `…0005…` | Lesen + Notify | Ergebnis der BLE-Suche nach BMS/Victron |
+| Update-Daten | `…0006…` | verschlüsseltes Schreiben | Firmware-Blöcke für den Sensor, ab Fassung 10 mit Versatz im Paket |
+| Update-Status | `…0007…` | verschlüsseltes Lesen | empfangene Bytes, Fehlercode; das Display liest ihn, um nach Lücken dort fortzusetzen |
+| Gas | `…0008…` | verschlüsseltes Lesen + Notify | Gasbericht (Quelle, Füllstand, Mopeka-Details), 36 Byte |
+
+Dienst-UUID: `5ca7ab00-0001-4b00-8b00-000000000001`, die Charakteristiken enthalten
+`-0002-` bis `-0008-`. Die aktuelle Protokollversion (`CARAVAN_BLE_VERSION`) ist **11**. Fassung 9 brachte die
+Gas-Charakteristik, Fassung 10 die Sensor-Übertragung mit Versatz (siehe unten), Fassung 11 die Kopplung ohne Passkey.
+
+Die Telemetrie ist eine **gepackte Binärstruktur**, kein JSON — nur so passt sie in ein
+einzelnes Notify-Paket (MTU 185). Sie enthält neben den Messwerten drei Statusfelder:
+
+- `online` — welcher Fühler gerade Daten liefert (BMS, Victron, Tank, BNO055, Klimasensor, DS18B20),
+- `flags` — Zusatzzustände wie Simulationsbetrieb oder Lade-/Entladerichtung,
+- `solarState` — Ladezustand des Solarreglers (offline, Bulk, Absorption, Float).
+
+Damit erkennt das Display den Unterschied zwischen „0 gemessen" und „nichts empfangen" und
+zeigt im zweiten Fall `--` statt einer erfundenen Null.
+
+Sensor und Display prüfen die Protokollversion: passen die Fassungen nicht zusammen, kommt
+keine Telemetrie an. Nach einer Protokolländerung müssen deshalb **beide** Geräte
+aufgespielt werden.
+
+**Sensor-Update über BLE (ab Fassung 10).** Das Display sendet das Image in **Fenstern zu 12 Paketen ohne
+Einzelquittung**; jedes Datenpaket (`[5][Versatz u32][Nutzdaten ≤ 176 Byte]`) trägt seinen Versatz im Image. Nach
+jedem Fenster liest das Display den Stand des Sensors. Der Sensor nimmt ein Paket nur an, wenn sein Versatz genau dem
+bisher Empfangenen entspricht; fehlt etwas, meldet er seinen Stand, und das Display setzt genau dort neu an. Ein
+verlorenes Paket kostet damit höchstens ein Fenster statt den ganzen Transfer. Während der Übertragung sucht der Sensor
+nicht nach Victron oder Mopeka und fragt das BMS nicht ab, das Display fordert ein kurzes Verbindungsintervall und große
+Pakete an und lässt WLAN-Wiederverbindungen ruhen. Der Ablauf ist am Rechner gegen einen simulierten Sensor getestet
+(`test_ota_transfer`: Paketverlust bis 15 %, Lesefehler, volle Sendewarteschlange). Am Gerät sind Sensor- und
+Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in … ms“ mit Dauer und wiederholten Bytes.
+
+**Kommandos vom Display an den Sensor** (Auszug, vollständig in `BleLink.h`):
+
+| Code | Bedeutung |
+|---|---|
+| `0x01` | Wasserwaage auf null setzen |
+| `0x04` / `0x05` / `0x06` | BLE-Gerät suchen / auswählen / löschen |
+| `0x07` / `0x08` | Gaswaage tarieren / Flaschendaten setzen |
+| `0x09` | aktive Module setzen (welche Fühler abgefragt werden) |
+| `0x0A` | Victron-Quelle festlegen (BLE oder VE.Direct) |
+| `0x0B` | Werkseinstellungen — löscht alle drei Namensräume des Sensors |
+| `0x0C` | DS18B20 zuordnen (Rolle + ROM-Adresse) |
+| `0x0D` | Gaswaage kalibrieren (Referenzgewicht in kg) |
+| `0x0E` | Einbaulage: ruhende Referenz und kleine Nickbewegung oder manuell gewählte Vorwärtsachse |
+| `0x0F` | Gasquelle wählen (0 aus, 1 Waage, 2 Mopeka) |
+| `0x10` | Mopeka: Höhe bei leer und voll setzen |
+| `0x11` | Mopeka: aktuelle Höhe als leer (0) oder voll (1) übernehmen |
+
+## Unterstützte Sensoren und Fremdgeräte
+
+| Gerät | Angebunden an | Schnittstelle | Status |
+|---|---|---|---|
+| BNO055 **oder** BNO08x Lagesensor | Sensor-ESP | I²C, `0x28`/`0x29` bzw. `0x4A`/`0x4B` | implementiert; der Baustein wird beim Start selbst erkannt |
+| BME280 **oder** BMP280 Klimasensor | Sensor-ESP | I²C, `0x76` oder `0x77` | implementiert; der Baustein wird beim Start selbst erkannt. Ein BMP280 hat **keinen Feuchtefühler** |
+| DS18B20 (2 Stück) | Sensor-ESP | OneWire, GPIO 27 | implementiert; Zuordnung Außen/Vorzelt **am Display**, im Sensorspeicher abgelegt |
+| A02YYUW Ultraschall | Sensor-ESP | UART2, 9600 Bd | implementiert |
+| JBD-BMS | Sensor-ESP | BLE (Client) | implementiert |
+| Victron Solar (Instant Readout) | Sensor-ESP | BLE (passiv mitlesend) | implementiert |
+| Victron Solar (VE.Direct) | Sensor-ESP | UART1, 19200 Bd, nur Empfang | implementiert |
+| HX711 Gaswaage | Sensor-ESP | GPIO 34 (DT) / 32 (SCK) | implementiert; am Display kalibrierbar; am Gerät in Betrieb genommen (Wägezellen neu verschaltet) |
+| Mopeka Pro Gassensor | Sensor-ESP | BLE, **nur passives Mitlesen** | implementiert, Hosttest vorhanden, **noch nicht am Gerät mit einem echten Sensor erprobt** |
+| Shelly Landstromzähler | **Display-ESP** | WLAN / HTTP | implementiert; Gen1-Faktor ungeprüft |
+| Türkontakt | — | — | **nur vorbereitet**, keine Auswertung |
+
+## Verfügbare Messwerte
+
+| Bereich | Werte |
+|---|---|
+| Lage | Nick- und Rollwinkel in Grad, Auffahrhöhe in Millimetern, Fahrzeugmaße |
+| Klima | Innentemperatur, Luftdruck, Außentemperatur, Vorzelttemperatur; Luftfeuchte und daraus der **Taupunkt** nur mit einem BME280 |
+| Wasser | Füllstand in Litern und Prozent, gemessener Abstand in Millimetern |
+| Batterie | Spannung, Ladezustand, Strom, Leistung, Temperatur, Zellspannung min/max/Differenz, Zellzahl, Ladezyklen |
+| Solar | Leistung, Strom, PV-Spannung, Batteriespannung, Ladezustand des Reglers |
+| Landstrom | Leistung, Spannung, Energie, Kosten heute und seit Reisebeginn |
+| Gas | Prozent und Kilogramm; bei der Waage der Rohwert und der Kalibrierfaktor, beim Mopeka Füllhöhe, Temperatur, Sensorbatterie, Signalqualität, Empfang und Alter — *nur bei aktiviertem Modul* |
+| Diagnose | freier Speicher beider Geräte, Firmwarestände, Verbindungsabbrüche |
+
+## Bedienoberfläche und Weboberfläche
+
+**Am Display** (Cockpit, LVGL 9.5.0): sechs Seiten über eine feste Navigation —
+Übersicht · Ausrichten · Wasser & Gas · Energie · Verlauf · Setup. Im Querformat steht die
+Navigation links, im **Hochkantformat** (Setup → Anzeige & Helligkeit → Ausrichtung) unten.
+Die Übersicht fasst Batterie, Wasser und Gas, Wohnklima und Energie in vier Karten zusammen;
+bei Gas zeigt sie Kilogramm groß und die Restreichweite in Tagen, berechnet aus dem
+tatsächlichen Verbrauch der letzten 24 Stunden. Fehlende Werte erscheinen als Striche.
+
+Unter Setup lassen sich unter anderem Helligkeit und automatische Nachtabdunkelung
+(nach festem Zeitfenster oder nach dem Sonnenstand, siehe Cockpit-README),
+Sensor-Module, BLE-Geräte, WLAN, Victron-Quelle und Shelly einstellen. „Wasser & Gas"
+kalibriert den Tank und richtet die Gasquelle ein; „Ausrichten" bietet Fahrzeugmaße,
+Einbaulage und Nullpunkt. Listen mit Funknetzen und Geräten zeigen den Empfang als vier
+Balken wie am Handy. Weitere Einstellungen wie Batterie-Nennkapazität und Reserve für die
+Restlaufzeit stehen in der Webkonfiguration.
+
+Beim ersten Start — und nach einem Zurücksetzen — führt ein **elfstufiger
+Einrichtungsassistent** durch Grundeinstellungen (Helligkeit, **Sprache**), WLAN, Module, BLE-Kopplung, BMS, Victron,
+Tank, Wasserwaage und Strompreis. Der erreichte Schritt wird gespeichert, ein Stromausfall
+setzt also nicht zurück. Der Assistent und alle Dialoge sind auch im Hochkantformat nutzbar.
+
+**Sprachen.** Die gesamte Anzeige und die Weboberfläche gibt es auf **Deutsch, English und Nederlands**. Gewählt wird im
+Assistenten, unter Setup → Anzeige & Helligkeit → Sprache oder in der Weboberfläche (Karte „Display“); danach startet das
+Display von selbst neu. Wo eine Übersetzung fehlt, bleibt der deutsche Text stehen. Die Schrift der Anzeige kennt nur
+Umlaute und ß, die Übersetzungen kommen deshalb ohne ë, é und ï aus.
+
+**Funkupdate im Vollbild.** Sobald unter Setup → System „Funkupdate 15 Min freigeben“ gedrückt wird, deckt eine
+Vollbildseite die Oberfläche ab: bereit (mit Anleitung und Restzeit), Datei empfangen, vorbereiten, Sensor oder Display
+aktualisieren (Balken, Prozent, Kilobyte), am Ende „abgeschlossen“ (grün) oder „fehlgeschlagen“ (rot, mit Grund).
+„Abbrechen“ nimmt die Freigabe zurück.
+
+**Verlauf.** Die Auswertung der SD-Protokolle läuft in einem eigenen Task mit Zwischenspeicher; Anzeige und Weboberfläche
+bleiben bedienbar (beim ersten Aufruf steht kurz „Verlauf wird geladen …“).
+
+**Im Browser** (nur über den eigenen Access Point erreichbar):
+
+| Pfad | Inhalt | Schutz |
+|---|---|---|
+| `/` und `/waage` | Wasserwaage und Messwertanzeige | offen |
+| `/konfig` und `/full` | umfangreiche Konfiguration; ohne Anmeldung erscheint eine **Passwortseite** | **passwortgeschützt** |
+| `/i18n.js` | Sprachdatei der Weboberfläche (Wörterbuch der gewählten Sprache) | offen |
+| `/api/…` | JSON-Schnittstelle | nur über den eigenen AP; Änderungen und Exporte zusätzlich passwortgeschützt |
+
+Die Anzeigeseite ist im eigenen AP ohne Anmeldung erreichbar: beim Nivellieren soll das
+Handy die Werte sofort zeigen. Über das Heim- oder Campingplatz-WLAN werden auch diese
+Seite und die Telemetrie nicht ausgeliefert. Konfiguration und Historie erfordern im
+eigenen AP zusätzlich eine Anmeldung: eine Formularseite (`POST /api/login`) setzt ein Sitzungs-Cookie, das 30 Minuten
+ohne Aktivität gilt. Sie funktioniert auch im Captive-Portal-Fenster des Handys, wo der Browser-Dialog von HTTP-Basic
+nicht erscheint. HTTP-Basic bleibt für Skripte gültig.
+
+### Startbildschirm
+
+Beim Hochfahren zeigt das Display ein Vollbild aus der LittleFS-Partition: im Querformat
+`data/bootlogo.rgb565` (1024×600), im Hochkantformat `data/bootlogo_h.rgb565` (600×1024, die
+Zeichnung oben, der Schriftzug darunter). Es steht **mindestens 5 und höchstens 10 Sekunden**,
+darunter eine Statuszeile. Fehlt die Datei, erscheint stattdessen ein einfarbiger Schirm mit
+Schriftzug — der Start scheitert daran nicht.
+
+Beide Bilder erzeugt `tools/make_bootlogo.py` aus einer PNG (der Ordner `data/` ist nicht
+versioniert); aufgespielt werden sie einmalig mit `pio run -e waveshare_7 -t uploadfs`. Sie
+überleben normale Updates.
+
+### Kondensationswarnung
+
+Ein **großflächiger roter Balken** meldet, wenn sich Kondenswasser niederschlägt oder kurz
+davorsteht. Er liegt auf der obersten Ebene und ist damit auf jeder Seite sichtbar; ein
+Antippen klappt ihn weg, ein Zustandswechsel holt ihn zurück.
+
+Der eigentliche Wert steckt nicht in der Warnung, sondern in der **Handlungsempfehlung**:
+
+| Lage | Empfehlung |
+|---|---|
+| Außenluft kann selbst bei 100 % weniger Wasser tragen als drinnen vorhanden ist | **Querlüften** — das trocknet sicher |
+| sonst | **Entfeuchten oder heizen** — Lüften brächte nichts |
+
+Dahinter steckt, dass beim Lüften die *absolute* Feuchte ausgetauscht wird, nicht die
+relative: 80 % bei 5 °C sind **weniger** Wasser als 50 % bei 20 °C. Ein Außen-Feuchtefühler
+fehlt dem System — deshalb rechnet es mit der Obergrenze, was die Außenluft überhaupt tragen
+kann. Liegt schon die unter dem Innenwert, ist die Aussage unabhängig vom Wetter belastbar.
+
+Gewarnt wird, wenn der Taupunkt die geschätzte kälteste Innenfläche erreicht oder ihr näher
+als 2 K kommt. Die Physik steht in `display-esp-next/include/Feuchte.h` und wird vom Hosttest
+`test_feuchte` gegen Tabellenwerte geprüft.
+
+**Ohne Luftfeuchte keine Warnung.** Mit einem BMP280 bleibt der Balken aus — das ist so
+gewollt, denn ohne Feuchtewert lässt sich nichts aussagen.
+
+## WLAN, Access Point und BLE
+
+| Funktion | Gerät | Zustand |
+|---|---|---|
+| Eigener Access Point | Display | implementiert — startet unabhängig vom externen WLAN |
+| Verbindung ins Heim-/Campingplatz-WLAN | Display | optional; nach zwei erfolglosen Versuchen pausiert die Wiederverbindung bis zum Neustart oder zur manuellen Auswahl |
+| Captive Portal | Display | implementiert, läuft nur bei verbundenem AP-Client |
+| Uhrzeit über NTP oder Handy | Display | implementiert; am Handy über `http://192.168.4.1` auch ohne Internet stellbar |
+| BLE zum Sensor | Display | implementiert |
+| BLE-Verschlüsselung und Bonding | beide | implementiert und am Gerät nachgewiesen |
+| WLAN am Sensor | Sensor | **nicht vorhanden** |
+
+**Die BLE-Verbindung ist verschlüsselt und gekoppelt** (LE Secure Connections mit Bonding, ab
+Protokollfassung 11 **ohne Passkey**, „Just Works“). Im Quelltext steht deshalb kein Geheimnis, und
+dieselben Programmdateien lassen sich für alle bauen oder über einen Web-Flasher verteilen. Den
+Schlüssel handeln beide Geräte beim ersten Koppeln selbst aus; danach läuft alles verschlüsselt, Mitlauschen
+bringt nichts. Offen bleibt nur ein *aktiver* Angreifer, der exakt beim ersten Koppeln dazwischenfunkt. Dagegen
+gilt am Sensor:
+
+- **Noch nichts gekoppelt:** Der Sensor nimmt das erste Display sofort an. Es gibt keine Zeitgrenze.
+- **Schon gekoppelt:** Nur das gekoppelte Display darf verbinden. Ein neues Display (Display getauscht, Sensor
+  getauscht) wird abgewiesen, bis am Sensor die **BOOT-Taste** gedrückt wurde. Das öffnet für fünf Minuten
+  ein Kopplungsfenster; wer sich darin koppelt, ersetzt die alte Bindung, danach schließt es sich.
+- **Werkseinstellungen** (am Display) löschen die Bindung ebenfalls.
+
+Die Firmware bleibt zusätzlich durch die Signatur geschützt, auch gegen einen Angreifer beim Koppeln.
+
+Scheitert das Koppeln dreimal hintereinander, werfen **beide** Seiten ihre gespeicherten
+Bindungen weg und fangen von vorn an. Das ist die Absicherung gegen eine halbseitig
+gelöschte Bindung, bei der sich Display und Sensor dauerhaft aussperren würden.
+
+Für die erste Installation der OTA-fähigen Firmware ist USB erforderlich. Danach
+nimmt das Display signierte Updatepakete über den eigenen Access Point an; den
+Sensor aktualisiert es über die bestehende BLE-Verbindung. Beide Geräte schreiben
+in einen zweiten App-Slot. Misslingt der erste Start der neuen Firmware, kann
+der Bootloader auf die vorherige Anwendung zurückfallen.
+
+## Projektstruktur
+
+```
+smart-caravan-software/
+├── README.md                     ← diese Datei
+├── VERSION                       Version des Gesamtsystems (= Cockpit-Version)
+├── display-esp-next/             Firmware des Display-ESP: Cockpit-Oberfläche (die einzige Display-Firmware)
+│   ├── README.md                 gerätespezifische Dokumentation
+│   ├── docs/GERAET.md            Hardware, Pins, Schnittstellen
+│   ├── platformio.ini            Build-Umgebungen waveshare_7 / waveshare_7_knaus
+│   ├── partitions16.csv          Partitionslayout für 16 MB Flash
+│   ├── include/                  Header, u. a. Config.h, BleLink.h, Drehung.h, OtaTransfer.h, I18n.h
+│   ├── src/                      Quelltext (main, KnausUi, BoardDisplay, SensorLink, I18n …)
+│   ├── i18n/                     Übersetzungstabellen (Deutsch → English, Nederlands) für Anzeige und Web
+│   ├── assets/                   Bildquellen (Fahrzeuggrafik, Startlogo)
+│   ├── data/                     erzeugte Startbilder für LittleFS (nicht versioniert)
+│   └── tools/                    Hilfsskripte (Startbild, Symbole, Schrift, make_i18n.py)
+├── sensor-esp/                   Firmware des Sensor-ESP
+│   ├── README.md                 gerätespezifische Dokumentation
+│   ├── schaltplan.svg            Schaltplan
+│   ├── platformio.ini            Build-Umgebung esp32dev
+│   ├── include/                  Header, u. a. Config.h und BleLink.h
+│   ├── src/                      Quelltext (App, I2cSensors, JbdBms, VeDirect …)
+│   └── tools/                    Hilfsskripte für den Build
+└── tests/                        Hosttests, laufen auf dem PC (./tests/run.sh)
+```
+
+## Benötigte Hardware
+
+**Zwingend:**
+
+| Teil | Anmerkung |
+|---|---|
+| Waveshare ESP32-S3-Touch-LCD-7B | 7 Zoll, 1024 × 600, kapazitiver Touch |
+| ESP32-Entwicklungsboard | klassischer ESP32, PlatformIO-Board `esp32dev` |
+| microSD-Karte | für das Messwertprotokoll; ohne Karte läuft alles außer der Historie |
+| 5-V-Versorgung | ausreichend belastbar; das Display zieht beim Einschalten spürbar Strom |
+| 2 USB-Kabel | zum Aufspielen; **Datenkabel**, kein reines Ladekabel |
+
+**Je nach gewünschtem Funktionsumfang:**
+BNO055 oder BNO08x, BME280 oder BMP280, zwei DS18B20 mit 4,7-kΩ-Widerstand,
+A02YYUW-Ultraschallsensor, JBD-BMS, Victron-Solarregler, Shelly-Zwischenstecker, HX711 mit
+Wägezelle oder Mopeka-Pro-Gassensor.
+
+## Softwarevoraussetzungen
+
+| | |
+|---|---|
+| **PlatformIO** | als VS-Code-Erweiterung oder als `pio`-Kommandozeilenwerkzeug |
+| **Python 3** | bringt PlatformIO mit; zusätzlich für die Hilfsskripte |
+| **USB-Treiber** | für den Sensor-ESP meist CP2102 oder CH340, je nach Board |
+| Betriebssystem | entwickelt und getestet unter macOS; Linux und Windows sind nicht erprobt |
+
+Die Bibliotheken lädt PlatformIO beim ersten Bauen selbst; sie sind in den beiden
+`platformio.ini` auf feste Versionen festgelegt.
+
+---
+
+## Komplettanleitung: von null bis zum laufenden System
+
+Diese Anleitung führt Schritt für Schritt durch die gesamte Inbetriebnahme. Wer nur fertige Firmware aufspielen will,
+nimmt den [Web-Flasher](#release-und-web-flasher) und überspringt die Schritte 3 bis 8.
+
+> ### ⚠️ Vor jedem Handgriff an der Hardware lesen
+>
+> - **Spannung abschalten**, bevor irgendetwas umgesteckt oder angeschlossen wird. Auch beim
+>   Umstecken eines einzelnen Fühlers.
+> - **ESP32-Eingänge vertragen keine 5 Volt.** Sie arbeiten mit 3,3 V. Ein 5-V-Signal an
+>   einem GPIO zerstört den Eingang — oft nicht sofort, sondern schleichend. Sensoren mit
+>   5-V-Ausgang brauchen einen Pegelwandler.
+> - **Gemeinsame Masse.** Alle Geräte müssen dieselbe Masse (GND) haben, sonst sind
+>   Messwerte zufällig oder es fließen Ausgleichsströme. Das gilt besonders für den
+>   Solarregler und das BMS.
+> - **VE.Direct ist kein RS232.** Der Anschluss arbeitet mit 3,3-V-Logik und darf nur über
+>   die dafür vorgesehene Leitung angeschlossen werden.
+> - **Versorgung nicht aus dem USB-Anschluss des Rechners** für den Dauerbetrieb. Zum
+>   Programmieren ist es in Ordnung.
+> - **GPIO 34 ist nur Eingang.** Er hat keinen internen Pull-up und kann nichts schalten.
+
+### 1. Hardware zusammenstellen
+
+Alles aus [Benötigte Hardware](#benötigte-hardware) bereitlegen. Für den ersten Test genügen
+die beiden ESP32 und die Kabel — Fühler lassen sich später ergänzen.
+
+### 2. Die beiden Geräte sicher unterscheiden
+
+Verwechslung ist der häufigste Anfängerfehler, weil beide „ESP32" heißen.
+
+| | Display-ESP | Sensor-ESP |
+|---|---|---|
+| Aussehen | großes Board mit 7-Zoll-Bildschirm | kleines Board ohne Bildschirm |
+| Chip | ESP32-**S3** | klassischer ESP32 |
+| USB-Chip | im ESP32-S3 integriert („USB JTAG/serial") | separater CP2102 oder CH340 |
+| Anschlussname (macOS) | `/dev/cu.usbmodem…` | `/dev/cu.usbserial…` |
+| Anschlussname (Windows) | eigener COM-Port | eigener COM-Port |
+
+Nur **ein** Gerät anstecken und nachsehen, welcher Anschluss erscheint — dann das andere.
+
+```bash
+ls /dev/cu.*
+```
+
+### 3. Entwicklungsumgebung installieren
+
+1. **Visual Studio Code** installieren.
+2. Darin die Erweiterung **PlatformIO IDE** installieren (Seitenleiste → Erweiterungen → „PlatformIO IDE").
+3. VS Code neu starten. PlatformIO richtet sich beim ersten Start selbst ein, das dauert einige Minuten.
+
+### 4. Projekt öffnen
+
+Das Projektverzeichnis `smart-caravan-software` in VS Code öffnen. **Wichtig:** Display und
+Sensor sind zwei eigenständige PlatformIO-Projekte in den Unterordnern `display-esp-next` und
+`sensor-esp`. PlatformIO erkennt beide, sobald der übergeordnete Ordner geöffnet ist.
+
+**Update-Schlüssel (bei einem Nachbau).** In `include/OtaPublicKey.h` (in beiden Projekten byteweise gleich) steckt der
+öffentliche Prüfschlüssel des ursprünglichen Autors; dessen privater Schlüssel liegt nicht im Repository. Eigene
+Funkupdates lassen sich damit nicht signieren. Ein Nachbau ersetzt den Schlüssel durch einen eigenen RSA-2048-Schlüssel
+(`openssl genrsa -out .ota-private/signing-key.pem 2048`, den öffentlichen Teil mit `openssl rsa -in … -pubout` in beide
+`OtaPublicKey.h` eintragen) und spielt beide Geräte einmal per USB auf. Ein Werkzeug, das die `.scu`-Pakete erzeugt, gehört
+nicht zu diesem Repository; das Paketformat steht in `OtaFormat.h`. Wer kein eigenes Werkzeug baut, aktualisiert beide
+Geräte per USB (Schritte 7 und 8).
+
+### 5. Umgebung für den Sensor-ESP wählen
+
+Der Sensor hat genau eine Umgebung: **`esp32dev`**.
+
+```bash
+cd sensor-esp
+pio run -e esp32dev
+```
+
+### 6. Umgebung für das Display wählen
+
+Das Display hat **zwei** Umgebungen:
+
+| Umgebung | Bedeutung |
+|---|---|
+| `waveshare_7` | Standardumgebung |
+| `waveshare_7_knaus` | **Knaus-Umgebung** |
+
+Beide erzeugen die gleiche Firmware: `waveshare_7_knaus` ist in der `platformio.ini` als
+`extends = env:waveshare_7` angelegt und ändert nichts daran. Sie existiert, damit ältere
+Flash-Befehle mit diesem Namen weiter funktionieren. Für das Knaus-Display ist
+**`waveshare_7_knaus`** der vorgesehene Name.
+
+```bash
+cd display-esp-next
+pio run -e waveshare_7_knaus
+```
+
+### 7. Sensor-ESP aufspielen
+
+1. Sensor-ESP **allein** per USB anstecken.
+2. Aufspielen:
+
+```bash
+cd sensor-esp && pio run -e esp32dev -t upload
+```
+
+Klappt es nicht, beim Start des Vorgangs die **BOOT**-Taste gedrückt halten. Manche Boards
+brauchen das.
+
+### 8. Display-ESP aufspielen
+
+1. Display-ESP anstecken.
+2. Firmware aufspielen:
+
+```bash
+cd display-esp-next && pio run -e waveshare_7_knaus -t upload
+```
+
+3. Einmalig die Startbilder (quer und hochkant) erzeugen und in die LittleFS-Partition schreiben:
+
+```bash
+cd display-esp-next
+python3 tools/make_bootlogo.py
+pio run -e waveshare_7_knaus -t uploadfs
+```
+
+*LittleFS ist ein kleines Dateisystem im Flash-Speicher. Das Startlogo liegt dort, weil es
+mit 1,2 MB nicht in den Programmspeicher passt.*
+
+> **Bekannte Eigenheit:** Nach dem Aufspielen verschwindet der USB-Anschluss des Displays
+> gelegentlich. Kabel abziehen und wieder anstecken hilft.
+
+### 9. Fühler an den Sensor-ESP anschließen
+
+**Zuerst die Versorgung trennen.** Die vollständige Pinbelegung steht in der
+[Sensor-README](sensor-esp/README.md#pinbelegung); ergänzend gibt es
+den Schaltplan [`sensor-esp/schaltplan.svg`](sensor-esp/schaltplan.svg).
+
+Kurzfassung:
+
+| Fühler | Anschluss am ESP32 |
+|---|---|
+| BNO055, BME280 | SDA → GPIO 21, SCL → GPIO 22, beide 3,3 V |
+| DS18B20 | Daten → GPIO 27, dazu 4,7 kΩ nach 3,3 V |
+| A02YYUW | dessen TX → GPIO 16 |
+| VE.Direct | dessen TX → GPIO 26 |
+| HX711 | DT → GPIO 34, SCK → GPIO 32 |
+
+Der 4,7-kΩ-Widerstand am DS18B20 ist **nicht optional** — ohne ihn bleibt der Bus stumm.
+
+### 10. Display-Peripherie kontrollieren
+
+Am Display ist nichts zu verdrahten. Zu prüfen sind nur:
+
+- sitzt das Flachbandkabel des Displays fest,
+- steckt die microSD-Karte (FAT32 formatiert),
+- ist die 5-V-Versorgung ausreichend belastbar.
+
+### 11. Erster Start
+
+Beide Geräte mit Strom versorgen. Erwartet:
+
+1. Das Display zeigt das **Startlogo** mit einer Statuszeile darunter (mindestens
+   5 Sekunden, höchstens 10).
+2. Danach erscheint der **Einrichtungsassistent**.
+3. Der Sensor meldet sich über Bluetooth; im Assistenten lässt er sich koppeln.
+
+Bleibt der Bildschirm dunkel, hilft der serielle Monitor:
+
+```bash
+cd display-esp-next && pio device monitor -b 115200
+```
+
+### 12. Mit dem Access Point verbinden
+
+Der eigene Access Point startet unabhängig davon, ob ein Heim- oder Campingplatz-WLAN
+erreichbar ist. Vergib im Assistenten unter „WLAN" → „Einstellungen schützen" ein
+Konfigurationspasswort: Bis dahin ist die Web-Konfiguration gesperrt; die Wasserwaage
+bleibt erreichbar. Ändere außerdem das WLAN-Passwort des Access Points.
+
+Anschließend am Handy oder Notebook das WLAN mit dem eingestellten Namen (Vorgabe:
+`CaravanCockpit`) auswählen und im Browser **`http://192.168.4.1`** aufrufen. Öffnet das Gerät von selbst das
+„Anmelden“-Fenster (Captive Portal), zeigt es die Wasserwaage; die Konfiguration unter `/konfig` fragt dort mit einer
+Passwortseite. Hinweis: Bis Cockpit 1.47.1 wies dieses Fenster die Anmeldung mit „fremder Origin“ ab; seit 1.47.2 geht sie
+auch dort.
+
+### 13. Externes WLAN einrichten
+
+Im Assistenten oder unter Einstellungen → WLAN → „Netz wählen" das Heim- oder
+Campingplatz-WLAN auswählen und das Passwort eingeben. Das ist **optional** und wird nur für
+die Uhrzeit über NTP und für einen Shelly im selben Netz gebraucht. Ohne externes WLAN
+auf der Wasserwaage-Seite im Browser „Uhrzeit vom Handy übernehmen“ antippen. Der Access Point bleibt
+erreichbar; seine Clients haben beim Wiederverbinden Vorrang. Unter **Setup → WLAN →
+Trennen** lässt sich ein gespeichertes externes Netz entfernen, damit das Display unterwegs
+nicht weiter versucht, sich damit zu verbinden.
+
+### 14. Sensor-ESP über Bluetooth koppeln
+
+Im Assistenten Schritt „BLE-Geräte": Suche starten, den Eintrag **`CaravanSensor`** auswählen.
+Die Adresse wird gespeichert; danach verbindet sich das Display von selbst.
+
+Findet die Suche nichts: Sensor mit Strom versorgt? Weiter als etwa zehn Meter entfernt?
+Läuft das Display im Safe-Mode (nach vier schnellen Neustarts in Folge wird Bluetooth
+abgeschaltet)?
+
+### 15. Fühler und Fremdgeräte einrichten
+
+Nacheinander im Assistenten:
+
+- **Module** — welche Fühler überhaupt abgefragt werden. Abgeschaltete Module kosten keine Zeit.
+- **JBD-BMS** — über die BLE-Suche auswählen.
+- **Victron** — entweder über BLE (dann wird der Verschlüsselungsschlüssel aus der
+  VictronConnect-App gebraucht) oder über VE.Direct-Kabel.
+- **Frischwassertank** — Abstand bei leerem und vollem Tank sowie die Kapazität eintragen.
+- **Wasserwaage** — bei verdreht eingebautem Lagesensor zuerst auf der Seite „Ausrichten“
+  die Einbaulage einlernen. Zeigen beide Richtungen danach genau umgekehrt, im
+  Einlern-Dialog „Beide umkehren“ antippen. Anschließend Fahrzeug waagerecht
+  stellen und „Aktuelle Position als Nullpunkt“ antippen.
+- **Landstrom** — Shelly automatisch suchen lassen und den Strompreis eintragen.
+
+Nicht im Assistenten, sondern unter **Einstellungen → Sensoren**:
+
+- **Temperaturfühler zuordnen** — die beiden DS18B20 sehen gleich aus. Welcher „außen" und
+  welcher „Vorzelt" ist, hängt an der ROM-Adresse, *nicht* an der Reihenfolge am Bus: die
+  kann sich beim Wiederanlauf ändern und würde die Fühler vertauschen. Der Dialog zeigt zu
+  jeder Adresse den laufenden Messwert — einen Fühler in die Hand nehmen, der steigende Wert
+  ist es. Die Zuordnung liegt im Sensorspeicher und übersteht Neustarts.
+- **Mopeka einrichten** — unter Einstellungen → Sensoren → Gas die Quelle *Mopeka* wählen,
+  „Sensor wählen“ antippen und den Mopeka aus der Liste bestätigen, Flaschengröße oder
+  Füllgewicht eintragen, dann bei leerer Flasche „Jetzt als LEER“ und bei voller „Jetzt als
+  VOLL“ antippen.
+- **Gaswaage kalibrieren** — leer tarieren, Flaschen-Leergewicht und Größe eintragen, dann
+  ein bekanntes Gewicht auflegen und dessen Kilogramm melden. Der Dialog **belegt** den
+  Erfolg über den ermittelten Faktor, statt ihn zu behaupten: Greift die Kalibrierung nicht,
+  sagt er das ausdrücklich.
+
+### 16. Messwerte kontrollieren
+
+Auf der Übersichtsseite müssen plausible Werte stehen. **`--` bedeutet: kein Wert empfangen**
+— das ist keine Null, sondern ein fehlender Fühler. Zur Gegenprobe im Browser:
+
+```
+http://192.168.4.1/api/telemetry
+```
+
+### 17. Displayseiten und Weboberfläche prüfen
+
+Alle sechs Seiten durchklicken. Im Browser `http://192.168.4.1/` (Wasserwaage, offen) und
+`http://192.168.4.1/konfig` (Konfiguration, Passwort erforderlich).
+
+### 18. Updates aufspielen
+
+Die erste Installation einer OTA-fähigen Version erfolgt per USB, wie in Schritt 7 und 8. Danach geht es
+**ohne Kabel**:
+
+1. Am Touchdisplay unter **Setup → System** „Funkupdate 15 Min freigeben“ antippen. Das Display zeigt sofort die
+   Vollbildseite „Funkupdate bereit“ mit der Restzeit. Eine Freigabe gilt für ein Update.
+2. Das Handy oder den Rechner mit dem Caravan-WLAN verbinden, **`http://192.168.4.1/konfig`** öffnen, anmelden
+   (Passwortseite) und unter **System → Firmware aktualisieren** die signierte `.scu`-Datei hochladen. Dazu muss am Display ein
+   Konfigurationspasswort gesetzt sein; Hochladen geht nur über den eigenen Access Point.
+3. Das Display zeigt den Fortschritt: Datei empfangen, vorbereiten, dann „Sensor wird aktualisiert“ oder „Display wird
+   aktualisiert“. Bei einem Display-Update startet es danach selbst neu. Für den Sensor ist kein WLAN nötig; das Image
+   läuft über die BLE-Verbindung (je nach Funkverhältnissen einige Minuten, siehe oben).
+4. Das Ergebnis erscheint auf der Vollbildseite („abgeschlossen“ in Grün oder „fehlgeschlagen“ in Rot mit Grund). Wird ein
+   Upload abgelehnt, nennt die Antwort den **Grund**: nicht freigegeben oder abgelaufen, anderes Update läuft, Anmeldung
+   fehlgeschlagen, falscher Weg ins WLAN.
+
+**Die Versionsnummer muss steigen.** Das neue Paket muss eine höhere Firmware-Version tragen als die laufende, sonst
+erkennt man am Gerät nicht, ob es eingespielt wurde. Die Version steht in `include/Version.h` des jeweiligen Projekts.
+
+Die signierten `.scu`-Pakete (Format: `OtaFormat.h`) erzeugt der Autor mit einem eigenen Werkzeug, das nicht Teil dieses
+Repositorys ist; Signatur und SHA-256-Prüfsumme prüft das Gerät selbst. Der private Signierschlüssel liegt ausschließlich
+lokal unter `.ota-private/` und ist von Git ausgeschlossen. **Sichere ihn separat:** Geht er verloren, können neue Pakete
+mit dieser installierten Firmware nicht mehr signiert werden; dann ist erneut USB nötig. Binärdateien ohne gültige
+Signatur werden abgelehnt. Der Ordner `release/` mit fertigen Paketen ist nicht versioniert.
+
+> **Ändert sich die Protokollfassung, müssen BEIDE Geräte aufgespielt werden.** Sonst passen
+> Sensor und Display nicht zusammen und es kommt gar keine Telemetrie mehr an. Die aktuelle
+> Fassung steht in `BleLink.h` (`CARAVAN_BLE_VERSION`).
+
+Vor einem Update kann `/api/backup` einen **Auszug** der Einstellungen als JSON-Datei
+herunterladen (Anmeldung erforderlich). Ein automatischer Import ist nicht implementiert;
+Passwörter, BLE-Bindungen und weitere Einstellungen sind darin nicht enthalten.
+
+### 19. Protokollierung und Diagnose nutzen
+
+- **Verlauf am Display:** Seite „Verlauf“ (24 Stunden oder 7 Tage).
+- **Rohdaten herunterladen:** `http://192.168.4.1/api/history.csv`
+- **Systemzustand:** `http://192.168.4.1/api/system` — Speicher, Laufzeit, Bildzähler,
+  BLE-Abbrüche.
+- **Systemprotokoll:** auf der microSD unter `/logs/system/JJJJ-MM-TT.log`.
+
+Die Protokollierung lässt sich über die geschützte API `/api/logging` pausieren oder
+wieder einschalten.
+
+### 20. Typische Fehler
+
+Siehe [Fehlerdiagnose](#fehlerdiagnose).
+
+---
+
+## Grundkonfiguration
+
+Fast alles wird **am Gerät** eingestellt und im NVS gespeichert (*NVS = der
+Einstellungsspeicher des ESP32, übersteht Stromausfall und Neustart*).
+
+| Was | Wo | Gespeichert in |
+|---|---|---|
+| Konfigurationspasswort | nur am Display | Display-NVS, gesalzener SHA-256 |
+| Access-Point-Name und -Passwort | Display oder Weboberfläche | Display-NVS |
+| Externes WLAN | Display oder Weboberfläche | Display-NVS |
+| Helligkeit, automatische Abdunkelung (feste Zeiten oder Sonnenstand mit Gegend und Vorlauf) | Display; Helligkeit auch Weboberfläche | Display-NVS |
+| Sprache (Deutsch, English, Nederlands) | Assistent, Display oder Weboberfläche, gilt nach dem automatischen Neustart | Display-NVS |
+| Ausrichtung (Quer, Hochkant, jeweils um 180° gedreht) | nur am Display, gilt nach dem Neustart | Display-NVS |
+| Gas-Quelle, Flaschendaten, Warnschwellen | Display oder Weboberfläche | Display-NVS und Sensor-NVS |
+| Aktive Module | Display oder Weboberfläche | beide (Display führend) |
+| Tank- und Fahrzeugmaße | Display oder Weboberfläche | Sensor-NVS über BLE |
+| Einbaulage und Nullpunkt der Wasserwaage | Display; Nullpunkt auch Weboberfläche | Sensor-NVS |
+| BMS- und Victron-Adresse | Display oder Weboberfläche | Sensor-NVS |
+| Strompreis, Shelly | Display oder Weboberfläche | Display-NVS |
+| Batterie-Nennkapazität und Reserve | Weboberfläche | Display-NVS |
+
+Die Dateien `include/Secrets.h` (beide Projekte) sind **optional** und nicht versioniert.
+Sie enthalten Vorbelegungen für WLAN, Shelly und Victron; ohne sie gelten die Vorgaben
+aus `Config.h`. Vorlagen liegen als `Secrets.example.h` bei.
+
+## Datenprotokollierung und Diagnose
+
+| | |
+|---|---|
+| Messwerte | alle 30 s nach `/logs/current.csv`, Semikolon-getrennt |
+| Rotation | bei 2 MB wird die Datei mit Zeitstempel weggelegt |
+| Aufbewahrung | Archivdateien älter als 30 Tage werden gelöscht |
+| Platzreserve | unter 32 MB freiem Speicher pausiert die Protokollierung |
+| Systemereignisse | `/logs/system/JJJJ-MM-TT.log`, ältere Dateien werden aufgeräumt |
+| Kennzahlen | `/api/system` — Heap, Laufzeit, Bildzähler, Stapelreserven, BLE-Abbrüche |
+
+Bei einem Kartenfehler versucht das Display die Karte in wachsenden Abständen erneut
+einzubinden (5 s, 10 s, 20 s, 40 s, 80 s, dann alle 2 Minuten) und läuft ohne Karte weiter.
+
+## Fehlerdiagnose
+
+| Beobachtung | Wahrscheinliche Ursache | Prüfen | Abhilfe |
+|---|---|---|---|
+| Display bleibt dunkel | Versorgung zu schwach, Flachband lose | serieller Monitor | kräftigeres Netzteil, Kabel prüfen |
+| Kein eigenes WLAN | AP-Start fehlgeschlagen oder falsche SSID gesucht | Displaymeldung, Serienprotokoll | SSID unter Setup → WLAN prüfen; Display neu starten und AP-Start im Log prüfen |
+| Netzsuche leer | kein 2,4-GHz-Netz in Reichweite oder Scan fehlgeschlagen | Scanmeldung am Display | Netzsuche erneut starten; WLAN des Routers/Hotspots auf 2,4 GHz prüfen |
+| Sensor offline | nicht gekoppelt, stromlos, Safe-Mode | `/api/system` → `sensor_online` | koppeln, Versorgung prüfen |
+| Alle Werte `--` | Sensor sendet, Module abgeschaltet | `/api/telemetry` | Module unter Setup aktivieren |
+| Einzelner Wert `--` | Fühler antwortet nicht | `online`-Bits in `/api/telemetry` | Verdrahtung, Adresse, Pull-up prüfen |
+| Wasserwaage driftet oder springt | lose Montage, tatsächliche Bewegung oder instabiler Beschleunigungssensor | Rohwinkel über `/api/telemetry` über mehrere Minuten vergleichen | Sensor fest verschrauben, nach kurzer Beruhigung neu nullen; bleibt der Rohwinkel im Stand instabil, Sensor prüfen |
+| Keine Historie | Karte fehlt, voll oder defekt | `/api/system` → `sd_online` | Karte neu formatieren (FAT32) |
+| Landstrom bleibt leer | Shelly nicht erreichbar | `/api/telemetry` | Shelly und Display im selben WLAN? |
+| Display startet ständig neu | nach vier schnellen Neustarts Safe-Mode | Serienprotokoll | Ursache beheben; im Safe-Mode bleiben BLE und Shelly aus |
+| Sensor wird per BLE nicht gefunden | Sensor hängt nach einem USB-Flash oder hat wackelige Versorgung | serielles Log des Sensors: „BLE advertising as 'CaravanSensor'“? | Sensor kurz vom Strom trennen, USB-Kabel und Netzteil prüfen; das Display koppelt danach von selbst |
+| Display zeigt „Verschlüsselung fehlgeschlagen“, Sensor meldet „unbekanntes Gerät abgewiesen“ | Sensor ist schon mit einem anderen Display gekoppelt (z. B. nach Display-Tausch) | Am Sensor die **BOOT-Taste** drücken (5 Minuten Kopplungsfenster), dann koppelt das Display neu |
+| Anmeldung im Portalfenster: „fremder Origin“ | Cockpit bis 1.47.1: Portalfenster schickt `captive.apple.com` als Origin | Meldung unter dem Passwortfeld | auf 1.47.2 oder neuer aktualisieren; bis dahin im normalen Browser `http://192.168.4.1/konfig` öffnen |
+| Funkupdate wird abgelehnt | nicht freigegeben, abgelaufen, anderes Update läuft, falscher Weg | Grund in der Antwort und im Systemlog | am Display neu freigeben und über den eigenen Access Point hochladen |
+| Verlauf zeigt „keine Daten“ | Uhr ungültig oder Protokoll leer | Uhrzeit prüfen | Uhrzeit per NTP oder „Uhrzeit vom Handy übernehmen“ stellen |
+
+## Bekannte Einschränkungen
+
+- **Kein HTTPS.** Die Anmeldung läuft im Klartext, aber ausschließlich innerhalb des eigenen
+  WPA2-verschlüsselten Access Points; Zugriffe aus anderen Netzen werden mit `403` abgewiesen.
+- **NVS ist unverschlüsselt.** Wer das Gerät physisch hat, kann den Flash auslesen. Das
+  Konfigurationspasswort liegt als gesalzener Hash vor, das WLAN-Passwort im Klartext.
+- **Mopeka noch nicht mit einem echten Sensor erprobt.** Dekodierung, Filter, Anzeige und
+  Kalibrierung sind gebaut und gegen ein von Hand gerechnetes Beispielpaket geprüft. Beim
+  ersten Test prüfen: Hardware-ID, Rohwerte, Sendeabstand und Reichweite im Gaskasten. Die
+  Messung ist nur auf wenige Prozent genau.
+- **Kondensationswarnung braucht einen BME280.** Mit einem BMP280 fehlt die Luftfeuchte;
+  ohne sie lässt sich kein Taupunkt berechnen, und die Warnung bleibt dann bewusst stumm.
+  Die abgeschätzte kälteste Innenfläche (Faktor 0,3 in `Feuchte.h`) unterstellt ein schlecht
+  gedämmtes Fenster — sie ist eine Schätzung, keine Messung.
+- **Shelly Gen1** — der Umrechnungsfaktor stützt sich allein auf die Herstellerdokumentation
+  und ist an keinem Gerät geprüft.
+- **Türkontakt** ist nur im Protokoll vorgesehen, es gibt keine Auswertung.
+- **Zweiter Wassertank** (`fill2Percent`) steht im Protokoll, wird aber von keinem Fühler
+  befüllt.
+- **Funkupdates** sind an den Geräten erprobt (Display und Sensor); wie lange das Sensor-Update über BLE dauert,
+  hängt vom Funk ab und lässt sich nur am Gerät messen. Bei einem Fehler nach bestätigtem Start bleibt USB der Rettungsweg.
+  Mit den Protokollfassungen 10 und 11 mussten beide Geräte einmalig per USB aufgespielt werden; nach Fassung 11
+  muss das Display neu mit dem Sensor gekoppelt werden (alte Bindungen gelten nicht mehr).
+- **Sonnenstand-Abdunkeln** rechnet mit der fest eingestellten Zeitzone (Mitteleuropa mit Sommerzeit); Gegenden in anderen
+  Zeitzonen fehlen in der Liste. Die Abweichung der Rechnung liegt bei ein bis zwei Minuten.
+- **Gas-Reichweite** beruht erst nach etwa einem Tag Laufzeit auf dem gemessenen Verbrauch; der Verlauf der letzten 24 Stunden
+  liegt nur im Arbeitsspeicher und beginnt nach einem Neustart neu.
+- **Sprachen:** Die Schrift der Anzeige kennt keine ë, é und ï. Wo eine Übersetzung fehlt, erscheint der deutsche Text.
+- Entwickelt und geprüft unter **macOS**; andere Betriebssysteme sind nicht erprobt.
+
+## Sicherheit und Wartung
+
+- **Webzugriff nur über den eigenen AP.** Auch Wasserwaage, Telemetrie und Diagnose werden
+  aus dem externen WLAN abgewiesen. Die STA-Verbindung dient nur ausgehenden Abrufen wie
+  NTP und Shelly. Die Administration ist zusätzlich passwortgeschützt.
+- **Fail-closed.** Der Schutz greift vor dem Routing: eine später ergänzte API-Route ist
+  automatisch geschützt, statt versehentlich offen zu stehen.
+- **Fehlversuchsbremse.** Nach fünf falschen Anmeldungen wird die Anmeldung zeitweise
+  gesperrt (`429`); ein falsches Passwort liefert `401`. Angemeldet wird über eine **Formularseite**
+  (`/api/login`) mit Sitzungs-Cookie (`HttpOnly`, `SameSite=Strict`, 30 Minuten ohne Aktivität), weil der
+  Browser-Dialog von HTTP-Basic im Captive-Portal-Fenster des Handys nicht erscheint. HTTP-Basic bleibt für
+  Skripte gültig.
+- **Origin-Prüfung (CSRF).** Schreibende Anfragen und die Anmeldung müssen einen Origin der AP-Adresse oder eines
+  festen Captive-Portal-Namens tragen (`captive.apple.com`, `connectivitycheck.gstatic.com`, `www.msftconnecttest.com` u. a.);
+  alle anderen Namen werden abgelehnt. Getestet in `test_origin`.
+- **AP und Web-Konfiguration getrennt.** Der eigene Access Point startet immer. Ohne lokal
+  gesetztes Konfigurationspasswort ist die Web-Administration gesperrt, während die
+  Wasserwaage erreichbar bleibt. Kommt die Anzeige nicht hoch, bleibt die Administration
+  als Rettungsweg über das WLAN-Passwort des Access Points erreichbar.
+- **BLE ist verschlüsselt und gebunden, aber ohne Passkey („Just Works“).** Mitlauschen bringt nichts. Ein
+  *aktiver* Angreifer, der genau beim ersten Koppeln dazwischenfunkt, könnte sich als Display ausgeben. Dagegen nimmt
+  der Sensor ein neues Gerät nur an, solange er noch nirgends gekoppelt ist, oder fünf Minuten nach einem Druck auf die
+  BOOT-Taste. Das Gerät zeigt Sensorwerte, keine Zahlungsdaten; Firmware bleibt durch die Signatur geschützt.
+- **Werkseinstellungen** löschen das Display vollständig und senden bei bestehender
+  BLE-Verbindung auch dem Sensor den Löschbefehl für seine drei Namensräume. Ist der
+  Sensor offline, behält er seine Einstellungen. Die Messdaten auf der Karte bleiben.
+- **Sicherungsauszug** über `/api/backup` als JSON; kein automatischer Import.
+- **Flash-Verschlüsselung und Secure Boot sind bewusst nicht aktiviert**, eFuses sind
+  unberührt.
+
+---
+
+## Hinweise zur Nutzung
+
+- **Bereitstellung ohne Gewähr.** Dieses Projekt ist ein Eigenbau. Es ersetzt keine Sicherheitseinrichtung: Verlassen Sie
+  sich für Gas, Batterie, Kondensation und Frischwasser nicht allein auf die Anzeige, und prüfen Sie Verdrahtung und
+  Absicherung (Batterie, Gasanlage, 12-V-Netz) selbst. Arbeiten an Gasanlage und Bordnetz gehören in kundige Hände.
+- **Eigene Schlüssel und Passwörter.** Bei einem Nachbau einen eigenen Update-Schlüssel erzeugen (Schritt 4), ein
+  Konfigurationspasswort setzen und das WLAN-Passwort des Access Points ändern. Die BLE-Kopplung kommt ohne Passkey aus (siehe oben), im Quelltext steht kein BLE-Geheimnis.
+- **Marken.** Waveshare, Victron, Shelly, Mopeka, JBD, Adafruit, SparkFun, Espressif, Knaus und weitere genannte Namen sind
+  Marken ihrer jeweiligen Inhaber und dienen hier nur der Beschreibung der Kompatibilität. Das Projekt steht in keiner
+  Verbindung zu diesen Herstellern.
+- **Fremde Bibliotheken** lädt PlatformIO beim ersten Bauen; sie gelten unter ihren eigenen Lizenzen.
+
+---
+
+## Release und Web-Flasher
+
+**Ohne Entwicklungsumgebung aufspielen.** Zu jedem Release baut GitHub Actions beide Firmwares aus dem Quelltext
+dieser Repo und veröffentlicht sie als **Web-Flasher** auf GitHub Pages
+(`https://r3ape.github.io/smart-caravan/`). Dort wählt man Sensor oder Display, steckt das Gerät per USB an und
+klickt auf „Install“. Das braucht Chrome oder Edge am Computer (Web Serial). Der Web-Flasher spielt **nur die dort
+hinterlegten Dateien** ein und bietet keinen Datei-Upload. Beim Display ist das Startbild enthalten.
+
+- **Danach ändern:** Das WLAN-Passwort des Display-Zugangspunkts ist ab Werk `change-me`. Im Einrichtungsassistenten
+  ein eigenes setzen.
+- **Updates danach** laufen über das Funkupdate des Displays (Schritt 18). Es nimmt nur Pakete (`.scu`) an, die mit
+  dem Schlüssel des Projekts signiert sind; der öffentliche Schlüssel steckt in `OtaPublicKey.h`. Wer eigene Firmware
+  bauen will, erzeugt einen eigenen Schlüssel (Schritt 4) und baut beide Geräte selbst.
+- **Grenze:** Per USB lässt sich jede Datei auf ein Gerät schreiben, wenn man den Chip selbst anspricht. Das Signieren
+  schützt den Funkweg, nicht den Zugriff am USB-Anschluss. Secure Boot wäre unumkehrbar und ist nicht aktiviert.
+
+**Für den Betreuer der Repo – ein Release veröffentlichen:**
+
+1. Versionen in `sensor-esp/include/Version.h` und `display-esp-next/include/Version.h` anheben, Änderungsverlauf ergänzen,
+   auf `main` übernehmen.
+2. Tag setzen und pushen, z. B. `git tag v1.48.0 && git push origin v1.48.0`. Der Workflow `Release` (`.github/workflows/release.yml`)
+   baut beide Firmwares (der Display-Build dauert lange: IDF und Arduino werden aus dem Quelltext gebaut), legt ein
+   GitHub-Release mit den rohen Firmware-Dateien und `SHA256SUMS` an und aktualisiert den Web-Flasher.
+3. Das Funkupdate-Paket **lokal** aus der rohen Firmware-Datei des Releases signieren und ans Release hängen.
+   Der Signierschlüssel (`.ota-private/`) liegt nie in GitHub.
+
+Der Workflow `CI` führt bei jedem Push auf `main` die Hosttests aus und baut die Sensor-Firmware. Die
+Display-Firmware wird nur im Release-Workflow gebaut. Lokal lässt sich der Web-Flasher mit
+`python3 scripts/build_site.py site` aus den Buildergebnissen zusammenstellen.
+
+**Lizenz:** MIT (siehe `LICENSE`).
+
+## Änderungsverlauf
+
+Die Versionen der letzten Tage (Details im [Cockpit-README](display-esp-next/README.md)):
+
+| Version | Inhalt |
+|---|---|
+| Cockpit 1.48.0, Sensor 1.18.0 | BLE-Kopplung ohne festen Passkey („Just Works“, Protokoll 11); neue Displays koppeln nur nach BOOT-Taste am Sensor |
+| Cockpit 1.47.2 | Anmeldung funktioniert im Captive-Portal-Fenster (Origin-Prüfung kennt die Portal-Namen) |
+| Cockpit 1.47.0, Sensor 1.17.2 | Funkupdate im Vollbild mit Fortschritt, Anmeldung per Formular und Sitzungs-Cookie, Sprachen English und Nederlands |
+| Cockpit 1.46.0, Sensor 1.17.0 | Verlauf im Hintergrund (kein Einfrieren mehr), Sensor-OTA in Fenstern mit Versatz (Protokoll 10), Grund bei abgelehntem Upload |
+| Cockpit 1.45.1 | Abdunkeln nach Sonnenstand mit Gegend statt Koordinaten, festes Raster der Einstellungszeile |
+| Cockpit 1.45.0 | Startbild im Hochkantformat, Abdunkeln nach Sonnenstand (ohne Internet) |
+| Cockpit 1.44.x | Einrichtungsassistent in Hochkant, Empfangsbalken statt dBm |
+| Cockpit 1.43.x | Ausrichtung Quer / Hochkant (90°, 180°, 270°), alle Seiten und Dialoge in Hochkant |
+| Cockpit 1.42.4 | Gas-Restreichweite aus dem tatsächlichen Verbrauch der letzten 24 Stunden |
+| Cockpit 1.42.1 – 1.42.3 | Gasflasche mit Reichweite auf „Wasser & Gas“, Übersichtskarte mit großem Gaswert |
+| Cockpit 1.42.0, Sensor 1.16.0, Protokoll 9 | Gas-Quelle wählbar: Aus, Waage (HX711) oder Mopeka Pro (Funk) |
+| Sensor 1.16.1 | Lagerechnung: Roll entkoppelt, Nullpunkt als neue Bezugslage |
+| Cockpit 1.45.1 | Die klassische Display-Oberfläche ist aus dem Repository entfernt; das Cockpit ist die einzige Display-Firmware |
+
+---
+
+## Weiterführende Dokumentation
+
+| Datei | Inhalt |
+|---|---|
+| [display-esp-next/README.md](display-esp-next/README.md) | Display-ESP, Cockpit-Oberfläche: Seiten, Hochkant, Gas, Bauen und Flashen |
+| [display-esp-next/docs/GERAET.md](display-esp-next/docs/GERAET.md) | Display-ESP im Detail: Hardware, Pins, LVGL, Weboberfläche, Schnittstellen |
+| [sensor-esp/README.md](sensor-esp/README.md) | Sensor-ESP im Detail: Fühler, Pins, Messwerte, BLE |
+| [tests/README.md](tests/README.md) | Hosttests, die auf dem PC laufen |
+| [sensor-esp/schaltplan.svg](sensor-esp/schaltplan.svg) | Schaltplan für die Messfühler |

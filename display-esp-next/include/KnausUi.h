@@ -1,0 +1,503 @@
+#pragma once
+
+#include <lvgl.h>
+#include "GasVerbrauch.h"
+#include "Telemetry.h"
+#include "SystemStatus.h"  // Module/kModuleCount fuer das Status-Center
+
+// Display-Oberflaeche im Stil der Knaus-Demo (1024x600, native LVGL,
+// render-guenstig: flache Panels, kein Blur/Schatten/Dauer-Animation).
+// Einzige aktive UI; wird von main.cpp direkt instanziiert. begin(Telemetry)/
+// update(Telemetry)/setSdOnline() bilden die oeffentliche Schnittstelle.
+class KnausUi {
+ public:
+  void begin();
+  void update(const Telemetry& telemetry);
+  void updateOta();   // Funkupdate-Vollbild nachfuehren (selbst gedrosselt, billig)
+  void setSdOnline(bool online);
+
+ private:
+  enum Page : uint8_t { HOME, LEVEL, WATER, ENERGY, HISTORY, SETTINGS, PAGE_COUNT };
+
+  // --- Chrome ---
+  lv_obj_t* pages_[PAGE_COUNT]{};
+  lv_obj_t* navBtns_[PAGE_COUNT]{};
+  lv_obj_t* navIcons_[PAGE_COUNT]{};
+  lv_obj_t* navLabels_[PAGE_COUNT]{};
+  lv_obj_t* navMarkers_[PAGE_COUNT]{};
+  lv_obj_t* pageTitle_ = nullptr;
+  lv_obj_t* pageSubtitle_ = nullptr;
+  lv_obj_t* clock_ = nullptr;
+  lv_obj_t* date_ = nullptr;
+  lv_obj_t* systemText_ = nullptr;
+  lv_obj_t* homeStatusFirst_ = nullptr;
+  lv_obj_t* homeStatusSecond_ = nullptr;
+  lv_obj_t* homeStatusDot_ = nullptr;
+  lv_obj_t* homeFooter_ = nullptr;
+  lv_obj_t* dotAp_ = nullptr;
+  lv_obj_t* dotWlan_ = nullptr;
+  lv_obj_t* dotBle_ = nullptr;
+  lv_obj_t* dotSd_ = nullptr;
+  Page active_ = HOME;
+  bool sdOnline_ = false;
+
+  // --- Uebersicht Live-Labels ---
+  lv_obj_t* coInside_ = nullptr;
+  lv_obj_t* coAwning_ = nullptr;
+  lv_obj_t* coOutside_ = nullptr;
+  lv_obj_t* coWater_ = nullptr;
+  lv_obj_t* fwLiters_ = nullptr;
+  lv_obj_t* fwPct_ = nullptr;
+  lv_obj_t* fwBar_ = nullptr;
+  lv_obj_t* fwRange_ = nullptr;
+  lv_obj_t* gasKg_ = nullptr;
+  lv_obj_t* gasPct_ = nullptr;
+  lv_obj_t* gasBar_ = nullptr;
+  lv_obj_t* miniLR_ = nullptr;
+  lv_obj_t* miniFB_ = nullptr;
+  lv_obj_t* miniStatus_ = nullptr;
+  lv_obj_t* miniHeadline_ = nullptr;
+  lv_obj_t* miniAdvice_ = nullptr;
+  lv_obj_t* miniBubble_ = nullptr;
+  lv_obj_t* bmsSoc_ = nullptr;
+  lv_obj_t* bmsV_ = nullptr;
+  lv_obj_t* bmsA_ = nullptr;
+  lv_obj_t* bmsW_ = nullptr;
+  lv_obj_t* bmsRuntime_ = nullptr;   // Restlaufzeit/Ladezeit (Uebersicht)
+  lv_obj_t* bmsRuntimeCaption_ = nullptr;
+  lv_obj_t* eBmsRuntime_ = nullptr;  // Restlaufzeit/Ladezeit (Energie-Seite)
+  float battAEma_ = 1e9f;            // geglaetteter Batteriestrom (EMA); 1e9 = uninitialisiert
+  lv_obj_t* solW_ = nullptr;
+  lv_obj_t* solA_ = nullptr;
+  lv_obj_t* solState_ = nullptr;
+  lv_obj_t* shoreW_ = nullptr;
+  lv_obj_t* shoreA_ = nullptr;
+  lv_obj_t* shoreV_ = nullptr;
+  lv_obj_t* shoreCost_ = nullptr;
+  lv_obj_t* shoreCostLbl_ = nullptr;   // Beschriftung: 'heute' vs. 'seit Start'
+
+  // --- Detailseiten Live-Labels ---
+  lv_obj_t* wTankFill_ = nullptr;
+  lv_obj_t* wLiters_ = nullptr;
+  lv_obj_t* wPct_ = nullptr;
+  lv_obj_t* wRange_ = nullptr;
+  lv_obj_t* bigBubble_ = nullptr;
+  lv_obj_t* bigLR_ = nullptr;
+  lv_obj_t* bigFB_ = nullptr;
+  lv_obj_t* lvlStatus_ = nullptr;
+  lv_obj_t* eBmsSoc_ = nullptr;
+  lv_obj_t* eBmsV_ = nullptr;
+  lv_obj_t* eBmsA_ = nullptr;
+  lv_obj_t* eBmsW_ = nullptr;
+  lv_obj_t* eSolW_ = nullptr;
+  lv_obj_t* eSolA_ = nullptr;
+  lv_obj_t* eShoreW_ = nullptr;
+  lv_obj_t* eShoreV_ = nullptr;
+  lv_obj_t* eShoreA_ = nullptr;
+  lv_obj_t* eShoreCost_ = nullptr;
+  lv_obj_t* wCalCap_ = nullptr;
+  lv_obj_t* wCalDist_ = nullptr;
+  lv_obj_t* wConsumedToday_ = nullptr;   // "Seit 00:00" (echt: Pegel-Rueckgang)
+  lv_obj_t* wRangeCell_ = nullptr;       // Reichweite-Zelle (konsistent mit Tankseite)
+  float waterMidnightL_ = -1.0f;         // Tages-Basispegel (<0 = ungesetzt)
+  int waterBaselineYday_ = -1;           // Tag der Basis (Reset bei Tageswechsel/Nachfuellen)
+  lv_obj_t* autoDimSwitch_ = nullptr;
+  bool autoDimOn_ = false;
+  lv_obj_t* brightnessSlider_ = nullptr;
+  lv_obj_t* demoSwitch_ = nullptr;
+  bool demoOn_ = false;
+  // Automatisch abdunkeln: Nacht-Zeitfenster (Minuten seit Mitternacht) + Nacht-
+  // Helligkeit. Ausserhalb des Fensters gilt brightnessPct_ (Slider), innerhalb
+  // dimNightPct_. autoDimActive_ merkt den Zustand -> Backlight nur bei Wechsel neu.
+  int brightnessPct_ = 80;       // aktuelle Tages-/Slider-Helligkeit
+  bool autoDimActive_ = false;   // aktuell im Nachtfenster?
+  // Setzt der Bediener Zeitfenster oder Schalter, muss die Helligkeit auch dann
+  // neu angewandt werden, wenn sich der berechnete Zustand nicht aendert.
+  bool dimErzwingen_ = false;
+  int dimStartMin_ = 22 * 60;
+  int dimEndMin_ = 7 * 60;
+  int dimNightPct_ = 20;
+  uint32_t lastAutoDimMs_ = 0;   // Drosselung der Zeitpruefung
+  lv_obj_t* dimStartDrop_ = nullptr;
+  lv_obj_t* dimEndDrop_ = nullptr;
+  lv_obj_t* dimNightDrop_ = nullptr;
+  // Abdunkeln nach Sonnenstand (statt festem Zeitfenster): Ort und Vorlauf.
+  bool dimSun_ = false;
+  int dimOrt_ = 1, dimOff_ = 30;   // Index in sonnenstand::kOrte, Vorlauf in Minuten
+  lv_obj_t* dimModeBtn_[2] = {nullptr, nullptr};   // Feste Zeiten | Sonnenstand
+  lv_obj_t* dimFestObj_[4] = {nullptr, nullptr, nullptr, nullptr};   // nur im Zeitfenster-Modus
+  lv_obj_t* dimSunObj_[4] = {nullptr, nullptr, nullptr, nullptr};   // nur im Sonnen-Modus
+  lv_obj_t* dimOrtDrop_ = nullptr;
+  lv_obj_t* dimOffDrop_ = nullptr;
+  lv_obj_t* autoDimHint_ = nullptr;
+  void showDimMode();            // Bedienelemente je nach Modus ein-/ausblenden und ausrichten
+  void setDimHint(const char* text);
+  void applyDim();               // effektive Helligkeit an das PWM-Backlight geben
+  void applyAutoDim();
+  void shellyScanTick();         // Ergebnis der Shelly-Hintergrundsuche melden
+  bool shellyScanWar_ = false;   // lief beim letzten Takt eine Suche?
+  // Settings-Untermenues: linke Kategorie-Leiste schaltet rechts einen von
+  // mehreren Inhaltscontainern sichtbar (setCat_).
+  static constexpr int kSetCats = 5;   // Anzeige/Sensoren/WLAN/Energie/System
+  lv_obj_t* setCat_[kSetCats] = {};
+  lv_obj_t* setCatBtn_[kSetCats] = {};
+  int setCatSel_ = 0;
+  void showSettingsCat(int cat);
+  // System-Untermenue: echte Diagnose (Chip-Temp, RAM/PSRAM, SD, Sensor, FW).
+  // Werte werden aus update() aufgefrischt, solange die System-Kategorie sichtbar ist.
+  lv_obj_t* sysTemp_ = nullptr;
+  lv_obj_t* sysCpu_ = nullptr;
+  lv_obj_t* sysRam_ = nullptr;
+  lv_obj_t* sysPsram_ = nullptr;
+  lv_obj_t* sysUptime_ = nullptr;
+  lv_obj_t* sysWifi_ = nullptr;
+  lv_obj_t* sysSd_ = nullptr;
+  lv_obj_t* sysSensorState_ = nullptr;
+  lv_obj_t* sysSensorFw_ = nullptr;
+  lv_obj_t* sysSensorRam_ = nullptr;
+  lv_obj_t* sysDispFw_ = nullptr;
+  uint32_t lastSysInfoMs_ = 0;
+  void refreshSystemInfo();
+
+  // BLE-Scan-Modal
+  lv_obj_t* modal_ = nullptr;
+  lv_obj_t* bleList_ = nullptr;
+  lv_obj_t* bleStatus_ = nullptr;
+  lv_obj_t* lernStatus_ = nullptr;
+  lv_obj_t* lernAchse_ = nullptr;
+  bool lernOpen_ = false;
+  bool lernWartet_ = false;
+  uint32_t lernWartetBis_ = 0;
+  uint16_t lernRevisionVorher_ = 0;
+  bool lernTimeout_ = false;
+  lv_obj_t* feuchteBanner_ = nullptr;
+  lv_obj_t* feuchteText_ = nullptr;
+  lv_obj_t* feuchteTat_ = nullptr;
+  uint8_t feuchteStufe_ = 0;        // feuchte::Stufe, als Zahl gehalten
+  bool feuchteWeggeklappt_ = false;
+  bool periphOpen_ = false;
+  uint8_t periphRole_ = 0;          // 0 = BMS, 1 = Victron
+  uint32_t periphNextRefresh_ = 0;
+  bool periphVerify_ = false;
+  uint32_t periphVerifyAt_ = 0;
+  lv_obj_t* periphVerifyLbl_ = nullptr;
+  lv_obj_t* periphAcceptBtn_ = nullptr;
+  bool romOpen_ = false;
+  uint32_t romNextRefresh_ = 0;
+  bool gasOpen_ = false;
+  lv_obj_t* gasRawLbl_ = nullptr;
+  lv_obj_t* gasRefTA_ = nullptr;
+  bool gasWartet_ = false;        // Kalibrierung gesendet, Beleg steht aus
+  uint32_t gasWartetBis_ = 0;
+  float gasFaktorVorher_ = 0.0F;  // um eine ECHTE Aenderung zu erkennen
+  bool bleScanning_ = false;
+  bool bleScanSeen_ = false;
+  uint32_t bleScanStart_ = 0;
+  // Gas-Kalibrier-Dialog
+  lv_obj_t* gasTA_ = nullptr;
+  lv_obj_t* gas11_ = nullptr;
+  lv_obj_t* gas5_ = nullptr;
+  float gasSelCap_ = 11.0F;
+  lv_obj_t* gas33_ = nullptr;
+  // Gasflasche auf der Seite Wasser & Gas
+  lv_obj_t* gasPanel_ = nullptr;
+  lv_obj_t* gasTile2_ = nullptr;     // untere Gas-Haelfte der Uebersichtskarte
+  bool portrait_ = false;            // Hochkant-Oberflaeche aktiv
+  lv_obj_t* landPages_[PAGE_COUNT]{};  // Querformat-Seiten (bei Hochkant versteckt)
+  lv_obj_t* langBtn_[2][3]{};        // Sprachwahl: [0] Einstellungen, [1] Assistent
+  lv_obj_t* orientBtn_[4]{};         // Knoepfe der Ausrichtungswahl
+  lv_obj_t* gasPctOv_ = nullptr;
+  lv_obj_t* gasRangeOv_ = nullptr;
+  lv_obj_t* gasFill_ = nullptr;
+  lv_obj_t* gasBigKg_ = nullptr;
+  lv_obj_t* gasBigRate_ = nullptr;
+  lv_obj_t* gasBigNote_ = nullptr;
+  lv_obj_t* gasBigSrc_ = nullptr;
+  lv_obj_t* gasBigHint_ = nullptr;
+  // Gasverbrauch (Restreichweite): gleitendes 24-h-Fenster plus gespeicherter Langzeitmittel
+  gasverbrauch::Schaetzer gasSchaetzer_;   // Verlauf der letzten 24 h
+  float gasRateKgDay_ = 0.0F;
+  bool gasRateLoaded_ = false;
+  lv_obj_t* gasDetailHint_ = nullptr;
+  lv_obj_t* gasCaption_ = nullptr;      // "Gas - Waage/Mopeka" auf der Kachel
+  // Gas-Detail (Antippen der Kachel) und Mopeka-Einstellungen
+  bool gasDetailOpen_ = false;
+  lv_obj_t* gasDetailLbl_ = nullptr;
+  bool mopOpen_ = false;
+  lv_obj_t* mopInfoLbl_ = nullptr;
+  lv_obj_t* mopSensorLbl_ = nullptr;
+  lv_obj_t* mopFillTA_ = nullptr;
+  lv_obj_t* mopEmptyTA_ = nullptr;
+  lv_obj_t* mopFullTA_ = nullptr;
+  lv_obj_t* mopWarnTA_ = nullptr;
+  lv_obj_t* mopBattTA_ = nullptr;
+  uint32_t mopRefreshAt_ = 0;           // Zeitpunkt, an dem leer/voll neu aus dem Bericht gelesen werden
+  int gasLowPct_ = 15, gasBattPct_ = 20;
+  bool gasWarnLoaded_ = false, gasWarnLow_ = false, gasWarnBatt_ = false;
+  lv_obj_t* gasRange_ = nullptr;
+  // Wasser-Kalibrier-Dialog: Leer/Voll werden per Knopf aus dem aktuell
+  // gemessenen Abstand uebernommen (kein manuelles Eintippen mehr).
+  lv_obj_t* wCalCapTA_ = nullptr;      // Tankvolumen (Liter) - einziges Tippfeld
+  lv_obj_t* wCalMeasLbl_ = nullptr;    // live: aktuell gemessener Abstand
+  lv_obj_t* wCalEmptyLbl_ = nullptr;   // uebernommener Leerpunkt
+  lv_obj_t* wCalFullLbl_ = nullptr;    // uebernommener Vollpunkt
+  float wCalEmptyMm_ = 0, wCalFullMm_ = 0;
+  bool waterCalOpen_ = false;          // Dialog offen -> Live-Abstand aktualisieren
+  // WLAN-Dialog
+  lv_obj_t* wifiTA_ = nullptr;
+  char wifiSsid_[33] = "";
+  bool wifiScanning_ = false;
+  uint32_t wifiScanStart_ = 0;
+  uint8_t wifiScanRetry_ = 0;
+  lv_obj_t* kb_ = nullptr;  // aktuelles Keyboard (folgt Feld-Fokus)
+  // Sensor-Schalter (blenden Uebersicht-Werte aus): Innen, Aussen, Vorzelt, Gas
+  lv_obj_t* hsInside_ = nullptr;
+  lv_obj_t* hsAwning_ = nullptr;
+  lv_obj_t* hsOutside_ = nullptr;
+  lv_obj_t* gasTile_ = nullptr;
+  lv_obj_t* sensorSw_[4] = {};
+  bool sensorOn_[4] = {true, true, true, true};
+  // Victron-Prioritaet (0 Auto / 1 VE.Direct / 2 BLE)
+  lv_obj_t* vBtn_[3] = {};
+  int victronSel_ = 0;
+  // AP-Konfig-Dialog
+  lv_obj_t* apSsidTA_ = nullptr;
+  lv_obj_t* apPassTA_ = nullptr;
+  lv_obj_t* secPass1TA_ = nullptr;   // Zugriffsschutz: neues Passwort
+  lv_obj_t* secPass2TA_ = nullptr;   // Wiederholung
+  lv_obj_t* secStateLbl_ = nullptr;
+  // Historie-Chart mit Tabs (echte Daten aus /logs/current.csv via deviceLoadHistory)
+  lv_obj_t* histChart_ = nullptr;
+  lv_chart_series_t* histSeries_ = nullptr;
+  lv_chart_series_t* histSeries2_ = nullptr;
+  lv_obj_t* histTab_[5] = {};
+  lv_obj_t* histPeriodBtn_[2] = {};
+  lv_obj_t* histEmptyLbl_ = nullptr;  // "keine Daten"-Hinweis
+  lv_obj_t* histAgg_[7] = {};
+  int histActive_ = 0;                // aktiver Tab (fuer Refresh beim Seitenwechsel)
+  uint8_t histPeriod_ = 1;
+  void showHistory(int tab);          // Chart aus Verlaufsdaten fuellen
+  // Wasserwaage: Keil-/Rad-Anzeige
+  lv_obj_t* wedgeText_ = nullptr;
+  lv_obj_t* wheelBack_ = nullptr;
+  lv_obj_t* wheelFront_ = nullptr;
+  lv_obj_t* lvlPitchText_ = nullptr;   // Deichsel-Anzeige (Laengsausgleich, hoch/runter + mm)
+  // Fahrzeugmasse (fuer Keil-/Stuetzrad-Berechnung): Breite = Spurweite (Reifen),
+  // Laenge = Abstand Achse<->Stuetzrad. Werden an den Sensor uebergeben, der
+  // daraus die mm-Ausgleichswerte rechnet.
+  lv_obj_t* lvlWidthTA_ = nullptr;
+  lv_obj_t* lvlLenTA_ = nullptr;
+  lv_obj_t* lvlDimLbl_ = nullptr;   // aktuelle Masse auf der Wasserwaage-Seite
+  // Urlaubsmodus: kumulierte Landstromkosten seit Reisebeginn (Baseline in NVS).
+  lv_obj_t* urlaubCost_ = nullptr;
+  lv_obj_t* urlaubPrice_ = nullptr;
+  lv_obj_t* urlaubStart_ = nullptr;
+  lv_obj_t* urlaubState_ = nullptr;
+  lv_obj_t* eShoreDayKwh_ = nullptr;
+
+  // --- Einrichtungs-Assistent (First-Start-Wizard) ---
+  // Vollbild-Overlay ueber Topbar+Seiten. Opak + clickable -> blockiert die
+  // normale Navigation, solange der Wizard laeuft. Fortschritt wird nach jedem
+  // Schritt persistiert (deviceSetSetupStep), sodass ein Stromausfall den
+  // Assistenten an derselben Stelle fortsetzen kann. setupCompleted wird erst
+  // ganz am Ende gesetzt.
+  static constexpr int kWizSteps = 11;   // 1=Willkommen ... 11=Abschluss
+  lv_obj_t* wiz_ = nullptr;
+  lv_obj_t* wizTitle_ = nullptr;
+  lv_obj_t* wizStepLbl_ = nullptr;
+  lv_obj_t* wizProgress_ = nullptr;      // Fortschrittsbalken (Fill)
+  int32_t wizBarW_ = 944;                // Breite des Fortschrittsbalkens
+  lv_obj_t* wizBody_ = nullptr;          // Inhalt (pro Schritt neu aufgebaut)
+  lv_obj_t* wizBack_ = nullptr;
+  lv_obj_t* wizNext_ = nullptr;
+  lv_obj_t* wizSkip_ = nullptr;
+  lv_obj_t* wizLive_ = nullptr;          // Live-Status (BMS/Victron/Level/Abschluss)
+  lv_obj_t* wizPriceTA_ = nullptr;       // Strompreis-Eingabe
+  lv_obj_t* wizBrightSlider_ = nullptr;
+  lv_obj_t* wizSw_[9] = {};              // Modul-Schalter (Schritt "Module")
+  int wizStep_ = 1;
+  uint16_t wizModules_ = 0;              // Arbeitskopie der Aktiv-Maske im Wizard
+
+  void buildWizard(lv_obj_t* screen);    // Overlay-Chrome einmalig anlegen
+  void startWizard();                    // Wizard einblenden (First-Boot o. Settings)
+  void wizShowStep(int step);            // Schritt rendern + Fortschritt speichern
+  bool wizCommitStep(int step);          // Schritt-Eingaben validieren/speichern (false = bleib)
+  void wizRefreshLive();                 // Live-Status-Schritte aktualisieren (aus update())
+  void wizFinish();
+
+  // --- Status-Center + Dashboard-Indikator ---
+  // Ein zentrales Symbol oben rechts (dotSys_) spiegelt den hoechsten
+  // Schweregrad; Antippen oeffnet das Status-Center (Module + Diagnose). Das
+  // Center wird nur bei Sichtbarkeit aktualisiert -> keine Dauerlast.
+  lv_obj_t* dotSys_ = nullptr;
+  bool statusOpen_ = false;
+  lv_obj_t* statusLinkLbl_ = nullptr;
+  lv_obj_t* statusRowState_[kModuleCount] = {};
+  lv_obj_t* statusRowMsg_[kModuleCount] = {};
+  lv_obj_t* statusDiagLbl_ = nullptr;
+  void openStatusModal();
+  void refreshStatusModal();
+  static void onStatusOpen(lv_event_t* e);
+
+  Telemetry last_{};
+
+  void buildTopbar(lv_obj_t* screen);
+  void buildHome(lv_obj_t* page);
+  void buildLevel(lv_obj_t* page);
+  void buildWater(lv_obj_t* page);
+  void buildEnergy(lv_obj_t* page);
+  void buildHistory(lv_obj_t* page);
+  void buildSettings(lv_obj_t* page);
+  void showPage(Page page);
+  void openBleModal();
+  void pollBleModal();
+  // Zuordnung von JBD-BMS und Victron. Die Suche laeuft auf dem Sensor-ESP -
+  // er ist derjenige, der zu diesen Geraeten Funkkontakt hat. Das Display
+  // stoesst sie nur an und zeigt das Ergebnis.
+  // Kondensationswarnung: grossflaechig, rot, auf der obersten Ebene und
+  // damit auf jeder Seite sichtbar.
+  // Einbaulage des Lagesensors einlernen (zwei Schritte).
+  void openLernModal();
+  void pollLernModal();
+  static void onLernOpen(lv_event_t* e);
+  static void onLernWaagerecht(lv_event_t* e);
+  static void onLernVorn(lv_event_t* e);
+  static void onLernManuell(lv_event_t* e);
+  static void onLernInvert(lv_event_t* e);
+  void feuchteWarnung(const Telemetry& t);
+  static void onFeuchteWeg(lv_event_t* e);
+  void openPeripheralModal(uint8_t rolle);
+  void pollPeripheralModal();
+  // Nach der Auswahl wird PROBEWEISE verbunden und das Ergebnis gezeigt, bevor
+  // die Adresse dauerhaft gespeichert wird. Mit mehreren Batterien in
+  // Reichweite ist das der einzige Weg, der beweist statt zu vermuten: die
+  // eigene Batterie erkennt man an Zellenzahl, Kapazitaet und Ladezustand.
+  void openPeripheralVerify(const char* mac);
+  void pollPeripheralVerify();
+  // Zuordnung der DS18B20-Fuehler ueber ihre ROM-Adresse. Die Liste wird
+  // regelmaessig neu aufgebaut, weil die Messwerte mitlaufen - nur so laesst
+  // sich ein Fuehler durch Anfassen erkennen.
+  void openRomModal();
+  void pollRomModal();
+  void pollGasModal();
+  void updateGasTile(const Telemetry& t);
+  void updateGasPage(const Telemetry& t);
+  void openGasDetail();
+  void pollGasDetail();
+  void openMopekaModal();
+  void pollMopekaModal();
+  void addGasSourceRow(lv_obj_t* panel);
+  void addOrientRow(lv_obj_t* panel, int32_t x, int32_t y, int32_t breite);
+  void setOrientation(int ausrichtung);
+  void addLangRow(lv_obj_t* panel, int32_t x, int32_t y, int32_t breite, int satz);
+  void setLanguage(int sprache);
+  void buildPortrait(lv_obj_t* screen);
+  void buildHomePortrait(lv_obj_t* page);
+  void wizReflowHochkant();
+  void portraitLevel(lv_obj_t* page);
+  void portraitWater(lv_obj_t* page);
+  void portraitEnergy(lv_obj_t* page);
+  void portraitHistory(lv_obj_t* page);
+  void portraitSettings(lv_obj_t* page);
+  static void onOrient(lv_event_t* e);
+  static void onLang(lv_event_t* e);
+  void setGasSource(uint8_t quelle);
+  void openGasSettings();
+  void closeModal();
+  void openGasModal();
+  void openWaterCalModal();
+  void openWifiModal();
+  void pollWifiScan();
+  void openApModal();
+  void openSecurityModal();   // Einstellungsschutz (nur lokal am Display)
+  void applySensorVisibility();
+
+  static void onNav(lv_event_t* e);
+  static void onHotspot(lv_event_t* e);  // Deep-Link von der Silhouette
+  static void onScanBle(lv_event_t* e);
+  static void onBlePick(lv_event_t* e);
+  static void onPeriphBms(lv_event_t* e);
+  static void onPeriphVictron(lv_event_t* e);
+  static void onPeriphPick(lv_event_t* e);
+  static void onPeriphClear(lv_event_t* e);
+  static void onPeriphAccept(lv_event_t* e);
+  static void onPeriphReject(lv_event_t* e);
+  static void onRomOpen(lv_event_t* e);
+  static void onRomAssignOutside(lv_event_t* e);
+  static void onRomAssignAwning(lv_event_t* e);
+  static void onGasCalibrate(lv_event_t* e);
+  static void onCloseModal(lv_event_t* e);
+  static void onToggleAutoDim(lv_event_t* e);
+  static void onAutoDimTime(lv_event_t* e);   // Start/Ende/Nacht-% geaendert
+  static void onDimMode(lv_event_t* e);       // Feste Zeiten / Sonnenstand
+  static void onDimSun(lv_event_t* e);        // Breite, Laenge oder Vorlauf geaendert
+  static void onBrightness(lv_event_t* e);
+  static void onToggleDemo(lv_event_t* e);
+  static void onSettingsCat(lv_event_t* e);   // Untermenue-Kategorie waehlen
+  static void onGasOpen(lv_event_t* e);          // Einstellungen der gewaehlten Quelle
+  static void onGasDetail(lv_event_t* e);        // Kachel angetippt: Messwerte
+  static void onGasSrcOff(lv_event_t* e);
+  static void onGasSrcHx(lv_event_t* e);
+  static void onGasSrcMop(lv_event_t* e);
+  static void onGasCap33(lv_event_t* e);
+  static void onMopCap5(lv_event_t* e);
+  static void onMopCap11(lv_event_t* e);
+  static void onMopCap33(lv_event_t* e);
+  static void onMopPick(lv_event_t* e);
+  static void onMopMarkEmpty(lv_event_t* e);
+  static void onMopMarkFull(lv_event_t* e);
+  static void onMopSave(lv_event_t* e);
+  static void onGasTare(lv_event_t* e);
+  static void onGasCap11(lv_event_t* e);
+  static void onGasCap5(lv_event_t* e);
+  static void onGasSave(lv_event_t* e);
+  static void onWaterCalOpen(lv_event_t* e);
+  static void onWaterCalSave(lv_event_t* e);
+  static void onWaterCalSetEmpty(lv_event_t* e);  // aktuellen Abstand als Leer uebernehmen
+  static void onWaterCalSetFull(lv_event_t* e);   // aktuellen Abstand als Voll uebernehmen
+  void openLevelCalModal();                       // Fahrzeugmasse eingeben
+  static void onLevelCalOpen(lv_event_t* e);
+  static void onLevelCalSave(lv_event_t* e);
+  static void onResetTrip(lv_event_t* e);         // Urlaubsmodus: Kosten zuruecksetzen
+  static void onStopTrip(lv_event_t* e);
+  static void onShellyDetect(lv_event_t* e);      // Shelly im AP-Subnetz suchen
+  static void onKbFocus(lv_event_t* e);  // Keyboard folgt fokussiertem Feld
+  static void onWifiOpen(lv_event_t* e);
+  static void onWifiPick(lv_event_t* e);
+  static void onWifiConnect(lv_event_t* e);
+  static void onWifiDisconnect(lv_event_t* e);
+  static void onToggleSensor(lv_event_t* e);
+  static void onVictronSel(lv_event_t* e);
+  static void onApOpen(lv_event_t* e);
+  static void onApSave(lv_event_t* e);
+  static void onSecurityOpen(lv_event_t* e);
+  static void onSecuritySave(lv_event_t* e);
+  static void onSecurityClear(lv_event_t* e);
+  static void onHistTab(lv_event_t* e);
+  static void onHistPeriod(lv_event_t* e);
+  // Wizard-Callbacks
+  static void onWizNext(lv_event_t* e);
+  static void onWizBack(lv_event_t* e);
+  static void onWizSkip(lv_event_t* e);
+  static void onWizModuleToggle(lv_event_t* e);
+  static void onWizBright(lv_event_t* e);
+  static void onWizRestart(lv_event_t* e);  // "Assistent erneut starten" (Settings)
+  static void onArmOta(lv_event_t* e);
+
+  // Vollbildanzeige "Funkupdate": ab der Freigabe bis zum Ergebnis
+  void buildOtaOverlay(lv_obj_t* screen);
+  static void onOtaClose(lv_event_t* e);
+  lv_obj_t* otaOv_ = nullptr;
+  lv_obj_t* otaHead_ = nullptr;      // grosse Zustandszeile
+  lv_obj_t* otaSub_ = nullptr;       // Erklaerung / Meldung
+  lv_obj_t* otaFill_ = nullptr;      // Fortschrittsbalken (Fill)
+  lv_obj_t* otaPct_ = nullptr;       // Prozent / Datenmenge
+  lv_obj_t* otaDetail_ = nullptr;    // Bytes "472 / 750 KB"
+  lv_obj_t* otaTimer_ = nullptr;     // Restzeit der Freigabe
+  lv_obj_t* otaBtn_ = nullptr;
+  lv_obj_t* otaBtnLbl_ = nullptr;
+  int32_t otaBarW_ = 896;
+  uint32_t otaLastAt_ = 0;           // Drosselung (250 ms)
+  uint32_t otaHoldUntil_ = 0;        // Ergebnis noch kurz stehen lassen
+  uint8_t otaLastPhase_ = 0;
+};

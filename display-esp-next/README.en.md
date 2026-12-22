@@ -1,0 +1,172 @@
+# Smart Caravan Cockpit – Display firmware 1.48.0
+
+[Deutsch](README.md) · **English**
+
+Operating and display firmware for the **Waveshare ESP32-S3-Touch-LCD-7B**, landscape or portrait. The sensor must match
+version **1.17.x**: the BLE protocol is **10**, so after a change **both** devices have to be flashed. How the
+devices work together is described in the [main README](../README.en.md); hardware, pins and interfaces in the
+[device documentation](docs/GERAET.en.md).
+
+## Features
+
+- **Selectable gas source (1.42.0):** *Off*, *Scale* (HX711) or *Mopeka Pro* (radio). You choose under
+  Settings → Sensors → Gas; the choice is kept. With *Off* the gas tile disappears. The tile shows percent and
+  kilograms; the sub-line says "Gas – Scale" or "Gas – Mopeka" and turns red at a low level and yellow when the sensor
+  battery is weak. Tapping it opens the measurements (fill height, temperature, battery, quality, reception, age).
+  The Mopeka settings offer the list of sensors in range, bottle types 5, 11 and 33 kg, fill weight, height empty/full
+  including "Set as EMPTY/FULL now", and the warning thresholds (level, sensor battery). The web interface and
+  `/api/telemetry` (`gas.source`, `gas.mopeka`) carry the same values; new are `PUT /api/gas/source`,
+  `PUT /api/gas/mopeka` and `POST /api/gas/mark`. Technical details are in the [sensor README](../sensor-esp/README.en.md).
+- **Gas bottle on "Water & Gas" (from 1.42.1):** Next to the fresh-water tank the page shows a gas bottle
+  with its level (red when low), kilograms, percent and the **remaining range in days**. The range is
+  remaining gas divided by the **actual consumption**: the drop in the remaining amount over a sliding window of the
+  last 24 hours (from 1.42.4; the time base is the uptime, the clock is not needed). Gas is used in bursts, so the
+  window counts only gradually: below 6 hours the stored long-term mean applies (or the assumption of 0.4 kg/day),
+  after that the two are blended, from 24 hours on only the window applies. The display names the basis: "(assumption)",
+  "(long-term)", "(learning)" or "(last 24 h)". From every full day the consumption is taken into the long-term mean
+  (it survives a restart, the history itself does not). Refilling or changing the bottle (level rises by more than
+  0.5 kg) starts the window afresh. With *Gas off* the bottle disappears. The gas popup sits next to the
+  navigation. Logic: [`GasVerbrauch.h`](include/GasVerbrauch.h), host test `test_gasverbrauch`.
+- **Orientation landscape / portrait (from 1.43.0, complete from 1.44.0):** Under Setup → Display & brightness there are four
+  buttons: Landscape, Portrait 90°, Landscape 180°, Portrait 270°. The choice applies after a restart (the driver fixes
+  buffer and resolution at start; the restart happens by itself). Landscape remains the unchanged, proven path.
+  In portrait (600 × 1024) LVGL renders into a buffer of its own, the driver rotates the changed regions into
+  the two panel buffers, and the touch is rotated along (`Drehung.h`, host test `test_drehung`). All pages, all dialogs
+  and the setup wizard are also usable in portrait. The pages take over the panels of the
+  landscape UI and arrange them anew; wide dialogs (944 px) are wrapped group by group to 568 px,
+  the wizard joins its hard-wrapped text lines back into paragraphs (`wizReflowHochkant`).
+- **Reception bars (1.44.0):** In the lists of Wi-Fi networks, BLE devices and peripherals a four-bar display like on a
+  phone replaces the dBm number (four from −55 dBm, three from −67, two from −78, one from −88;
+  yellow at one bar). The technical texts (system status, Mopeka dialog) still show dBm.
+- **Dimming by sun position (from 1.45.0):** Under Setup → Display & brightness, "Dim automatically" chooses between
+  *Fixed times* (start, end) and *Sun position*. The sun position is calculated from date and place
+  ([`Sonnenstand.h`](include/Sonnenstand.h), simplified NOAA formulas, one to two minutes of deviation), **without internet**.
+  Instead of coordinates you pick a **region** from a list (from 1.45.1; 20 entries from northern Germany to southern Spain,
+  default central Germany) and a lead time of 0 to 60 minutes: it dims from sunset plus lead time until
+  sunrise minus lead time. The time zone alone is not enough, because it fixes only the longitude roughly, not the latitude
+  and thus the day length. The hint line names today's times, or polar day or night accordingly. The
+  offset to UTC comes from the configured time zone (Central Europe with daylight saving), so the list contains only
+  regions within it. **A valid clock is required** (NTP or "Take time from phone"); without it the
+  display stays bright and the line says so. Host test `test_sonnenstand`. Stored in the preferences (`dimSun`,
+  `dimOrt` as list index, `dimOff`), and included in the backup excerpt `/api/backup`.
+- **Boot image in portrait (1.45.0):** The boot screen has two images, `bootlogo.rgb565` (landscape) and
+  `bootlogo_h.rgb565` (portrait: drawing on top, lettering below, common scale). Which one appears
+  is decided by the orientation active at start. `tools/make_bootlogo.py` generates both, `tools/bootlogo_vorschau.py`
+  turns them into a PNG for viewing; flashing is done with `uploadfs`. If the matching file is missing, the lettering appears.
+- **Overview card "Water & Gas" (1.42.3):** Two identically built halves. At the top water (litres) and gas
+  (kilograms) stand large side by side, below each the level in percent and the range in days. The sub-line of the
+  gas half changes to "Gas - almost empty" (red) at a low level and to
+  "Gas - battery" (yellow) when the sensor battery is weak. Tapping the gas half opens the measurements.
+- **Orientation (sensor from 1.16.1):** Roll is calculated decoupled, the zero point resets the vertical.
+  After the update set the zero point once more.
+
+- The display overview follows the approved values concept: the fixed navigation on the left,
+  date, time and system status at the top, below them a narrow connection line and four large cards for battery,
+  water & gas, indoor climate and energy. The cards show real measurements and open their detail pages.
+  With missing data dashes appear instead of seemingly valid zero values.
+- The narrow value columns use short labels and a compact remaining time, so that text on the
+  1024 × 600 panel does not run over card edges.
+- The level has its own display page **Leveling** and is in the foreground on the
+  web start page. Longitudinal and transverse axes, bubble level and correction direction show real
+  sensor data; when there is no measurement dashes appear instead of invented values.
+  A positive longitudinal value means "drawbar too high", a positive transverse value "right
+  side too high"; the correction texts take this sensor convention into account.
+- The vehicle top view in Leveling shows the drawbar at the bottom. The theme
+  uses neutral anthracite and a few mint accents.
+- The former awning temperature channel is called **Inside 2** in the interface.
+  The BLE data structure stays unchanged.
+- Energy shows solar, battery, shore power, Shelly current where available,
+  daily consumption and a holiday consumption with start and stop buttons. The
+  start date is shown only if the clock was valid at the start.
+- The history offers **24 hours or 7 days** for temperature (Inside 1 and 2),
+  water, solar, shore power and battery. The basis is CSV measurements on the
+  microSD card and a valid clock. Earlier CSV files have no
+  battery SoC column yet; that history starts only with this firmware.
+  The evaluation runs **in the background** (own task, buffer for 24 h and 7 days, fresh for 90 s)
+  and blocks neither display nor web interface; on first opening "Loading history …" is shown briefly,
+  and the web interface then polls every 3 s. The lines are read with a fast parser instead of `sscanf`
+  (`include/HistoryParse.h`, tested against the earlier evaluation); lines outside the window
+  cost almost nothing. Before that, with seven days of log the device stood still for half a minute to a minute.
+- The CSV logging writes type-safely and checks for complete
+  writes. The SD start tries 8 MHz if needed and repeats failed
+  mounts automatically.
+- With no sensor connection, level, tank, battery and solar show
+  no seemingly valid zero values; the leveling display reports missing data.
+- Existing setup, sensor, network, security and OTA functions
+  remain reachable through the display and `/konfig`. The web level is
+  at `/` and `/waage`.
+- **Sensor OTA (protocol 10):** The image is sent in windows of 12 packets **without individual acknowledgement**;
+  every packet carries its offset in the image. Afterwards the display reads the sensor's state. If something is missing, the
+  sensor does not accept later packets but reports its state, and the display resumes right there: a
+  lost packet costs one window instead of the whole transfer (`include/OtaTransfer.h`, tested with a
+  simulated sensor under packet loss, read errors and a full send queue). During the transfer
+  the display requests a short connection interval and large packets, the sensor keeps its radio free
+  (no scan, no BMS polling), and the display pauses Wi-Fi reconnection attempts. `/api/ota/status`
+  shows `ble_sent`, `sensor_received` and `sensor_error`; the result (duration, repeated bytes) is in the
+  serial log. An upload that is rejected names the **reason** (not approved, another update running,
+  login, wrong path into the Wi-Fi, …) in the response and in the system log.
+
+- **Wireless update in full screen (from 1.47.0):** As soon as "Allow wireless update" is pressed on the display, a
+  full-screen page covers the interface: *ready* with instructions and the remaining time of the approval, then *receiving file*,
+  *preparing update*, *updating sensor* or *updating display* with bar, percent and
+  kilobytes, at the end *completed* (green, disappears after 8 seconds) or *failed* (red, with the reason,
+  stays until "Close"). During upload and writing the interface also serves the display. "Cancel"
+  withdraws the approval.
+- **Login by form (from 1.47.0):** The browser dialog of HTTP Basic does not appear in the phone's captive-portal window.
+  `/konfig` therefore shows a password page without login; after `POST /api/login` a
+  session cookie applies (`HttpOnly`, `SameSite=Strict`, 30 minutes without activity, at most four sessions). A new
+  password or "protection off" ends all sessions. Besides the AP address the origin check (CSRF) allows the fixed
+  names of the captive-portal reachability probes (e.g. `captive.apple.com`), because the portal window loads the page
+  under that name (from 1.47.2; before that "foreign origin" appeared there). HTTP Basic remains valid for scripts; the
+  brute-force limit applies to both paths.
+- **Languages German, English, Dutch (from 1.47.0):** You choose in the setup wizard (basic settings)
+  or under Setup → Display & brightness → Language and in the web interface (card "Display"). The choice applies after
+  a restart of the display, which follows automatically. The German text in the source is the key; the
+  translations are in `i18n/*.py` and are turned into `src/I18nData.inc` and
+  `src/WebI18nData.inc` by `tools/make_i18n.py` (the generated files are checked in, the build needs no Python). If a
+  translation is missing, the German text stays. The interface font only knows umlauts and ß, so
+  the translations must not contain ë, é or ï (`tests/host/test_i18n.cpp` checks that). The web interface loads
+  `/i18n.js` with the dictionary of the chosen language; a translator replaces texts, placeholders and messages set
+  later by scripts in the browser.
+
+## Build and flash
+
+In VS Code open the folder `display-esp-next` as a PlatformIO project of its own (environment `waveshare_7`;
+`waveshare_7_knaus` is an alias and builds the same). The local package environment `.pio-core` belongs to this
+project alone.
+
+```bash
+cd display-esp-next
+pio run -e waveshare_7
+pio run -e waveshare_7 -t upload --upload-port /dev/cu.usbmodemXXXX
+```
+
+The upload port depends on the computer (`ls /dev/cu.usbmodem*`) and can change after flashing. With a
+USB flash of the four components NVS and LittleFS are kept; still, note down settings and calibration
+beforehand.
+
+The boot image lives in LittleFS and is generated and flashed once:
+
+```bash
+python3 tools/make_bootlogo.py
+pio run -e waveshare_7 -t uploadfs
+```
+
+For wireless updates, allow an update for 15 minutes on the display under **Setup → System** and upload the signed
+package (private key under `.ota-private/`, not in the repository) under `/konfig`.
+Building never flashes display or sensor firmware automatically.
+
+## Scope of verification
+
+Version **1.48.0** builds for `waveshare_7` and `waveshare_7_knaus`; sensor 1.18.0 builds too. All host tests pass
+(`./tests/run.sh`).
+
+**Confirmed on the device:** all pages, dialogs and the wizard in portrait, gas bottle and range in demo mode,
+reception bars, the boot image in portrait, the settings row for dimming by sun position, the history without
+freezing, **wireless update of display and sensor** (protocol 10), the sensor connection after flashing and the **languages
+English and Dutch**.
+
+**Built and tested on the computer, not explicitly confirmed on the device:** pairing without a passkey (protocol 11, rule in
+`test_pairing`: only at the first pairing or after the BOOT button on the sensor) and re-pairing after a display replacement.
+
+**Not verified:** the Mopeka with a real sensor and the gas range over several days in the caravan.

@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Hosttests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler bereitstellen
+        run: sudo apt-get update && sudo apt-get install -y clang
+      - name: Tests
+        run: ./tests/run.sh
+
+  sensor:
+    name: Sensor-Firmware baut
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-sensor-${{ hashFiles('sensor-esp/platformio.ini') }}
+      - run: pip install platformio
+      - name: Bauen
+        working-directory: sensor-esp
+        run: pio run -e esp32dev
+
+  # Die Display-Firmware baut IDF und Arduino aus dem Quelltext (6-9 GB, lange
+  # Laufzeit). Sie wird deshalb nur im Release-Workflow gebaut, nicht bei jedem Push.

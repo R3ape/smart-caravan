@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="820" viewBox="0 0 980 820" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <style>
+      .bg{fill:#0d1b24}
+      .box{fill:#122a34;stroke:#2f5a68;stroke-width:2;rx:10}
+      .esp{fill:#0f2430;stroke:#8ddf43;stroke-width:2.5}
+      .pwr{fill:#2a1f10;stroke:#f5a623;stroke-width:2}
+      .title{fill:#d7f0f5;font-size:26px;font-weight:700}
+      .sub{fill:#8fb3bd;font-size:13px}
+      .mod{fill:#e7f6fa;font-size:15px;font-weight:600}
+      .modsub{fill:#8fb3bd;font-size:11.5px}
+      .pin{fill:#cfe9ef;font-size:12px;font-family:Consolas,monospace}
+      .w3v3{stroke:#ff5a5f;stroke-width:2.5;fill:none}
+      .wgnd{stroke:#7b8a93;stroke-width:2.5;fill:none}
+      .wsig{stroke:#37c6e0;stroke-width:2.5;fill:none}
+      .w5v{stroke:#f5a623;stroke-width:3;fill:none}
+      .lbl{font-size:11px;font-family:Consolas,monospace}
+      .note{fill:#8ddf43;font-size:12px}
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="820"/>
+  <text class="title" x="30" y="46">Sensor-ESP · Verdrahtung (3,3 V · minimal)</text>
+  <text class="sub" x="30" y="68">ESP32 WROOM · nur 1 Widerstand (4,7 kΩ DS18B20) · Ultraschall bei 3,3 V ohne Teiler</text>
+
+  <!-- POWER BLOCK (above ESP) -->
+  <rect class="pwr" x="70" y="92" width="230" height="96" rx="10"/>
+  <text class="mod" x="85" y="116">Stromversorgung</text>
+  <text class="modsub" x="85" y="136">12 V → Sicherung 2–3 A</text>
+  <text class="modsub" x="85" y="153">→ Buck 12V→5V (≥2A)</text>
+  <text class="modsub" x="85" y="170">→ 5 V an ESP · 3V3 vom ESP-Regler</text>
+  <!-- 12V input arrow -->
+  <line class="w5v" x1="18" y1="140" x2="70" y2="140"/>
+  <polygon points="70,140 60,135 60,145" fill="#f5a623"/>
+  <text class="lbl" x="16" y="130" fill="#f5a623">12 V</text>
+  <!-- 5V down to ESP -->
+  <line class="w5v" x1="185" y1="188" x2="185" y2="214"/>
+
+  <!-- ESP32 BOX -->
+  <rect class="esp" x="70" y="214" width="230" height="470" rx="12"/>
+  <text class="mod" x="105" y="245" font-size="18">ESP32</text>
+  <text class="modsub" x="105" y="263">WROOM (esp32dev)</text>
+
+  <!-- ESP pins (right edge stubs at x=300) -->
+  <!-- power pins -->
+  <g class="pin">
+    <text x="112" y="304">VIN (5V)</text>
+    <text x="112" y="336">3V3</text>
+    <text x="112" y="368">GND</text>
+    <text x="112" y="410">GPIO21 · SDA</text>
+    <text x="112" y="442">GPIO22 · SCL</text>
+    <text x="112" y="486">GPIO16 · US-RX</text>
+    <text x="112" y="518">GPIO17 · US-TX</text>
+    <text x="112" y="560">GPIO27 · 1-Wire</text>
+    <text x="112" y="602">GPIO26 · VE.Dir</text>
+    <text x="112" y="642">GPIO34 · HX-DT</text>
+    <text x="112" y="666">GPIO32 · HX-SCK</text>
+  </g>
+
+  <!-- 3V3 rail (red) and GND rail (gray) -->
+  <line class="w3v3" x1="300" y1="330" x2="360" y2="330"/>
+  <line class="w3v3" x1="360" y1="330" x2="360" y2="650"/>
+  <text class="lbl" x="330" y="322" fill="#ff5a5f">3V3</text>
+  <line class="wgnd" x1="300" y1="362" x2="385" y2="362"/>
+  <line class="wgnd" x1="385" y1="362" x2="385" y2="662"/>
+  <text class="lbl" x="392" y="356" fill="#7b8a93">GND</text>
+
+  <!-- ================= MODULES ================= -->
+  <!-- I2C -->
+  <rect class="box" x="610" y="336" width="330" height="70" rx="10"/>
+  <text class="mod" x="626" y="362">I²C-Bus</text>
+  <text class="modsub" x="626" y="382">BME280 (0x76) Innen-Klima</text>
+  <text class="modsub" x="626" y="398">BNO055 (0x28) Neigung</text>
+  <!-- SDA/SCL signal wires -->
+  <line class="wsig" x1="300" y1="404" x2="500" y2="404"/><line class="wsig" x1="500" y1="404" x2="500" y2="360"/><line class="wsig" x1="500" y1="360" x2="610" y2="360"/>
+  <line class="wsig" x1="300" y1="436" x2="520" y2="436"/><line class="wsig" x1="520" y1="436" x2="520" y2="378"/><line class="wsig" x1="520" y1="378" x2="610" y2="378"/>
+  <!-- V/G taps -->
+  <line class="w3v3" x1="360" y1="346" x2="610" y2="346"/>
+  <line class="wgnd" x1="385" y1="396" x2="610" y2="396"/>
+  <text class="modsub" x="560" y="342" fill="#8fb3bd">Pull-ups meist onboard</text>
+
+  <!-- A02YYUW -->
+  <rect class="box" x="610" y="426" width="330" height="56" rx="10"/>
+  <text class="mod" x="626" y="450">A02YYUW · Ultraschall (Wasser)</text>
+  <text class="modsub" x="626" y="470">3,3 V → TX direkt, KEIN Teiler · ~40 cm ok</text>
+  <line class="wsig" x1="300" y1="481" x2="560" y2="481"/><line class="wsig" x1="560" y1="481" x2="560" y2="440"/><line class="wsig" x1="560" y1="440" x2="610" y2="440"/>
+  <line class="wsig" x1="300" y1="513" x2="580" y2="513"/><line class="wsig" x1="580" y1="513" x2="580" y2="460"/><line class="wsig" x1="580" y1="460" x2="610" y2="460"/>
+  <line class="w3v3" x1="360" y1="434" x2="610" y2="434"/>
+  <line class="wgnd" x1="385" y1="474" x2="610" y2="474"/>
+
+  <!-- DS18B20 with resistor -->
+  <rect class="box" x="610" y="500" width="330" height="52" rx="10"/>
+  <text class="mod" x="626" y="524">DS18B20 ×2 · Außen + Vorzelt</text>
+  <text class="modsub" x="626" y="542">OneWire · beide am selben Draht</text>
+  <!-- data wire from GPIO27 -->
+  <line class="wsig" x1="300" y1="555" x2="470" y2="555"/><line class="wsig" x1="470" y1="555" x2="470" y2="520"/><line class="wsig" x1="470" y1="520" x2="610" y2="520"/>
+  <!-- 4k7 pull-up: resistor between data node (x=470) and 3V3 rail -->
+  <line class="w3v3" x1="470" y1="520" x2="470" y2="486"/>
+  <rect x="458" y="452" width="24" height="34" rx="4" fill="#3a2222" stroke="#ff5a5f" stroke-width="2"/>
+  <text class="lbl" x="486" y="466" fill="#ff5a5f">4,7 kΩ</text>
+  <text class="lbl" x="486" y="480" fill="#8fb3bd">Pull-up</text>
+  <line class="w3v3" x1="470" y1="452" x2="470" y2="440"/><line class="w3v3" x1="360" y1="440" x2="470" y2="440"/>
+  <line class="wgnd" x1="385" y1="544" x2="610" y2="544"/>
+
+  <!-- Victron VE.Direct -->
+  <rect class="box" x="610" y="566" width="330" height="52" rx="10"/>
+  <text class="mod" x="626" y="590">Victron MPPT · VE.Direct</text>
+  <text class="modsub" x="626" y="608">nur TX→RX lesen · extern versorgt</text>
+  <line class="wsig" x1="300" y1="597" x2="610" y2="597"/>
+  <line class="wgnd" x1="385" y1="610" x2="610" y2="610"/>
+
+  <!-- HX711 -->
+  <rect class="box" x="610" y="632" width="330" height="66" rx="10"/>
+  <text class="mod" x="626" y="656">HX711 + Wägezelle · Gaswaage</text>
+  <text class="modsub" x="626" y="676">3,3 V → DT/SCK direkt, keine Widerstände</text>
+  <text class="modsub" x="626" y="692">Zelle E+/E−/A+/A− → HX711</text>
+  <line class="wsig" x1="300" y1="637" x2="540" y2="637"/><line class="wsig" x1="540" y1="637" x2="540" y2="648"/><line class="wsig" x1="540" y1="648" x2="610" y2="648"/>
+  <line class="wsig" x1="300" y1="661" x2="610" y2="661"/>
+  <line class="w3v3" x1="360" y1="640" x2="610" y2="640"/>
+  <line class="wgnd" x1="385" y1="686" x2="610" y2="686"/>
+
+  <!-- LEGEND -->
+  <rect x="30" y="704" width="520" height="96" rx="10" fill="#0f2430" stroke="#2f5a68" stroke-width="1.5"/>
+  <text class="mod" x="46" y="728" font-size="14">Legende</text>
+  <line class="w5v" x1="46" y1="748" x2="86" y2="748"/><text class="pin" x="94" y="752">5 V</text>
+  <line class="w3v3" x1="150" y1="748" x2="190" y2="748"/><text class="pin" x="198" y="752">3,3 V</text>
+  <line class="wgnd" x1="270" y1="748" x2="310" y2="748"/><text class="pin" x="318" y="752">GND</text>
+  <line class="wsig" x1="380" y1="748" x2="420" y2="748"/><text class="pin" x="428" y="752">Signal/Daten</text>
+  <text class="note" x="46" y="778">Alle Module an 3,3 V → ESP-GPIOs sind nicht 5-V-tolerant, so entfallen alle Teiler.</text>
+  <text class="note" x="46" y="794">Einziger Widerstand: 4,7 kΩ (DS18B20). Alle GND gemeinsam verbinden.</text>
+
+  <!-- BLE note -->
+  <rect x="610" y="712" width="330" height="88" rx="10" fill="#0f2430" stroke="#2f5a68" stroke-width="1.5"/>
+  <text class="mod" x="626" y="734" font-size="14">Ohne Kabel (BLE-Funk)</text>
+  <text class="modsub" x="626" y="754">• JBD-BMS (Batterie)</text>
+  <text class="modsub" x="626" y="771">• Victron (Alternative zu VE.Direct)</text>
+  <text class="modsub" x="626" y="788">• Link zum Display-ESP</text>
+</svg>
