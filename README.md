@@ -71,7 +71,6 @@ Das meiste läuft am echten Gerät. Einiges ist noch nicht ausprobiert oder hat 
 | Gas mit Mopeka-Sensor | **Noch nicht getestet** (der Sensor fehlt noch). Die Berechnung ist am Rechner geprüft, am Gerät noch nicht |
 | Victron-Solarregler über Bluetooth | **Noch nicht getestet** |
 | Victron-Solarregler über Kabel (VE.Direct) | **Noch nicht getestet** |
-| Shelly der ersten Generation | **Umrechnung ungeprüft** |
 | Türkontakt | **Nur vorbereitet**, ohne Funktion |
 
 Was als „noch nicht getestet“ steht, ist programmiert, kann aber Fehler oder Komplikationen zeigen. Melde sie gern.

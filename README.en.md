@@ -70,7 +70,6 @@ Most of it runs on the real device. Some parts have not been tried yet or have k
 | Gas with Mopeka sensor | **Not tested yet** (the sensor is still missing). The calculation is checked on a computer, not on the device |
 | Victron solar charger over Bluetooth | **Not tested yet** |
 | Victron solar charger over cable (VE.Direct) | **Not tested yet** |
-| First-generation Shelly | **Conversion unchecked** |
 | Door contact | **Prepared only**, no function |
 
 Anything listed as "not tested yet" is programmed but may show errors or complications. Please report them.

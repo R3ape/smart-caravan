@@ -201,7 +201,7 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 | Victron Solar (VE.Direct) | Sensor-ESP | UART1, 19200 Bd, nur Empfang | implementiert, **noch nicht am Gerät erprobt** |
 | HX711 Gaswaage | Sensor-ESP | GPIO 34 (DT) / 32 (SCK) | implementiert; am Display kalibrierbar; am Gerät in Betrieb genommen (Wägezellen neu verschaltet) |
 | Mopeka Pro Gassensor | Sensor-ESP | BLE, **nur passives Mitlesen** | implementiert, Hosttest vorhanden, **noch nicht am Gerät mit einem echten Sensor erprobt** |
-| Shelly Landstromzähler | **Display-ESP** | WLAN / HTTP | implementiert; Gen1-Faktor ungeprüft |
+| Shelly Landstromzähler | **Display-ESP** | WLAN / HTTP | implementiert, am Gerät erprobt; der Gen1-Faktor stützt sich nur auf die Herstellerdokumentation |
 | Türkontakt | — | — | **nur vorbereitet**, keine Auswertung |
 
 ## Verfügbare Messwerte

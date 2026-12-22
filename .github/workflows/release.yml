@@ -31,6 +31,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Beim Tag-Lauf nicht erst nach dem langen Build merken, dass die Release-Notes noch Vorlage sind.
+      - name: Release-Notes pruefen
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if grep -q "NOTES-TODO" RELEASE_NOTES.md; then
+            echo "::error file=RELEASE_NOTES.md::RELEASE_NOTES.md ist noch die Vorlage. Aenderungen eintragen und den Kommentar NOTES-TODO entfernen."
+            exit 1
+          fi
+
       - name: Platz schaffen (Display-Build braucht mehrere GB)
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
@@ -106,22 +115,30 @@ jobs:
         run: |
           # RELEASE_NOTES.md enthaelt nur die Aenderungen dieser Version (vor dem Tag anpassen);
           # Kopf und Fuss mit Installationshinweisen kommen immer gleich dazu.
+          SV=$(sed -n 's/.*FIRMWARE_VERSION *"\([^"]*\)".*/\1/p' sensor-esp/include/Version.h | head -1)
+          DV=$(sed -n 's/.*FIRMWARE_VERSION *"\([^"]*\)".*/\1/p' display-esp-next/include/Version.h | head -1)
           {
             echo "## Smart Caravan $TAG"
             echo
-            echo "**Cockpit (Display) $(sed -n 's/.*FIRMWARE_VERSION *"\([^"]*\)".*/\1/p' display-esp-next/include/Version.h | head -1) · Sensor $(sed -n 's/.*FIRMWARE_VERSION *"\([^"]*\)".*/\1/p' sensor-esp/include/Version.h | head -1)**"
+            echo "**Cockpit (Display) $DV · Sensor $SV**"
             echo
             cat RELEASE_NOTES.md
             echo
             echo "## Installieren"
             echo "**Neu aufspielen:** Öffne den [Web-Flasher](https://r3ape.github.io/smart-caravan/) in Chrome oder Edge und flashe Sensor und Display per USB."
             echo
-            echo "**Per Funkupdate:** Lade das passende \`.scu\`-Paket aus den Dateien unten herunter und spiele es im Cockpit über „Funkupdate“ ein."
+            echo "**Per Funkupdate:** Lade das passende Paket herunter und spiele es im Cockpit über „Funkupdate“ ein:"
+            echo
+            echo "- \`CaravanSensor-$SV.scu\`"
+            echo "- \`CaravanDisplay-Cockpit-$DV.scu\`"
             echo
             echo "## Dateien"
+            echo
             echo "- \`*.scu\`: signierte Update-Pakete für das Funkupdate"
             echo "- \`*-firmware.bin\`: rohe Firmware, nur für Nachbauten mit eigenem Schlüssel"
             echo "- \`SHA256SUMS\`: Prüfsummen der Firmware-Dateien"
+            echo
+            echo "Hinweis: Wer ein Gerät aus diesem Release neu flasht, muss Display und Sensor einmal neu koppeln."
           } > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" site/release/* --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
 

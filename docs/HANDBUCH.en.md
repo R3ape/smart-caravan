@@ -201,7 +201,7 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 | Victron solar (VE.Direct) | sensor ESP | UART1, 19200 baud, receive only | implemented, **not yet tried on the device** |
 | HX711 gas scale | sensor ESP | GPIO 34 (DT) / 32 (SCK) | implemented; calibratable on the display; in use on the device (load cells rewired) |
 | Mopeka Pro gas sensor | sensor ESP | BLE, **passive listening only** | implemented, host test available, **not yet tried on the device with a real sensor** |
-| Shelly shore-power meter | **display ESP** | Wi-Fi / HTTP | implemented; Gen1 factor unverified |
+| Shelly shore-power meter | **display ESP** | Wi-Fi / HTTP | implemented, tried on the device; the Gen1 factor rests only on the manufacturer's documentation |
 | Door contact | — | — | **only prepared**, no evaluation |
 
 ## Available measurements
