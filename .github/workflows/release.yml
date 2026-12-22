@@ -46,7 +46,7 @@ jobs:
       - name: Werkzeuge
         run: |
           sudo apt-get update && sudo apt-get install -y clang
-          pip install platformio
+          pip install "platformio==6.1.19"
 
       - name: Hosttests
         run: ./tests/run.sh

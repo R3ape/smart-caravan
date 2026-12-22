@@ -31,10 +31,12 @@ jobs:
         with:
           path: ~/.platformio
           key: pio-sensor-${{ hashFiles('sensor-esp/platformio.ini') }}
-      - run: pip install platformio
+      - run: pip install "platformio==6.1.19"
       - name: Bauen
         working-directory: sensor-esp
         run: pio run -e esp32dev
 
+  # PlatformIO ist auf 6.1.19 festgelegt: 6.2.0 laedt ein neueres SCons nach, mit dem das
+  # Display-Framework (pioarduino) nicht baut ("SCons.Tool.FortranCommon" fehlt).
   # Die Display-Firmware baut IDF und Arduino aus dem Quelltext (6-9 GB, lange
   # Laufzeit). Sie wird deshalb nur im Release-Workflow gebaut, nicht bei jedem Push.
