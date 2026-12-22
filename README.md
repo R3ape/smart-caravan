@@ -31,6 +31,7 @@ im Innenraum und einem **Sensor-ESP**, der die Messfühler und die Fremdgeräte 
 - [Benötigte Hardware](#benötigte-hardware)
 - [Softwarevoraussetzungen](#softwarevoraussetzungen)
 - [Komplettanleitung: von null bis zum laufenden System](#komplettanleitung-von-null-bis-zum-laufenden-system)
+- [Selbst bauen (für Entwickler und Nachbauten)](#selbst-bauen-für-entwickler-und-nachbauten)
 - [Grundkonfiguration](#grundkonfiguration)
 - [Datenprotokollierung und Diagnose](#datenprotokollierung-und-diagnose)
 - [Fehlerdiagnose](#fehlerdiagnose)
@@ -402,7 +403,7 @@ Die Bibliotheken lädt PlatformIO beim ersten Bauen selbst; sie sind in den beid
 ## Komplettanleitung: von null bis zum laufenden System
 
 Diese Anleitung führt Schritt für Schritt durch die gesamte Inbetriebnahme. Wer nur fertige Firmware aufspielen will,
-nimmt den [Web-Flasher](#release-und-web-flasher) und überspringt die Schritte 3 bis 8.
+braucht dafür nur Schritt 3 (der [Web-Flasher](#release-und-web-flasher)); selbst bauen steht im Abschnitt [Selbst bauen](#selbst-bauen-für-entwickler-und-nachbauten).
 
 > ### ⚠️ Vor jedem Handgriff an der Hardware lesen
 >
@@ -443,90 +444,21 @@ Nur **ein** Gerät anstecken und nachsehen, welcher Anschluss erscheint — dann
 ls /dev/cu.*
 ```
 
-### 3. Entwicklungsumgebung installieren
+### 3. Firmware aufspielen
 
-1. **Visual Studio Code** installieren.
-2. Darin die Erweiterung **PlatformIO IDE** installieren (Seitenleiste → Erweiterungen → „PlatformIO IDE").
-3. VS Code neu starten. PlatformIO richtet sich beim ersten Start selbst ein, das dauert einige Minuten.
+Den [Web-Flasher](#release-und-web-flasher) in Chrome oder Edge öffnen (`https://r3ape.github.io/smart-caravan/`) und die
+Geräte **nacheinander** aufspielen:
 
-### 4. Projekt öffnen
+1. Nur den **Sensor-ESP** per USB-Datenkabel anstecken, beim Sensor auf „Install“ klicken, Port wählen, abwarten.
+2. Danach das **Display** anstecken (den Sensor abziehen) und dort auf „Install“ klicken.
+3. Bei einem gebrauchten Gerät mit altem Stand im Dialog **„Löschen“** wählen, damit keine alten Einstellungen und
+   Kopplungen übrig bleiben. Danach erzeugt das Display sein WLAN-Passwort neu.
+4. Klappt die Verbindung nicht, beim Einstecken die **BOOT**-Taste des Geräts gedrückt halten.
 
-Das Projektverzeichnis `smart-caravan-software` in VS Code öffnen. **Wichtig:** Display und
-Sensor sind zwei eigenständige PlatformIO-Projekte in den Unterordnern `display-esp-next` und
-`sensor-esp`. PlatformIO erkennt beide, sobald der übergeordnete Ordner geöffnet ist.
+Wer die Firmware ändern, selbst bauen oder mit einem eigenen Update-Schlüssel betreiben will, folgt stattdessen dem
+Abschnitt [Selbst bauen](#selbst-bauen-für-entwickler-und-nachbauten).
 
-**Update-Schlüssel (bei einem Nachbau).** In `include/OtaPublicKey.h` (in beiden Projekten byteweise gleich) steckt der
-öffentliche Prüfschlüssel des ursprünglichen Autors; dessen privater Schlüssel liegt nicht im Repository. Eigene
-Funkupdates lassen sich damit nicht signieren. Ein Nachbau ersetzt den Schlüssel durch einen eigenen RSA-2048-Schlüssel
-(`openssl genrsa -out .ota-private/signing-key.pem 2048`, den öffentlichen Teil mit `openssl rsa -in … -pubout` in beide
-`OtaPublicKey.h` eintragen) und spielt beide Geräte einmal per USB auf. Ein Werkzeug, das die `.scu`-Pakete erzeugt, gehört
-nicht zu diesem Repository; das Paketformat steht in `OtaFormat.h`. Wer kein eigenes Werkzeug baut, aktualisiert beide
-Geräte per USB (Schritte 7 und 8).
-
-### 5. Umgebung für den Sensor-ESP wählen
-
-Der Sensor hat genau eine Umgebung: **`esp32dev`**.
-
-```bash
-cd sensor-esp
-pio run -e esp32dev
-```
-
-### 6. Umgebung für das Display wählen
-
-Das Display hat **zwei** Umgebungen:
-
-| Umgebung | Bedeutung |
-|---|---|
-| `waveshare_7` | Standardumgebung |
-| `waveshare_7_knaus` | **Knaus-Umgebung** |
-
-Beide erzeugen die gleiche Firmware: `waveshare_7_knaus` ist in der `platformio.ini` als
-`extends = env:waveshare_7` angelegt und ändert nichts daran. Sie existiert, damit ältere
-Flash-Befehle mit diesem Namen weiter funktionieren. Für das Knaus-Display ist
-**`waveshare_7_knaus`** der vorgesehene Name.
-
-```bash
-cd display-esp-next
-pio run -e waveshare_7_knaus
-```
-
-### 7. Sensor-ESP aufspielen
-
-1. Sensor-ESP **allein** per USB anstecken.
-2. Aufspielen:
-
-```bash
-cd sensor-esp && pio run -e esp32dev -t upload
-```
-
-Klappt es nicht, beim Start des Vorgangs die **BOOT**-Taste gedrückt halten. Manche Boards
-brauchen das.
-
-### 8. Display-ESP aufspielen
-
-1. Display-ESP anstecken.
-2. Firmware aufspielen:
-
-```bash
-cd display-esp-next && pio run -e waveshare_7_knaus -t upload
-```
-
-3. Einmalig die Startbilder (quer und hochkant) erzeugen und in die LittleFS-Partition schreiben:
-
-```bash
-cd display-esp-next
-python3 tools/make_bootlogo.py
-pio run -e waveshare_7_knaus -t uploadfs
-```
-
-*LittleFS ist ein kleines Dateisystem im Flash-Speicher. Das Startlogo liegt dort, weil es
-mit 1,2 MB nicht in den Programmspeicher passt.*
-
-> **Bekannte Eigenheit:** Nach dem Aufspielen verschwindet der USB-Anschluss des Displays
-> gelegentlich. Kabel abziehen und wieder anstecken hilft.
-
-### 9. Fühler an den Sensor-ESP anschließen
+### 4. Fühler an den Sensor-ESP anschließen
 
 **Zuerst die Versorgung trennen.** Die vollständige Pinbelegung steht in der
 [Sensor-README](sensor-esp/README.md#pinbelegung); ergänzend gibt es
@@ -544,7 +476,7 @@ Kurzfassung:
 
 Der 4,7-kΩ-Widerstand am DS18B20 ist **nicht optional** — ohne ihn bleibt der Bus stumm.
 
-### 10. Display-Peripherie kontrollieren
+### 5. Display-Peripherie kontrollieren
 
 Am Display ist nichts zu verdrahten. Zu prüfen sind nur:
 
@@ -552,7 +484,7 @@ Am Display ist nichts zu verdrahten. Zu prüfen sind nur:
 - steckt die microSD-Karte (FAT32 formatiert),
 - ist die 5-V-Versorgung ausreichend belastbar.
 
-### 11. Erster Start
+### 6. Erster Start
 
 Beide Geräte mit Strom versorgen. Erwartet:
 
@@ -567,7 +499,7 @@ Bleibt der Bildschirm dunkel, hilft der serielle Monitor:
 cd display-esp-next && pio device monitor -b 115200
 ```
 
-### 12. Mit dem Access Point verbinden
+### 7. Mit dem Access Point verbinden
 
 Der eigene Access Point startet unabhängig davon, ob ein Heim- oder Campingplatz-WLAN
 erreichbar ist. Vergib im Assistenten unter „WLAN" → „Einstellungen schützen" ein
@@ -581,7 +513,7 @@ Anschließend am Handy oder Notebook das WLAN mit dem eingestellten Namen (Vorga
 Passwortseite. Hinweis: Bis Cockpit 1.47.1 wies dieses Fenster die Anmeldung mit „fremder Origin“ ab; seit 1.47.2 geht sie
 auch dort.
 
-### 13. Externes WLAN einrichten
+### 8. Externes WLAN einrichten
 
 Im Assistenten oder unter Einstellungen → WLAN → „Netz wählen" das Heim- oder
 Campingplatz-WLAN auswählen und das Passwort eingeben. Das ist **optional** und wird nur für
@@ -591,7 +523,7 @@ erreichbar; seine Clients haben beim Wiederverbinden Vorrang. Unter **Setup → 
 Trennen** lässt sich ein gespeichertes externes Netz entfernen, damit das Display unterwegs
 nicht weiter versucht, sich damit zu verbinden.
 
-### 14. Sensor-ESP über Bluetooth koppeln
+### 9. Sensor-ESP über Bluetooth koppeln
 
 Im Assistenten Schritt „BLE-Geräte": Suche starten, den Eintrag **`CaravanSensor`** auswählen.
 Die Adresse wird gespeichert; danach verbindet sich das Display von selbst.
@@ -600,7 +532,7 @@ Findet die Suche nichts: Sensor mit Strom versorgt? Weiter als etwa zehn Meter e
 Läuft das Display im Safe-Mode (nach vier schnellen Neustarts in Folge wird Bluetooth
 abgeschaltet)?
 
-### 15. Fühler und Fremdgeräte einrichten
+### 10. Fühler und Fremdgeräte einrichten
 
 Nacheinander im Assistenten:
 
@@ -631,7 +563,7 @@ Nicht im Assistenten, sondern unter **Einstellungen → Sensoren**:
   Erfolg über den ermittelten Faktor, statt ihn zu behaupten: Greift die Kalibrierung nicht,
   sagt er das ausdrücklich.
 
-### 16. Messwerte kontrollieren
+### 11. Messwerte kontrollieren
 
 Auf der Übersichtsseite müssen plausible Werte stehen. **`--` bedeutet: kein Wert empfangen**
 — das ist keine Null, sondern ein fehlender Fühler. Zur Gegenprobe im Browser:
@@ -640,14 +572,14 @@ Auf der Übersichtsseite müssen plausible Werte stehen. **`--` bedeutet: kein W
 http://192.168.4.1/api/telemetry
 ```
 
-### 17. Displayseiten und Weboberfläche prüfen
+### 12. Displayseiten und Weboberfläche prüfen
 
 Alle sechs Seiten durchklicken. Im Browser `http://192.168.4.1/` (Wasserwaage, offen) und
 `http://192.168.4.1/konfig` (Konfiguration, Passwort erforderlich).
 
-### 18. Updates aufspielen
+### 13. Updates aufspielen
 
-Die erste Installation einer OTA-fähigen Version erfolgt per USB, wie in Schritt 7 und 8. Danach geht es
+Die erste Installation einer OTA-fähigen Version erfolgt per USB, wie im Web-Flasher oder unter „Selbst bauen“. Danach geht es
 **ohne Kabel**:
 
 1. Am Touchdisplay unter **Setup → System** „Funkupdate 15 Min freigeben“ antippen. Das Display zeigt sofort die
@@ -679,7 +611,7 @@ Vor einem Update kann `/api/backup` einen **Auszug** der Einstellungen als JSON-
 herunterladen (Anmeldung erforderlich). Ein automatischer Import ist nicht implementiert;
 Passwörter, BLE-Bindungen und weitere Einstellungen sind darin nicht enthalten.
 
-### 19. Protokollierung und Diagnose nutzen
+### 14. Protokollierung und Diagnose nutzen
 
 - **Verlauf am Display:** Seite „Verlauf“ (24 Stunden oder 7 Tage).
 - **Rohdaten herunterladen:** `http://192.168.4.1/api/history.csv`
@@ -690,11 +622,99 @@ Passwörter, BLE-Bindungen und weitere Einstellungen sind darin nicht enthalten.
 Die Protokollierung lässt sich über die geschützte API `/api/logging` pausieren oder
 wieder einschalten.
 
-### 20. Typische Fehler
+### 15. Typische Fehler
 
 Siehe [Fehlerdiagnose](#fehlerdiagnose).
 
 ---
+
+## Selbst bauen (für Entwickler und Nachbauten)
+
+Nur nötig, wenn die Firmware verändert oder mit einem **eigenen Update-Schlüssel** betrieben werden soll. Für die
+normale Inbetriebnahme genügt der Web-Flasher (Schritt 3 der Komplettanleitung).
+
+### Entwicklungsumgebung installieren
+
+1. **Visual Studio Code** installieren.
+2. Darin die Erweiterung **PlatformIO IDE** installieren (Seitenleiste → Erweiterungen → „PlatformIO IDE").
+3. VS Code neu starten. PlatformIO richtet sich beim ersten Start selbst ein, das dauert einige Minuten.
+
+### Projekt öffnen
+
+Das Projektverzeichnis `smart-caravan-software` in VS Code öffnen. **Wichtig:** Display und
+Sensor sind zwei eigenständige PlatformIO-Projekte in den Unterordnern `display-esp-next` und
+`sensor-esp`. PlatformIO erkennt beide, sobald der übergeordnete Ordner geöffnet ist.
+
+**Update-Schlüssel (bei einem Nachbau).** In `include/OtaPublicKey.h` (in beiden Projekten byteweise gleich) steckt der
+öffentliche Prüfschlüssel des ursprünglichen Autors; dessen privater Schlüssel liegt nicht im Repository. Eigene
+Funkupdates lassen sich damit nicht signieren. Ein Nachbau ersetzt den Schlüssel durch einen eigenen RSA-2048-Schlüssel
+(`openssl genrsa -out .ota-private/signing-key.pem 2048`, den öffentlichen Teil mit `openssl rsa -in … -pubout` in beide
+`OtaPublicKey.h` eintragen) und spielt beide Geräte einmal per USB auf. Ein Werkzeug, das die `.scu`-Pakete erzeugt, gehört
+nicht zu diesem Repository; das Paketformat steht in `OtaFormat.h`. Wer kein eigenes Werkzeug baut, aktualisiert beide
+Geräte per USB (Abschnitte „Sensor-ESP aufspielen“ und „Display-ESP aufspielen“ weiter unten).
+
+### Umgebung für den Sensor-ESP wählen
+
+Der Sensor hat genau eine Umgebung: **`esp32dev`**.
+
+```bash
+cd sensor-esp
+pio run -e esp32dev
+```
+
+### Umgebung für das Display wählen
+
+Das Display hat **zwei** Umgebungen:
+
+| Umgebung | Bedeutung |
+|---|---|
+| `waveshare_7` | Standardumgebung |
+| `waveshare_7_knaus` | **Knaus-Umgebung** |
+
+Beide erzeugen die gleiche Firmware: `waveshare_7_knaus` ist in der `platformio.ini` als
+`extends = env:waveshare_7` angelegt und ändert nichts daran. Sie existiert, damit ältere
+Flash-Befehle mit diesem Namen weiter funktionieren. Für das Knaus-Display ist
+**`waveshare_7_knaus`** der vorgesehene Name.
+
+```bash
+cd display-esp-next
+pio run -e waveshare_7_knaus
+```
+
+### Sensor-ESP aufspielen
+
+1. Sensor-ESP **allein** per USB anstecken.
+2. Aufspielen:
+
+```bash
+cd sensor-esp && pio run -e esp32dev -t upload
+```
+
+Klappt es nicht, beim Start des Vorgangs die **BOOT**-Taste gedrückt halten. Manche Boards
+brauchen das.
+
+### Display-ESP aufspielen
+
+1. Display-ESP anstecken.
+2. Firmware aufspielen:
+
+```bash
+cd display-esp-next && pio run -e waveshare_7_knaus -t upload
+```
+
+3. Einmalig die Startbilder (quer und hochkant) erzeugen und in die LittleFS-Partition schreiben:
+
+```bash
+cd display-esp-next
+python3 tools/make_bootlogo.py
+pio run -e waveshare_7_knaus -t uploadfs
+```
+
+*LittleFS ist ein kleines Dateisystem im Flash-Speicher. Das Startlogo liegt dort, weil es
+mit 1,2 MB nicht in den Programmspeicher passt.*
+
+> **Bekannte Eigenheit:** Nach dem Aufspielen verschwindet der USB-Anschluss des Displays
+> gelegentlich. Kabel abziehen und wieder anstecken hilft.
 
 ## Grundkonfiguration
 
@@ -823,7 +843,7 @@ einzubinden (5 s, 10 s, 20 s, 40 s, 80 s, dann alle 2 Minuten) und läuft ohne K
 - **Bereitstellung ohne Gewähr.** Dieses Projekt ist ein Eigenbau. Es ersetzt keine Sicherheitseinrichtung: Verlassen Sie
   sich für Gas, Batterie, Kondensation und Frischwasser nicht allein auf die Anzeige, und prüfen Sie Verdrahtung und
   Absicherung (Batterie, Gasanlage, 12-V-Netz) selbst. Arbeiten an Gasanlage und Bordnetz gehören in kundige Hände.
-- **Eigene Schlüssel und Passwörter.** Bei einem Nachbau einen eigenen Update-Schlüssel erzeugen (Schritt 4), ein
+- **Eigene Schlüssel und Passwörter.** Bei einem Nachbau einen eigenen Update-Schlüssel erzeugen (Abschnitt „Selbst bauen“), ein
   Konfigurationspasswort setzen und das WLAN-Passwort des Access Points ändern. Die BLE-Kopplung kommt ohne Passkey aus (siehe oben), im Quelltext steht kein BLE-Geheimnis.
 - **Marken.** Waveshare, Victron, Shelly, Mopeka, JBD, Adafruit, SparkFun, Espressif, Knaus und weitere genannte Namen sind
   Marken ihrer jeweiligen Inhaber und dienen hier nur der Beschreibung der Kompatibilität. Das Projekt steht in keiner
@@ -844,9 +864,9 @@ hinterlegten Dateien** ein und bietet keinen Datei-Upload. Beim Display ist das 
   gut lesbaren Zeichen (Hardware-Zufallsgenerator) und speichert es. Es steht im Einrichtungsassistenten unter „WLAN“ und
   im Dialog „AP-Name / Passwort ändern“; dort lässt es sich auch durch ein eigenes ersetzen. Neu einspielen behält es,
   „Löschen“ im Web-Flasher oder ein Werksreset erzeugt beim nächsten Start ein neues.
-- **Updates danach** laufen über das Funkupdate des Displays (Schritt 18). Es nimmt nur Pakete (`.scu`) an, die mit
+- **Updates danach** laufen über das Funkupdate des Displays (Schritt 13). Es nimmt nur Pakete (`.scu`) an, die mit
   dem Schlüssel des Projekts signiert sind; der öffentliche Schlüssel steckt in `OtaPublicKey.h`. Wer eigene Firmware
-  bauen will, erzeugt einen eigenen Schlüssel (Schritt 4) und baut beide Geräte selbst.
+  bauen will, erzeugt einen eigenen Schlüssel (Abschnitt „Selbst bauen“) und baut beide Geräte selbst.
 - **Grenze:** Per USB lässt sich jede Datei auf ein Gerät schreiben, wenn man den Chip selbst anspricht. Das Signieren
   schützt den Funkweg, nicht den Zugriff am USB-Anschluss. Secure Boot wäre unumkehrbar und ist nicht aktiviert.
 

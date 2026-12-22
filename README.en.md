@@ -30,6 +30,7 @@ inside the caravan and a **sensor ESP** that collects the sensors and the third-
 - [Required hardware](#required-hardware)
 - [Software requirements](#software-requirements)
 - [Complete guide: from zero to a running system](#complete-guide-from-zero-to-a-running-system)
+- [Build it yourself (for developers and rebuilds)](#build-it-yourself-for-developers-and-rebuilds)
 - [Basic configuration](#basic-configuration)
 - [Data logging and diagnostics](#data-logging-and-diagnostics)
 - [Troubleshooting](#troubleshooting)
@@ -399,7 +400,7 @@ the two `platformio.ini` files.
 ## Complete guide: from zero to a running system
 
 This guide leads step by step through the whole commissioning. Whoever only wants to install the finished firmware
-uses the [web flasher](#release-and-web-flasher) and skips steps 3 to 8.
+needs only step 3 (the [web flasher](#release-and-web-flasher)); building it yourself is in the section [Build it yourself](#build-it-yourself-for-developers-and-rebuilds).
 
 > ### ⚠️ Read before touching any hardware
 >
@@ -439,90 +440,21 @@ Plug in only **one** device and see which port appears, then the other.
 ls /dev/cu.*
 ```
 
-### 3. Install the development environment
+### 3. Install the firmware
 
-1. Install **Visual Studio Code**.
-2. In it, install the **PlatformIO IDE** extension (sidebar → Extensions → "PlatformIO IDE").
-3. Restart VS Code. PlatformIO sets itself up on first start, which takes a few minutes.
+Open the [web flasher](#release-and-web-flasher) in Chrome or Edge (`https://r3ape.github.io/smart-caravan/`) and install
+the devices **one after the other**:
 
-### 4. Open the project
+1. Connect only the **sensor ESP** with a USB data cable, click "Install" at the sensor, choose the port, wait.
+2. Then connect the **display** (unplug the sensor) and click "Install" there.
+3. For a used device with an old state choose **"Erase"** in the dialog, so no old settings and pairings are left.
+   The display then creates its Wi-Fi password anew.
+4. If it does not connect, hold the device's **BOOT** button while plugging it in.
 
-Open the project directory `smart-caravan-software` in VS Code. **Important:** display and
-sensor are two independent PlatformIO projects in the subfolders `display-esp-next` and
-`sensor-esp`. PlatformIO recognises both as soon as the parent folder is open.
+Whoever wants to change the firmware, build it themselves or run it with an update key of their own follows the section
+[Build it yourself](#build-it-yourself-for-developers-and-rebuilds) instead.
 
-**Update key (when rebuilding).** `include/OtaPublicKey.h` (byte-for-byte identical in both projects) holds the public
-verification key of the original author; the matching private key is not in the repository. You cannot sign wireless
-updates of your own with it. A rebuild replaces the key with an RSA-2048 key of its own
-(`openssl genrsa -out .ota-private/signing-key.pem 2048`, put the public part from `openssl rsa -in … -pubout` into both
-`OtaPublicKey.h`) and flashes both devices once over USB. A tool that creates the `.scu` packages is not part of this
-repository; the package format is in `OtaFormat.h`. If you do not build such a tool, update both devices over USB
-(steps 7 and 8).
-
-### 5. Choose the environment for the sensor ESP
-
-The sensor has exactly one environment: **`esp32dev`**.
-
-```bash
-cd sensor-esp
-pio run -e esp32dev
-```
-
-### 6. Choose the environment for the display
-
-The display has **two** environments:
-
-| Environment | Meaning |
-|---|---|
-| `waveshare_7` | default environment |
-| `waveshare_7_knaus` | **Knaus environment** |
-
-Both produce the same firmware: `waveshare_7_knaus` is defined in `platformio.ini` as
-`extends = env:waveshare_7` and changes nothing about it. It exists so that older
-flash commands with this name keep working. For the Knaus display
-**`waveshare_7_knaus`** is the intended name.
-
-```bash
-cd display-esp-next
-pio run -e waveshare_7_knaus
-```
-
-### 7. Flash the sensor ESP
-
-1. Plug in the sensor ESP **alone** over USB.
-2. Flash:
-
-```bash
-cd sensor-esp && pio run -e esp32dev -t upload
-```
-
-If it does not work, hold the **BOOT** button when the process starts. Some boards
-need that.
-
-### 8. Flash the display ESP
-
-1. Plug in the display ESP.
-2. Flash the firmware:
-
-```bash
-cd display-esp-next && pio run -e waveshare_7_knaus -t upload
-```
-
-3. Once, generate the boot images (landscape and portrait) and write them to the LittleFS partition:
-
-```bash
-cd display-esp-next
-python3 tools/make_bootlogo.py
-pio run -e waveshare_7_knaus -t uploadfs
-```
-
-*LittleFS is a small file system in flash memory. The boot logo is stored there because at
-1.2 MB it does not fit into program memory.*
-
-> **Known quirk:** after flashing, the display's USB port occasionally disappears.
-> Unplugging the cable and plugging it back in helps.
-
-### 9. Connect the sensors to the sensor ESP
+### 4. Connect the sensors to the sensor ESP
 
 **Disconnect the power first.** The complete pin assignment is in the
 [sensor README](sensor-esp/README.en.md#pin-assignment); there is also the circuit
@@ -540,7 +472,7 @@ Short version:
 
 The 4.7 kΩ resistor on the DS18B20 is **not optional**; without it the bus stays silent.
 
-### 10. Check the display peripherals
+### 5. Check the display peripherals
 
 Nothing has to be wired on the display. Only check:
 
@@ -548,7 +480,7 @@ Nothing has to be wired on the display. Only check:
 - is the microSD card inserted (formatted FAT32),
 - is the 5 V supply sufficiently rated.
 
-### 11. First start
+### 6. First start
 
 Power both devices. Expected:
 
@@ -563,7 +495,7 @@ If the screen stays dark, the serial monitor helps:
 cd display-esp-next && pio device monitor -b 115200
 ```
 
-### 12. Connect to the access point
+### 7. Connect to the access point
 
 The own access point starts independently of whether a home or campsite Wi-Fi is
 reachable. In the wizard, under "Wi-Fi" → "Protect settings", assign a configuration password:
@@ -577,7 +509,7 @@ Then, on the phone or laptop, choose the Wi-Fi with the configured name (default
 password page. Note: up to Cockpit 1.47.1 this window rejected the login with "foreign origin"; since 1.47.2 it
 works there too.
 
-### 13. Set up an external Wi-Fi
+### 8. Set up an external Wi-Fi
 
 In the wizard or under Settings → Wi-Fi → "Choose network", select the home or
 campsite Wi-Fi and enter the password. This is **optional** and is needed only for
@@ -587,7 +519,7 @@ reachable; its clients take priority when reconnecting. Under **Setup → Wi-Fi 
 Disconnect** a stored external network can be removed, so that the display does not keep
 trying to connect to it while travelling.
 
-### 14. Pair the sensor ESP over Bluetooth
+### 9. Pair the sensor ESP over Bluetooth
 
 In the wizard step "BLE devices": start the search and select the entry **`CaravanSensor`**.
 The address is saved; afterwards the display connects by itself.
@@ -596,7 +528,7 @@ If the search finds nothing: is the sensor powered? Further away than about ten 
 Is the display in safe mode (after four quick restarts in a row Bluetooth is
 switched off)?
 
-### 15. Set up sensors and third-party devices
+### 10. Set up sensors and third-party devices
 
 One after another in the wizard:
 
@@ -626,7 +558,7 @@ Not in the wizard but under **Settings → Sensors**:
   success through the factor it determines instead of claiming it: if the calibration does not
   take, it says so explicitly.
 
-### 16. Check the measurements
+### 11. Check the measurements
 
 Plausible values must be shown on the overview page. **`--` means: no value received**;
 that is not a zero but a missing sensor. As a cross-check in the browser:
@@ -635,14 +567,14 @@ that is not a zero but a missing sensor. As a cross-check in the browser:
 http://192.168.4.1/api/telemetry
 ```
 
-### 17. Check the display pages and the web interface
+### 12. Check the display pages and the web interface
 
 Click through all six pages. In the browser `http://192.168.4.1/` (level, open) and
 `http://192.168.4.1/konfig` (configuration, password required).
 
-### 18. Install updates
+### 13. Install updates
 
-The first installation of an OTA-capable version is done over USB, as in steps 7 and 8. After that it works
+The first installation of an OTA-capable version is done over USB, as in the web flasher or under "Build it yourself". After that it works
 **without a cable**:
 
 1. On the touch display under **Setup → System** tap "Allow wireless update (15 min)". The display immediately shows the
@@ -675,7 +607,7 @@ Before an update, `/api/backup` can download an **excerpt** of the settings as a
 (login required). An automatic import is not implemented; passwords, BLE bonds and further settings
 are not included.
 
-### 19. Use logging and diagnostics
+### 14. Use logging and diagnostics
 
 - **History on the display:** page "History" (24 hours or 7 days).
 - **Download raw data:** `http://192.168.4.1/api/history.csv`
@@ -685,11 +617,99 @@ are not included.
 
 Logging can be paused or resumed through the protected API `/api/logging`.
 
-### 20. Typical errors
+### 15. Typical errors
 
 See [Troubleshooting](#troubleshooting).
 
 ---
+
+## Build it yourself (for developers and rebuilds)
+
+Only needed if the firmware is to be changed or run with an **update key of your own**. For normal commissioning the web
+flasher is enough (step 3 of the complete guide).
+
+### Install the development environment
+
+1. Install **Visual Studio Code**.
+2. In it, install the **PlatformIO IDE** extension (sidebar → Extensions → "PlatformIO IDE").
+3. Restart VS Code. PlatformIO sets itself up on first start, which takes a few minutes.
+
+### Open the project
+
+Open the project directory `smart-caravan-software` in VS Code. **Important:** display and
+sensor are two independent PlatformIO projects in the subfolders `display-esp-next` and
+`sensor-esp`. PlatformIO recognises both as soon as the parent folder is open.
+
+**Update key (when rebuilding).** `include/OtaPublicKey.h` (byte-for-byte identical in both projects) holds the public
+verification key of the original author; the matching private key is not in the repository. You cannot sign wireless
+updates of your own with it. A rebuild replaces the key with an RSA-2048 key of its own
+(`openssl genrsa -out .ota-private/signing-key.pem 2048`, put the public part from `openssl rsa -in … -pubout` into both
+`OtaPublicKey.h`) and flashes both devices once over USB. A tool that creates the `.scu` packages is not part of this
+repository; the package format is in `OtaFormat.h`. If you do not build such a tool, update both devices over USB
+(sections "Flash the sensor ESP" and "Flash the display ESP" below).
+
+### Choose the environment for the sensor ESP
+
+The sensor has exactly one environment: **`esp32dev`**.
+
+```bash
+cd sensor-esp
+pio run -e esp32dev
+```
+
+### Choose the environment for the display
+
+The display has **two** environments:
+
+| Environment | Meaning |
+|---|---|
+| `waveshare_7` | default environment |
+| `waveshare_7_knaus` | **Knaus environment** |
+
+Both produce the same firmware: `waveshare_7_knaus` is defined in `platformio.ini` as
+`extends = env:waveshare_7` and changes nothing about it. It exists so that older
+flash commands with this name keep working. For the Knaus display
+**`waveshare_7_knaus`** is the intended name.
+
+```bash
+cd display-esp-next
+pio run -e waveshare_7_knaus
+```
+
+### Flash the sensor ESP
+
+1. Plug in the sensor ESP **alone** over USB.
+2. Flash:
+
+```bash
+cd sensor-esp && pio run -e esp32dev -t upload
+```
+
+If it does not work, hold the **BOOT** button when the process starts. Some boards
+need that.
+
+### Flash the display ESP
+
+1. Plug in the display ESP.
+2. Flash the firmware:
+
+```bash
+cd display-esp-next && pio run -e waveshare_7_knaus -t upload
+```
+
+3. Once, generate the boot images (landscape and portrait) and write them to the LittleFS partition:
+
+```bash
+cd display-esp-next
+python3 tools/make_bootlogo.py
+pio run -e waveshare_7_knaus -t uploadfs
+```
+
+*LittleFS is a small file system in flash memory. The boot logo is stored there because at
+1.2 MB it does not fit into program memory.*
+
+> **Known quirk:** after flashing, the display's USB port occasionally disappears.
+> Unplugging the cable and plugging it back in helps.
 
 ## Basic configuration
 
@@ -818,7 +838,7 @@ After a card error the display tries to mount the card again at growing interval
   on the display alone for gas, battery, condensation and fresh water, and check wiring and fusing
   (battery, gas system, 12 V network) yourself. Work on the gas system and the on-board electrics belongs in
   competent hands.
-- **Your own keys and passwords.** When rebuilding, create an update key of your own (step 4), set a
+- **Your own keys and passwords.** When rebuilding, create an update key of your own (section "Build it yourself"), set a
   configuration password and change the access point's Wi-Fi password. BLE pairing needs no passkey (see above), so there is no BLE secret in the source.
 - **Trademarks.** Waveshare, Victron, Shelly, Mopeka, JBD, Adafruit, SparkFun, Espressif, Knaus and other names mentioned are
   trademarks of their respective owners and serve here only to describe compatibility. The project is not
@@ -838,9 +858,9 @@ The web flasher installs **only the files stored there** and offers no file uplo
   easy-to-read characters from the hardware random generator, and stores it. It is shown in the setup wizard under "Wi-Fi"
   and in the "Change AP name / password" dialog, where you can also replace it with your own. Reinstalling keeps it;
   "erase" in the web flasher or a factory reset generates a new one on the next start.
-- **Updates afterwards** go through the display's wireless update (step 18). It accepts only packages (`.scu`) signed with
+- **Updates afterwards** go through the display's wireless update (step 13). It accepts only packages (`.scu`) signed with
   the project's key; the public key is embedded in `OtaPublicKey.h`. Whoever wants to build their own firmware creates a key
-  of their own (step 4) and builds both devices themselves.
+  of their own (section "Build it yourself") and builds both devices themselves.
 - **Limit:** over USB any file can be written to a device if one talks to the chip directly. Signing protects the wireless
   path, not access at the USB port. Secure boot would be irreversible and is not enabled.
 
