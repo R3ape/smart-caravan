@@ -94,6 +94,7 @@ display accepts only packages signed by the project's author.
 | Problem | Solution |
 |---|---|
 | The web flasher shows no port | Try another **data cable**, hold **BOOT** while plugging in, use Chrome or Edge |
+| Sensor: "Failed to initialize" in the web flasher | Hold **BOOT**, tap **EN** briefly and release it, keep holding **BOOT**, then click "Connect", pick the port and confirm "Install". Release **BOOT** only when the progress bar is running |
 | The display does not find the sensor box | Does it have power? Not further than about 10 metres away? If it is already paired with another display, press the **BOOT** button on the sensor box (opens pairing for 5 minutes) |
 | Forgot the Wi-Fi password | Look it up on the display under Setup → Wi-Fi, or install again with "Erase" |
 | The page does not load in the browser | Connected to the Wi-Fi `CaravanCockpit`? Type the address with `http://` (not `https://`) |

@@ -43,6 +43,7 @@
     <esp-web-install-button manifest="manifest-sensor.json">
       <span slot="unsupported"><span data-l="de">Dieser Browser kann nicht per USB flashen. Bitte Chrome oder Edge am Computer verwenden.</span><span data-l="en">This browser cannot flash over USB. Please use Chrome or Edge on a computer.</span></span>
     </esp-web-install-button>
+    <p class="klein"><span data-l="de"><b>Verbindet sich der Sensor nicht?</b> Flash-Modus von Hand starten: <b>BOOT</b> gedrückt halten, kurz <b>EN</b> (Reset) antippen und loslassen, <b>BOOT</b> weiter halten, dann auf „Connect“ klicken, den Anschluss wählen und „Install“ bestätigen. <b>BOOT</b> erst loslassen, wenn der Fortschrittsbalken läuft.</span><span data-l="en"><b>Sensor does not connect?</b> Start flash mode by hand: hold <b>BOOT</b>, tap <b>EN</b> (reset) briefly and release it, keep holding <b>BOOT</b>, then click "Connect", pick the port and confirm "Install". Release <b>BOOT</b> only when the progress bar is running.</span></p>
   </div>
 
   <div class="karte">
@@ -57,7 +58,7 @@
     <h2>Vor dem Start</h2>
     <ul>
       <li>Chrome oder Edge am Computer, Gerät per USB-Datenkabel verbinden.</li>
-      <li>Klappt die Verbindung nicht, beim Einstecken die <b>BOOT</b>-Taste des Geräts gedrückt halten.</li>
+      <li>Klappt die Verbindung nicht, beim Einstecken die <b>BOOT</b>-Taste des Geräts gedrückt halten. Beim Sensor hilft es sicher, den Flash-Modus von Hand zu starten (siehe Hinweis bei Sensor-ESP).</li>
       <li>Ein Neuaufspielen setzt die Einstellungen nicht zurück, außer man wählt „Löschen“.</li>
     </ul>
     <div class="warn"><b>WLAN-Passwort:</b> Jedes Display erzeugt beim ersten Start ein eigenes Passwort für seinen Zugangspunkt (kein gemeinsames Standardpasswort). Es steht am Display im Einrichtungsassistenten unter „WLAN“ und lässt sich dort ändern. „Löschen“ erzeugt beim nächsten Start ein neues.</div>
@@ -71,7 +72,7 @@
     <h2>Before you start</h2>
     <ul>
       <li>Chrome or Edge on a computer; connect the device with a USB data cable.</li>
-      <li>If it does not connect, hold the device's <b>BOOT</b> button while plugging it in.</li>
+      <li>If it does not connect, hold the device's <b>BOOT</b> button while plugging it in. For the sensor, starting flash mode by hand always works (see the note under Sensor-ESP).</li>
       <li>Reinstalling does not reset the settings unless you choose "erase".</li>
     </ul>
     <div class="warn"><b>Wi-Fi password:</b> each display generates its own password for its access point on first start (no shared default password). It is shown on the display in the setup wizard under "Wi-Fi", where it can be changed. "Erase" generates a new one on the next start.</div>

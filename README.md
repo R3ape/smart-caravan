@@ -96,6 +96,7 @@ einfachsten spielst du sie wieder mit dem Web-Flasher ein. Ohne Kabel geht es ü
 | Problem | Lösung |
 |---|---|
 | Web-Flasher zeigt keinen Anschluss | Anderes **Datenkabel** probieren, beim Einstecken **BOOT** gedrückt halten, Chrome oder Edge nehmen |
+| Sensor: „Failed to initialize“ im Web-Flasher | **BOOT** gedrückt halten, kurz **EN** antippen und loslassen, **BOOT** weiter halten, dann „Connect“ klicken, den Anschluss wählen und „Install“ bestätigen. **BOOT** erst loslassen, wenn der Fortschrittsbalken läuft |
 | Display findet die Sensor-Box nicht | Hat sie Strom? Nicht weiter als etwa 10 Meter entfernt? Ist sie schon mit einem anderen Display gekoppelt, an der Sensor-Box die **BOOT**-Taste drücken (öffnet die Kopplung für 5 Minuten) |
 | WLAN-Passwort vergessen | Im Display unter Setup → WLAN nachsehen, oder neu aufspielen mit „Löschen“ |
 | Die Seite im Browser lädt nicht | Mit dem WLAN `CaravanCockpit` verbunden? Adresse mit `http://` (nicht `https://`) eingeben |
