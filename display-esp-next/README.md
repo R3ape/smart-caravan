@@ -1,4 +1,4 @@
-# Smart Caravan Cockpit – Display-Firmware 1.48.0
+# Smart Caravan Cockpit – Display-Firmware 1.49.0
 
 **Deutsch** · [English](README.en.md)
 
@@ -124,6 +124,11 @@ Zusammenspiel der Geräte beschreibt das [Haupt-README](../README.md), Hardware,
   Namen der Captive-Portal-Erreichbarkeitsprüfungen zu (z. B. `captive.apple.com`), weil das Portalfenster die Seite
   darunter lädt (ab 1.47.2; vorher kam dort „fremder Origin“). HTTP-Basic bleibt für Skripte gültig; die Fehlversuchsbremse
   gilt für beide Wege.
+- **WLAN-Passwort pro Gerät (ab 1.49.0):** Es gibt kein festes Standardpasswort mehr. Beim ersten Start ohne gespeichertes
+  Passwort und ohne `CARAVAN_AP_PASSWORD` in `Secrets.h` erzeugt das Display zehn Zeichen aus `esp_random()` (Kleinbuchstaben
+  und Ziffern ohne `0 o 1 l`, 50 Bit), legt sie im NVS (`apPass`) ab und zeigt sie im Einrichtungsassistenten (Schritt
+  „WLAN“) und im Dialog „AP-Name / Passwort ändern“ an. Ein selbst gesetztes Passwort und der Wert aus `Secrets.h` gelten
+  unverändert. Die Erzeugung liegt als reine Funktion in `include/ApPassword.h` (Test: `tests/host/test_appassword.cpp`).
 - **Sprachen Deutsch, English, Nederlands (ab 1.47.0):** Gewählt wird im Einrichtungsassistenten (Grundeinstellungen)
   oder unter Setup → Anzeige & Helligkeit → Sprache sowie in der Weboberfläche (Karte „Display“). Die Wahl gilt nach
   einem Neustart des Displays, der automatisch folgt. Der deutsche Text im Quelltext ist der Schlüssel; die
@@ -163,7 +168,7 @@ hochladen. Weder Display- noch Sensor-Firmware wird durch das Bauen automatisch 
 
 ## Prüfumfang
 
-Die Version **1.48.0** baut für `waveshare_7` und `waveshare_7_knaus`; auch Sensor 1.18.0 baut. Alle Hosttests laufen
+Die Version **1.49.0** baut für `waveshare_7` und `waveshare_7_knaus`; auch Sensor 1.18.0 baut. Alle Hosttests laufen
 (`./tests/run.sh`).
 
 **Am Gerät bestätigt:** alle Seiten, Dialoge und der Assistent in Hochkant, Gasflasche und Reichweite im Demo-Modus,

@@ -1,5 +1,5 @@
 // ERZEUGT von tools/make_i18n.py - nicht von Hand aendern.
-// 650 Eintraege, sortiert nach den Bytes des deutschen Schluessels.
+// 653 Eintraege, sortiert nach den Bytes des deutschen Schluessels.
   {"   gemessene Abstand wird \303\274bernommen.", "   current distance is taken over.", "   gemeten afstand wordt overgenomen."},
   {" (Simulation)", " (simulation)", " (simulatie)"},
   {"\"Voll\" muss h\303\266her als \"leer\" liegen", "\"Full\" must be higher than \"empty\"", "\"Vol\" moet hoger zijn dan \"leeg\""},
@@ -63,6 +63,7 @@
   {"Aktuelle Position als Nullpunkt", "Current position as zero point", "Huidige positie als nulpunt"},
   {"Aktuelle Position als Referenz", "Current position as reference", "Huidige positie als referentie"},
   {"Aktuelle Tankgr\303\266\303\237e: %.0f L", "Current tank size: %.0f L", "Huidige tankgrootte: %.0f L"},
+  {"Aktuelles Passwort: %s", "Current password: %s", "Huidig wachtwoord: %s"},
   {"Alles im\nLot.", "All\nlevel.", "Alles\nwaterpas."},
   {"Alles im Blick", "Everything at a glance", "Alles in beeld"},
   {"Alles l\303\266schen", "Erase everything", "Alles wissen"},
@@ -150,6 +151,7 @@
   {"Demo-Daten", "Demo data", "Demogegevens"},
   {"Demo-Daten: an", "Demo data: on", "Demogegevens: aan"},
   {"Demo-Daten: aus", "Demo data: off", "Demogegevens: uit"},
+  {"Der Access Point ist offen (ohne Passwort).", "The access point is open (no password).", "Het toegangspunt is open (zonder wachtwoord)."},
   {"Der Access Point konnte nicht gestartet werden.", "The access point could not be started.", "Het toegangspunt kon niet worden gestart."},
   {"Der Access Point laeuft, auch ohne externes WLAN.", "The access point runs even without external Wi-Fi.", "Het toegangspunt werkt ook zonder extern wifi."},
   {"Der Sensor haengt an Bluetooth und ist davon nicht betroffen.", "The sensor uses Bluetooth and is not affected.", "De sensor gebruikt Bluetooth en wordt hierdoor niet beinvloed."},
@@ -579,6 +581,7 @@
   {"WLAN Access Point \303\244ndern", "Change Wi-Fi access point", "Wifi-toegangspunt wijzigen"},
   {"WLAN-Netz w\303\244hlen", "Choose Wi-Fi network", "Wifi-netwerk kiezen"},
   {"WLAN-Passwort", "Wi-Fi password", "Wifi-wachtwoord"},
+  {"WLAN-Passwort: %s", "Wi-Fi password: %s", "Wifi-wachtwoord: %s"},
   {"WLAN-Suche fehlgeschlagen. Bitte erneut versuchen.", "Wi-Fi scan failed. Please try again.", "Wifi-scan mislukt. Probeer het opnieuw."},
   {"WLAN-Suche konnte nicht starten", "Wi-Fi scan could not start", "Wifi-scan kon niet starten"},
   {"WOHNWAGEN", "CARAVAN", "CARAVAN"},

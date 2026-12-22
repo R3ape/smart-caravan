@@ -1,4 +1,4 @@
-# Smart Caravan Cockpit – Display firmware 1.48.0
+# Smart Caravan Cockpit – Display firmware 1.49.0
 
 [Deutsch](README.md) · **English**
 
@@ -119,6 +119,11 @@ devices work together is described in the [main README](../README.en.md); hardwa
   names of the captive-portal reachability probes (e.g. `captive.apple.com`), because the portal window loads the page
   under that name (from 1.47.2; before that "foreign origin" appeared there). HTTP Basic remains valid for scripts; the
   brute-force limit applies to both paths.
+- **Per-device Wi-Fi password (since 1.49.0):** there is no fixed default password any more. On the first start without a stored
+  password and without `CARAVAN_AP_PASSWORD` in `Secrets.h`, the display generates ten characters from `esp_random()`
+  (lowercase letters and digits without `0 o 1 l`, 50 bits), stores them in NVS (`apPass`) and shows them in the setup wizard
+  ("Wi-Fi" step) and in the "Change AP name / password" dialog. A password set by the user and the value from `Secrets.h`
+  stay valid unchanged. The generation is a pure function in `include/ApPassword.h` (test: `tests/host/test_appassword.cpp`).
 - **Languages German, English, Dutch (from 1.47.0):** You choose in the setup wizard (basic settings)
   or under Setup → Display & brightness → Language and in the web interface (card "Display"). The choice applies after
   a restart of the display, which follows automatically. The German text in the source is the key; the
@@ -158,7 +163,7 @@ Building never flashes display or sensor firmware automatically.
 
 ## Scope of verification
 
-Version **1.48.0** builds for `waveshare_7` and `waveshare_7_knaus`; sensor 1.18.0 builds too. All host tests pass
+Version **1.49.0** builds for `waveshare_7` and `waveshare_7_knaus`; sensor 1.18.0 builds too. All host tests pass
 (`./tests/run.sh`).
 
 **Confirmed on the device:** all pages, dialogs and the wizard in portrait, gas bottle and range in demo mode,

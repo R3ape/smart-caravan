@@ -75,6 +75,7 @@ lauf test_gasverbrauch -I display-esp-next/include
 lauf test_drehung -I display-esp-next/include
 lauf test_pairing -I sensor-esp/include
 lauf test_sonnenstand -I display-esp-next/include
+lauf test_appassword -I display-esp-next/include
 lauf test_historyparse -I display-esp-next/include
 lauf test_ota_transfer -I display-esp-next/include
 lauf test_i18n -I display-esp-next/include display-esp-next/src/I18n.cpp -I display-esp-next/src

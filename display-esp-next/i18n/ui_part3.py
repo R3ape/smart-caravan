@@ -1,5 +1,8 @@
 # Uebersetzungen der Display-Oberflaeche, Teil 3: Einbaulage, Status, Energie, Verlauf, Assistent, Funkupdate.
 T3 = [
+("WLAN-Passwort: %s", "Wi-Fi password: %s", "Wifi-wachtwoord: %s"),
+("Aktuelles Passwort: %s", "Current password: %s", "Huidig wachtwoord: %s"),
+("Der Access Point ist offen (ohne Passwort).", "The access point is open (no password).", "Het toegangspunt is open (zonder wachtwoord)."),
 ("Erst ruhende Referenz aufnehmen, dann Vorderteil leicht anheben oder die Sensorachse zur Deichsel wählen.", "First record a still reference, then lift the front slightly or choose the sensor axis pointing to the drawbar.", "Neem eerst een stilstaande referentie op, til dan de voorkant licht op of kies de sensoras richting de aanhangdissel."),
 ("1. Fahrzeug in Referenzlage 4 Sekunden ruhig stehen lassen", "1. Leave the vehicle still in the reference position for 4 seconds", "1. Laat het voertuig 4 seconden stil staan in de referentiepositie"),
 ("Referenz aufnehmen", "Record reference", "Referentie opnemen"),

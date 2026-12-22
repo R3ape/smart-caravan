@@ -89,6 +89,9 @@ size_t devicePeripheralResults(uint8_t role, DevicePeripheral* out, size_t max, 
 
 // Access-Point-Konfiguration (seit BLE-Link gefahrlos änderbar).
 String deviceApSsid();
+// Aktuelles AP-Passwort (leer = offener AP). Beim allerersten Start ohne gesetztes
+// Passwort und ohne Wert aus Secrets.h wird hier ein Zufallspasswort erzeugt und gespeichert.
+String deviceApPassword();
 // Leeres/fehlendes Passwort = unveraendert lassen. Ein OFFENER AP entsteht nur
 // bei openNetwork=true. Rueckgabe: 0 ok, 1 SSID ungueltig, 2 Passwort ungueltig,
 // 3 offener AP verlangt, aber nicht ausdruecklich bestaetigt.

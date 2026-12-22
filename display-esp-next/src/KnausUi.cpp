@@ -3078,6 +3078,13 @@ void KnausUi::openApModal() {
   lv_obj_set_pos(apPassTA_, 448, 84); lv_obj_set_size(apPassTA_, 320, 54); lv_obj_set_style_text_font(apPassTA_, &uiFont20, 0);
   lv_obj_add_event_cb(apPassTA_, onKbFocus, LV_EVENT_FOCUSED, this);
   mkAction(p, "Speichern", 800, 84, 120, 54, nullptr, onApSave, this);
+  {
+    const String pw = deviceApPassword();
+    char pl[96];
+    if (pw.length()) snprintf(pl, sizeof(pl), tr("Aktuelles Passwort: %s"), pw.c_str());
+    else snprintf(pl, sizeof(pl), "%s", tr("Der Access Point ist offen (ohne Passwort)."));
+    mkLabel(p, pl, 24, 158, MUTED, &uiFont16);
+  }
   kb_ = lv_keyboard_create(modal_);
   lv_keyboard_set_mode(kb_, LV_KEYBOARD_MODE_TEXT_LOWER);
   lv_obj_set_size(kb_, 944, 348); lv_obj_align(kb_, LV_ALIGN_BOTTOM_MID, 0, -8);
@@ -4022,6 +4029,13 @@ void KnausUi::wizShowStep(int step) {
       lv_label_set_text(wizTitle_, "WLAN");
       char ap[80]; snprintf(ap, sizeof(ap), tr("Eigener Access Point: %s"), deviceApSsid().c_str());
       mkLabel(b, ap, 28, 28, TXT, &uiFont18);
+      {
+        const String pw = deviceApPassword();
+        char pl[96];
+        if (pw.length()) snprintf(pl, sizeof(pl), tr("WLAN-Passwort: %s"), pw.c_str());
+        else snprintf(pl, sizeof(pl), "%s", tr("Der Access Point ist offen (ohne Passwort)."));
+        mkLabel(b, pl, 28, 104, CYAN, &uiFont16);
+      }
       mkLabel(b, deviceApActive()
                  ? "Der Access Point laeuft, auch ohne externes WLAN."
                  : "Der Access Point konnte nicht gestartet werden.",

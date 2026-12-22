@@ -264,6 +264,7 @@ Fehlt die Datei, startet das Gerät normal und zeigt nur den Schriftzug.
 | Betriebsart | `WIFI_AP_STA` — eigener Access Point immer, Verbindung ins fremde WLAN optional |
 | Access-Point-Adresse | `192.168.4.1/24` |
 | Vorgabename | `CaravanCockpit` |
+| Passwort | pro Gerät beim ersten Start erzeugt (10 Zeichen, `esp_random()`), im NVS-Schlüssel `apPass`; sichtbar im Assistenten und im AP-Dialog; ein Wert aus `Secrets.h` oder ein selbst gesetztes Passwort hat Vorrang |
 | Captive Portal | DNS läuft nur, solange ein Client am eigenen AP hängt |
 | Modem-Sleep | **muss aktiv bleiben**, sonst bricht die Koexistenz von WLAN und BLE ab |
 

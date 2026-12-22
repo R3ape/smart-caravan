@@ -6,7 +6,9 @@
 #include "Secrets.h"
 #else
 #define CARAVAN_AP_SSID "CaravanCockpit"
-#define CARAVAN_AP_PASSWORD "change-me"
+// Kein festes Standardpasswort: leer = das Display erzeugt beim ersten Start ein
+// eigenes (siehe ApPassword.h, deviceApPassword() in main.cpp).
+#define CARAVAN_AP_PASSWORD ""
 #define EXTERNAL_WIFI_SSID ""
 #define EXTERNAL_WIFI_PASSWORD ""
 #define SHELLY_HOST ""

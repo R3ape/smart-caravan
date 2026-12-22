@@ -7,7 +7,7 @@ im Innenraum und einem **Sensor-ESP**, der die Messfühler und die Fremdgeräte 
 
 | | |
 |---|---|
-| Display-ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit-Oberfläche 1.48.0**, quer oder hochkant · [Details](display-esp-next/README.md) · [Gerätedokumentation](display-esp-next/docs/GERAET.md) |
+| Display-ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit-Oberfläche 1.49.0**, quer oder hochkant · [Details](display-esp-next/README.md) · [Gerätedokumentation](display-esp-next/docs/GERAET.md) |
 | Sensor-ESP | klassischer ESP32 (`esp32dev`) · Firmware **1.18.0** · [Details](sensor-esp/README.md) |
 | Lizenz | MIT · [Web-Flasher und Releases](#release-und-web-flasher) |
 | Verbindung | Bluetooth Low Energy, Telemetrie im Sekundentakt, Protokollfassung **11** |
@@ -100,7 +100,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.18.0"]
-    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.48.0"]
+    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.49.0"]
     SD[("microSD<br/>Messwertprotokoll")]
     BROWSER["Handy / Notebook<br/>Weboberfläche"]
 
@@ -572,7 +572,8 @@ cd display-esp-next && pio device monitor -b 115200
 Der eigene Access Point startet unabhängig davon, ob ein Heim- oder Campingplatz-WLAN
 erreichbar ist. Vergib im Assistenten unter „WLAN" → „Einstellungen schützen" ein
 Konfigurationspasswort: Bis dahin ist die Web-Konfiguration gesperrt; die Wasserwaage
-bleibt erreichbar. Ändere außerdem das WLAN-Passwort des Access Points.
+bleibt erreichbar. Das WLAN-Passwort des Access Points erzeugt jedes Display beim ersten Start selbst; es steht im
+Assistenten unter „WLAN“ und lässt sich dort ändern.
 
 Anschließend am Handy oder Notebook das WLAN mit dem eingestellten Namen (Vorgabe:
 `CaravanCockpit`) auswählen und im Browser **`http://192.168.4.1`** aufrufen. Öffnet das Gerät von selbst das
@@ -718,7 +719,8 @@ Einstellungsspeicher des ESP32, übersteht Stromausfall und Neustart*).
 
 Die Dateien `include/Secrets.h` (beide Projekte) sind **optional** und nicht versioniert.
 Sie enthalten Vorbelegungen für WLAN, Shelly und Victron; ohne sie gelten die Vorgaben
-aus `Config.h`. Vorlagen liegen als `Secrets.example.h` bei.
+aus `Config.h`. Vorlagen liegen als `Secrets.example.h` bei. Steht in `Secrets.h` ein `CARAVAN_AP_PASSWORD`, gilt dieses;
+andernfalls erzeugt das Display beim ersten Start ein eigenes (siehe unten).
 
 ## Datenprotokollierung und Diagnose
 
@@ -838,8 +840,10 @@ dieser Repo und veröffentlicht sie als **Web-Flasher** auf GitHub Pages
 klickt auf „Install“. Das braucht Chrome oder Edge am Computer (Web Serial). Der Web-Flasher spielt **nur die dort
 hinterlegten Dateien** ein und bietet keinen Datei-Upload. Beim Display ist das Startbild enthalten.
 
-- **Danach ändern:** Das WLAN-Passwort des Display-Zugangspunkts ist ab Werk `change-me`. Im Einrichtungsassistenten
-  ein eigenes setzen.
+- **WLAN-Passwort:** Es gibt kein festes Standardpasswort. Jedes Display erzeugt beim allerersten Start ein eigenes aus zehn
+  gut lesbaren Zeichen (Hardware-Zufallsgenerator) und speichert es. Es steht im Einrichtungsassistenten unter „WLAN“ und
+  im Dialog „AP-Name / Passwort ändern“; dort lässt es sich auch durch ein eigenes ersetzen. Neu einspielen behält es,
+  „Löschen“ im Web-Flasher oder ein Werksreset erzeugt beim nächsten Start ein neues.
 - **Updates danach** laufen über das Funkupdate des Displays (Schritt 18). Es nimmt nur Pakete (`.scu`) an, die mit
   dem Schlüssel des Projekts signiert sind; der öffentliche Schlüssel steckt in `OtaPublicKey.h`. Wer eigene Firmware
   bauen will, erzeugt einen eigenen Schlüssel (Schritt 4) und baut beide Geräte selbst.
@@ -868,6 +872,7 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](display-esp-next/REA
 
 | Version | Inhalt |
 |---|---|
+| Cockpit 1.49.0 | WLAN-Passwort des Access Points pro Gerät zufällig statt festem `change-me`; Anzeige im Assistenten und im AP-Dialog |
 | Cockpit 1.48.0, Sensor 1.18.0 | BLE-Kopplung ohne festen Passkey („Just Works“, Protokoll 11); neue Displays koppeln nur nach BOOT-Taste am Sensor |
 | Cockpit 1.47.2 | Anmeldung funktioniert im Captive-Portal-Fenster (Origin-Prüfung kennt die Portal-Namen) |
 | Cockpit 1.47.0, Sensor 1.17.2 | Funkupdate im Vollbild mit Fortschritt, Anmeldung per Formular und Sitzungs-Cookie, Sprachen English und Nederlands |

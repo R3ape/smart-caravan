@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <climits>
 
+#include "ApPassword.h"
 #include "BleLink.h"
 #include "BoardDisplay.h"
 #include "BootSplash.h"
@@ -1187,6 +1188,26 @@ size_t devicePeripheralResults(uint8_t role, DevicePeripheral* out, size_t max, 
 // sind gefahrlos zur Laufzeit aenderbar.
 String deviceApSsid() { return prefStr("apSsid", CARAVAN_AP_SSID); }
 
+// Reihenfolge: vom Nutzer gesetztes Passwort (NVS, auch leer = ausdruecklich offen),
+// dann ein Wert aus Secrets.h, sonst ein beim ersten Start erzeugtes Zufallspasswort.
+// Das erzeugte wird sofort im NVS abgelegt und bleibt danach stabil; das Display
+// zeigt es im Einrichtungsassistenten und unter dem AP-Dialog an.
+String deviceApPassword() {
+  static String erzeugt;  // Rueckfall, falls das Schreiben ins NVS misslingt
+  if (displayPrefs.isKey("apPass")) return displayPrefs.getString("apPass", "");
+  if (CARAVAN_AP_PASSWORD[0]) return String(CARAVAN_AP_PASSWORD);
+  if (!erzeugt.length()) {
+    char pw[appassword::LENGTH + 1];
+    if (!appassword::generate([] { return esp_random(); }, pw, sizeof(pw))) return String("");
+    erzeugt = pw;
+    if (displayPrefs.putString("apPass", erzeugt) == 0)
+      sysLog(LogLevel::Warn, "WIFI", "Zufallspasswort konnte nicht gespeichert werden");
+    else
+      sysLog(LogLevel::Info, "WIFI", "Erststart: eigenes AP-Passwort erzeugt");
+  }
+  return erzeugt;
+}
+
 // Ein leeres Passwortfeld bedeutet "unveraendert lassen", NICHT "offenes WLAN".
 // Vorher fuehrte ein reines Umbenennen des AP (Passwortfeld bleibt leer, weil
 // Browser es nicht vorbefuellen) dazu, dass der Access Point unverschluesselt
@@ -1207,7 +1228,7 @@ int deviceSetApConfig(const char* ssid, const char* pass, bool passProvided, boo
     if (pl < 8 || pl > 63) return 2;                // WPA2-Grenzen
     newPass = pass;
   } else {
-    newPass = prefStr("apPass", CARAVAN_AP_PASSWORD);  // unveraendert uebernehmen
+    newPass = deviceApPassword();  // unveraendert uebernehmen
     if (newPass.length() && (newPass.length() < 8 || newPass.length() > 63)) return 2;
     if (!newPass.length()) return 3;                // bisher offen -> nur bewusst so lassen
   }
@@ -2889,7 +2910,7 @@ void setup() {
   const IPAddress apIp(192, 168, 4, 1), apGateway(192, 168, 4, 1), apMask(255, 255, 255, 0);
   WiFi.softAPConfig(apIp, apGateway, apMask);
   const String apSsid = prefStr("apSsid", CARAVAN_AP_SSID);
-  const String apPass = prefStr("apPass", CARAVAN_AP_PASSWORD);
+  const String apPass = deviceApPassword();
   if (!deviceWebPasswordSet())
     sysLog(LogLevel::Warn, "WIFI", displayOnline
            ? "Web-Konfiguration gesperrt, bis lokal ein Passwort gesetzt ist"
