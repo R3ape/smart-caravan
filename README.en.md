@@ -50,6 +50,8 @@ flowchart LR
 temperature sensors (DS18B20), ultrasonic sensor for the water tank (A02YYUW), battery management (JBD), Victron solar
 charger, Shelly plug for mains power, and for gas either a scale (HX711 with load cell) or a Mopeka Pro sensor.
 
+The board and the enclosure parts for 3D printing are in the [`hardware/`](hardware/README.en.md) folder.
+
 Which sensor goes to which connection is shown by the [circuit diagram](sensor-esp/schaltplan.svg) and the
 [pin assignment](sensor-esp/README.en.md#pin-assignment).
 
@@ -107,5 +109,5 @@ More help is in the [manual](docs/HANDBUCH.en.md#troubleshooting).
 - [Display in detail](display-esp-next/README.en.md) · [Sensor box in detail](sensor-esp/README.en.md)
 - **Build it yourself** or make your own changes: [manual, section "Build it yourself"](docs/HANDBUCH.en.md#build-it-yourself-for-developers-and-rebuilds)
 
-**License:** MIT, see [LICENSE](LICENSE). Use is at your own risk; notes on this are in the
+**License:** The software is under the MIT license, see [LICENSE](LICENSE). The board and enclosure in the [`hardware/`](hardware/README.en.md) folder are under CC BY-SA 4.0. Use is at your own risk; notes on this are in the
 [manual](docs/HANDBUCH.en.md#notes-on-use).

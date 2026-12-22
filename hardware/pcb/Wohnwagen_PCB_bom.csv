@@ -1,0 +1,12 @@
+﻿Designator,Footprint,Quantity,Value,LCSC Part #
+J1,TerminalBlock_3.5mm_4P,1,BNO055 WASSERWAAGE,
+"J10, J9",Socket_1x19_P2.54,2,ESP32 1x19 SOCKET,
+J2,TerminalBlock_3.5mm_4P,1,BME280/BMP280 INNEN,
+J3,TerminalBlock_3.5mm_3P,1,DS18B20 AUSSEN,
+J4,TerminalBlock_3.5mm_3P,1,DS18B20 VORZELT,
+J5,TerminalBlock_3.5mm_2P,1,12V IN,
+J6,TerminalBlock_3.5mm_4P,1,A02YYUW FRISCHWASSER,
+J7,TerminalBlock_3.5mm_2P,1,VICTRON VE.DIRECT,
+J8,TerminalBlock_3.5mm_4P,1,HX711 GASWAAGE,
+R1,0805,1,4.7k,
+U1,MP1584EN_Module_22.1x16.8,1,MP1584EN 12V->5V MODULE,

@@ -1,0 +1,184 @@
+(footprint "MP1584EN_Module_22.1x16.8"
+		(layer "F.Cu")
+		(uuid "f7fc7f68-753f-4e2d-b0fa-7063dab6e3a7")
+		(at 34 47 90)
+		(property "Reference" "U1"
+			(at 0 -10 0)
+			(layer "F.SilkS")
+			(uuid "d41d818c-1fb5-4cb7-bb8c-e27c90ce0d19")
+			(effects
+				(font
+					(size 0.78 0.78)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Value" "MP1584EN 12V->5V MODULE"
+			(at 0 10 0)
+			(layer "F.Fab")
+			(uuid "9eb489fb-f263-414a-8a73-b5d9f395c425")
+			(effects
+				(font
+					(size 0.65 0.65)
+					(thickness 0.12)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 0 0 90)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "15b9cb1f-f7af-4cb9-be75-5eb51f38ae0d")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 0 0 90)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "264d31df-be48-44ce-abd7-b01f03a20df7")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(attr through_hole)
+		(fp_rect
+			(start -11.049 -8.382)
+			(end 11.049 8.382)
+			(stroke
+				(width 0.22)
+				(type default)
+			)
+			(fill no)
+			(layer "F.SilkS")
+			(uuid "ed5bca7d-d898-4031-8f70-a30816486e06")
+		)
+		(fp_text user "OUT"
+			(at 9.2 7.2 90)
+			(layer "F.SilkS")
+			(uuid "10eaf133-ce21-4c1f-a0ad-2a7225c98af8")
+			(effects
+				(font
+					(size 0.55 0.55)
+					(thickness 0.12)
+				)
+			)
+		)
+		(fp_text user "MP1584 / SET 5.00V"
+			(at 0 0 90)
+			(layer "F.SilkS")
+			(uuid "3512b1ba-8cd2-46d2-b5b5-c76f64af585d")
+			(effects
+				(font
+					(size 0.72 0.72)
+					(thickness 0.14)
+				)
+			)
+		)
+		(fp_text user "IN"
+			(at -9.2 7.2 90)
+			(layer "F.SilkS")
+			(uuid "4d5abb9b-e623-4640-bab9-0cb73146da89")
+			(effects
+				(font
+					(size 0.55 0.55)
+					(thickness 0.12)
+				)
+			)
+		)
+		(pad "1" thru_hole circle
+			(at -9.271 -6.604)
+			(size 2.4 2.4)
+			(drill 1.1)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 1 "GND")
+			(zone_connect 2)
+			(uuid "28f4e64e-8d20-47a7-a91f-81bcbc8e2aee")
+		)
+		(pad "2" thru_hole circle
+			(at -9.271 -4.064)
+			(size 2.4 2.4)
+			(drill 1.1)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 1 "GND")
+			(zone_connect 2)
+			(uuid "d2791707-1c56-40b7-bc19-6995112646d3")
+		)
+		(pad "3" thru_hole circle
+			(at -9.271 4.064)
+			(size 2.4 2.4)
+			(drill 1.1)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 3 "+5V")
+			(uuid "99cc274b-d90d-4b31-89d1-f01ce052be63")
+		)
+		(pad "4" thru_hole circle
+			(at -9.271 6.604)
+			(size 2.4 2.4)
+			(drill 1.1)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 3 "+5V")
+			(uuid "571292a4-322e-48e0-8d84-a715d30fc40b")
+		)
+		(pad "5" thru_hole circle
+			(at 9.271 -6.604)
+			(size 2.4 2.4)
+			(drill 1.1)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 1 "GND")
+			(zone_connect 2)
+			(uuid "ca1c6814-18a2-4ab4-b858-c0588338e9cf")
+		)
+		(pad "6" thru_hole circle
+			(at 9.271 -4.064)
+			(size 2.4 2.4)
+			(drill 1.1)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 1 "GND")
+			(zone_connect 2)
+			(uuid "9a491663-9b3c-49a7-ac63-a0decc566c5f")
+		)
+		(pad "7" thru_hole circle
+			(at 9.271 4.064)
+			(size 2.4 2.4)
+			(drill 1.1)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 2 "+12V")
+			(uuid "aed1efc5-1239-46a6-96da-3b82440f23b8")
+		)
+		(pad "8" thru_hole circle
+			(at 9.271 6.604)
+			(size 2.4 2.4)
+			(drill 1.1)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 2 "+12V")
+			(uuid "ef7ff217-4cf3-42e0-8c36-1b31476ffc5a")
+		)
+		(embedded_fonts no)
+		(model "${KIPRJMOD}/3d/MP1584_Module_22x17.wrl"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+	)

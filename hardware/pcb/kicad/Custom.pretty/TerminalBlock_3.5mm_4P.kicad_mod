@@ -1,0 +1,123 @@
+(footprint "TerminalBlock_3.5mm_4P"
+		(layer "F.Cu")
+		(uuid "f523d714-da62-458d-8094-95d9b6a8dcae")
+		(at 63.8 11 -90)
+		(property "Reference" "J6"
+			(at 0.05 -2.53 0)
+			(layer "F.SilkS")
+			(uuid "1696c50f-f62c-4687-ad81-8fd134093192")
+			(effects
+				(font
+					(size 0.75 0.75)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Value" "A02YYUW FRISCHWASSER"
+			(at 0 4.8 0)
+			(layer "F.Fab")
+			(uuid "372715e3-b972-4f9a-816a-0a304ad14b40")
+			(effects
+				(font
+					(size 0.65 0.65)
+					(thickness 0.12)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 0 0 270)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "e44fd476-1c30-45fb-916f-78f37112be00")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 0 0 270)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "c7db6ea9-d685-414b-831d-e05838303847")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(attr through_hole)
+		(fp_line
+			(start -7.55 3.1)
+			(end 7.55 3.1)
+			(stroke
+				(width 0.35)
+				(type default)
+			)
+			(layer "F.SilkS")
+			(uuid "843c5314-0cb4-45a0-9f58-551ee270f7a4")
+		)
+		(fp_rect
+			(start -7.55 -3.6)
+			(end 7.55 3.6)
+			(stroke
+				(width 0.2)
+				(type default)
+			)
+			(fill no)
+			(layer "F.SilkS")
+			(uuid "0ca1855d-aaff-47f8-82f2-ccf0b1a94a29")
+		)
+		(pad "1" thru_hole rect
+			(at -5.25 0)
+			(size 2.6 2.6)
+			(drill 1.2)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 9 "A02_RX_GPIO17")
+			(uuid "d662dc33-0469-4ee4-9c47-557db7affa0c")
+		)
+		(pad "2" thru_hole circle
+			(at -1.75 0)
+			(size 2.6 2.6)
+			(drill 1.2)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 8 "A02_TX_GPIO16")
+			(uuid "6e333f45-c342-4ad2-a129-bec81566db8d")
+		)
+		(pad "3" thru_hole circle
+			(at 1.75 0)
+			(size 2.6 2.6)
+			(drill 1.2)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 1 "GND")
+			(zone_connect 2)
+			(uuid "59ca44af-c592-4b51-874c-d883acd6d99f")
+		)
+		(pad "4" thru_hole circle
+			(at 5.25 0)
+			(size 2.6 2.6)
+			(drill 1.2)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 4 "+3V3")
+			(zone_connect 2)
+			(uuid "359dca4a-32ec-4ea6-bd33-5a12d59e4144")
+		)
+		(embedded_fonts no)
+		(model "${KIPRJMOD}/3d/TerminalBlock_4P_3.5.wrl"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+	)

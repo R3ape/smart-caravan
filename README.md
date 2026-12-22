@@ -51,6 +51,8 @@ zwei Temperaturfühler (DS18B20), Ultraschallsensor für den Wassertank (A02YYUW
 Victron-Solarregler, Shelly-Zwischenstecker für den Landstrom, und für Gas entweder eine Waage (HX711 mit
 Wägezelle) oder ein Mopeka-Pro-Sensor.
 
+Platine und Gehäuseteile zum Selbstdrucken findest du im Ordner [`hardware/`](hardware/README.md).
+
 Welcher Fühler an welchen Anschluss kommt, zeigen der [Schaltplan](sensor-esp/schaltplan.svg) und die
 [Pinbelegung](sensor-esp/README.md#pinbelegung).
 
@@ -109,5 +111,5 @@ Weitere Hilfe steht im [Handbuch](docs/HANDBUCH.md#fehlerdiagnose).
 - [Display im Detail](display-esp-next/README.md) · [Sensor-Box im Detail](sensor-esp/README.md)
 - **Selbst bauen** oder eigene Änderungen: [Handbuch, Abschnitt „Selbst bauen“](docs/HANDBUCH.md#selbst-bauen-für-entwickler-und-nachbauten)
 
-**Lizenz:** MIT, siehe [LICENSE](LICENSE). Die Nutzung geschieht auf eigene Verantwortung; Hinweise dazu stehen im
+**Lizenz:** Die Software steht unter der MIT-Lizenz, siehe [LICENSE](LICENSE). Platine und Gehäuse im Ordner [`hardware/`](hardware/README.md) stehen unter CC BY-SA 4.0. Die Nutzung geschieht auf eigene Verantwortung; Hinweise dazu stehen im
 [Handbuch](docs/HANDBUCH.md#hinweise-zur-nutzung).

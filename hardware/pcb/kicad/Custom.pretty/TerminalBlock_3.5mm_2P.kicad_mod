@@ -1,0 +1,104 @@
+(footprint "TerminalBlock_3.5mm_2P"
+		(layer "F.Cu")
+		(uuid "33ace79f-0432-4f54-be62-da1168e483e2")
+		(at 63.8 25 -90)
+		(property "Reference" "J7"
+			(at 0.01 -2.57 0)
+			(layer "F.SilkS")
+			(uuid "09c1423d-c343-4884-90ad-da6995ecd8e8")
+			(effects
+				(font
+					(size 0.75 0.75)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Value" "VICTRON VE.DIRECT"
+			(at 0 4.8 0)
+			(layer "F.Fab")
+			(uuid "5cc11c2e-e295-4065-a00a-c73a575df22c")
+			(effects
+				(font
+					(size 0.65 0.65)
+					(thickness 0.12)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 0 0 270)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "e551a6ad-24b7-4dbd-bb82-b375f4ee369f")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 0 0 270)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "ef3fd0d6-5f47-4dec-acba-c71900f53a75")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(attr through_hole)
+		(fp_line
+			(start -4.05 3.1)
+			(end 4.05 3.1)
+			(stroke
+				(width 0.35)
+				(type default)
+			)
+			(layer "F.SilkS")
+			(uuid "97452105-56a8-4874-aea1-4bb6a0deaa3a")
+		)
+		(fp_rect
+			(start -4.05 -3.6)
+			(end 4.05 3.6)
+			(stroke
+				(width 0.2)
+				(type default)
+			)
+			(fill no)
+			(layer "F.SilkS")
+			(uuid "7747955c-0bd7-40fa-85ec-07b6c3c8cac7")
+		)
+		(pad "1" thru_hole rect
+			(at -1.75 0)
+			(size 2.6 2.6)
+			(drill 1.2)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 10 "VEDIRECT_TX_GPIO26")
+			(uuid "6ca995fe-85a4-44c2-808f-62cb72aaf95f")
+		)
+		(pad "2" thru_hole circle
+			(at 1.75 0)
+			(size 2.6 2.6)
+			(drill 1.2)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net 1 "GND")
+			(zone_connect 2)
+			(uuid "51d732fc-ee32-41b5-ba2a-0480fa0f972e")
+		)
+		(embedded_fonts no)
+		(model "${KIPRJMOD}/3d/TerminalBlock_2P_3.5.wrl"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+	)

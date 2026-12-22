@@ -1,0 +1,119 @@
+(footprint "ESP32_DevKitC_38P_SOCKETED"
+		(layer "F.Cu")
+		(uuid "2bab1db7-d677-4ef9-90b8-09e04b6bcbcf")
+		(at 34 36)
+		(property "Reference" "U2"
+			(at 0 -29.2 0)
+			(layer "F.SilkS")
+			(uuid "d5a2ca88-7e9f-4394-9250-1ba117fcb275")
+			(effects
+				(font
+					(size 0.78 0.78)
+					(thickness 0.14)
+				)
+			)
+		)
+		(property "Value" "ESP32 DEVKIT C 38P - SOCKETED"
+			(at 0 29.2 0)
+			(layer "F.Fab")
+			(uuid "7e0f3f7c-24ea-42cf-aa37-77d83d91b959")
+			(effects
+				(font
+					(size 0.65 0.65)
+					(thickness 0.12)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 0 0 0)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "3712d482-d810-4441-8728-5234fdc1120b")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 0 0 0)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "487a9a66-cc44-4ae8-a50e-245f228b00da")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(attr board_only exclude_from_pos_files exclude_from_bom)
+		(fp_rect
+			(start -14 -28)
+			(end 14 28)
+			(stroke
+				(width 0.25)
+				(type default)
+			)
+			(fill no)
+			(layer "F.SilkS")
+			(uuid "ad07cb32-7eac-4905-9247-439c2107172b")
+		)
+		(fp_rect
+			(start -10.5 -28)
+			(end 10.5 -15)
+			(stroke
+				(width 0.2)
+				(type default)
+			)
+			(fill no)
+			(layer "F.SilkS")
+			(uuid "5231cdcb-c8a6-4b08-8c91-ff5f30801037")
+		)
+		(fp_text user "ESP32 DEVKIT C 38P"
+			(at 0 -8.5 0)
+			(layer "F.SilkS")
+			(uuid "17183f17-2a6f-47a7-9d42-fed41eb6b874")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.16)
+				)
+			)
+		)
+		(fp_text user "ANTENNA / NO COPPER"
+			(at 0 -22 0)
+			(layer "F.SilkS")
+			(uuid "8398de90-753a-4eb0-a9f2-87abed53fffb")
+			(effects
+				(font
+					(size 0.72 0.72)
+					(thickness 0.13)
+				)
+			)
+		)
+		(fp_text user "USB"
+			(at 0 26.1 0)
+			(layer "F.SilkS")
+			(uuid "b690cc58-c651-43b7-bf1d-05d1303b91b5")
+			(effects
+				(font
+					(size 0.82 0.82)
+					(thickness 0.14)
+				)
+			)
+		)
+		(embedded_fonts no)
+		(model "${KIPRJMOD}/3d/ESP32_DevKitC_38P.wrl"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+	)
