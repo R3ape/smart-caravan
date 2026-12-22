@@ -55,6 +55,16 @@ jobs:
         working-directory: sensor-esp
         run: pio run -e esp32dev
 
+      # Der Display-Build startet intern eine zweite PlatformIO-Kopie (pioarduino, 6.2.x).
+      # Weicht deren Version vom gemerkten Stand in .pio-core/appstate.json ab, "aktualisiert"
+      # sie sich beim ersten Lauf und holt ein SCons, mit dem der Build nicht baut
+      # (ModuleNotFoundError: SCons.Tool.FortranCommon). Ein hoher gemerkter Stand
+      # unterdrueckt das; lokal tritt es nicht auf, weil beide Kopien gleich alt sind.
+      - name: Aktualisierung der PlatformIO-Kopie unterbinden
+        run: |
+          mkdir -p display-esp-next/.pio-core
+          echo '{"last_version": "99.0.0"}' > display-esp-next/.pio-core/appstate.json
+
       - name: Display bauen (dauert lange)
         working-directory: display-esp-next
         run: pio run -e waveshare_7
