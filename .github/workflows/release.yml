@@ -104,9 +104,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" site/release/* \
-            --title "$TAG" \
-            --notes "Rohe Firmware-Dateien (zum Signieren von Funkupdate-Paketen) und SHA256SUMS. Den Web-Flasher gibt es auf der GitHub-Pages-Seite dieser Repo."
+          # RELEASE_NOTES.md enthaelt nur die Aenderungen dieser Version (vor dem Tag anpassen);
+          # Kopf und Fuss mit Installationshinweisen kommen immer gleich dazu.
+          {
+            echo "## Smart Caravan $TAG"
+            echo
+            echo "**Cockpit (Display) $(sed -n 's/.*FIRMWARE_VERSION *"\([^"]*\)".*/\1/p' display-esp-next/include/Version.h | head -1) · Sensor $(sed -n 's/.*FIRMWARE_VERSION *"\([^"]*\)".*/\1/p' sensor-esp/include/Version.h | head -1)**"
+            echo
+            cat RELEASE_NOTES.md
+            echo
+            echo "## Installieren"
+            echo "**Neu aufspielen:** Öffne den [Web-Flasher](https://r3ape.github.io/smart-caravan/) in Chrome oder Edge und flashe Sensor und Display per USB."
+            echo
+            echo "**Per Funkupdate:** Lade das passende \`.scu\`-Paket aus den Dateien unten herunter und spiele es im Cockpit über „Funkupdate“ ein."
+            echo
+            echo "## Dateien"
+            echo "- \`*.scu\`: signierte Update-Pakete für das Funkupdate"
+            echo "- \`*-firmware.bin\`: rohe Firmware, nur für Nachbauten mit eigenem Schlüssel"
+            echo "- \`SHA256SUMS\`: Prüfsummen der Firmware-Dateien"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" site/release/* --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
 
   seite:
     name: Web-Flasher veroeffentlichen
