@@ -36,6 +36,15 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
           df -h /
 
+      # SCons sucht beim Start nach Fortran-Compilern und laedt dann dafuer Werkzeugmodule.
+      # In der abgespeckten SCons-Fassung 4.11.1 von pioarduino fehlt dafuer FortranCommon
+      # ("ModuleNotFoundError: SCons.Tool.FortranCommon"). Auf dem Mac gibt es keinen
+      # Fortran-Compiler, auf dem Linux-Runner schon - daher faellt es nur dort auf.
+      - name: Fortran-Compiler entfernen (SCons-Werkzeugsuche)
+        run: |
+          sudo rm -f /usr/bin/gfortran* /usr/bin/*-gfortran* /usr/bin/f77 /usr/bin/f95 /usr/bin/g77 /usr/local/bin/gfortran*
+          command -v gfortran || echo "kein gfortran mehr im Pfad"
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
