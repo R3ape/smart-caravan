@@ -74,7 +74,7 @@ Most of it runs on the real device. Some parts have not been tried yet or have k
 | Tilt and levelling, temperature and climate, battery (JBD), shore power (Shelly), history on the card, Wi-Fi and web interface, wireless update, pairing, languages, portrait and landscape, dimming by sun position | **Tried on the device** |
 | Gas with scale (HX711) | **Tried on the device** |
 | Fresh water (ultrasonic sensor) | **Works, with a limitation:** the level is not always detected correctly. Switching to a laser sensor is being considered |
-| Gas with Mopeka sensor | **Not tested yet** (the sensor is still missing). The calculation is checked on a computer, not on the device |
+| Gas with Mopeka sensor | **Tested on the device** (works). The measurement is accurate only to a few percent |
 | Gas with Senso4s sensor | **Not tested yet** (the sensor is still missing). The evaluation is checked on a computer, the radio connection not on the device |
 | Victron solar charger over Bluetooth | **Not tested yet** |
 | Victron solar charger over cable (VE.Direct) | **Not tested yet** |

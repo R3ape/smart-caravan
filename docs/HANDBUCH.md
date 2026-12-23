@@ -201,7 +201,7 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 | Victron Solar (Instant Readout) | Sensor-ESP | BLE (passiv mitlesend) | implementiert, **noch nicht am Gerät erprobt** |
 | Victron Solar (VE.Direct) | Sensor-ESP | UART1, 19200 Bd, nur Empfang | implementiert, **noch nicht am Gerät erprobt** |
 | HX711 Gaswaage | Sensor-ESP | GPIO 34 (DT) / 32 (SCK) | implementiert; am Display kalibrierbar; am Gerät in Betrieb genommen (Wägezellen neu verschaltet) |
-| Mopeka Pro Gassensor | Sensor-ESP | BLE, **nur passives Mitlesen** | implementiert, Hosttest vorhanden, **noch nicht am Gerät mit einem echten Sensor erprobt** |
+| Mopeka Pro Gassensor | Sensor-ESP | BLE, **nur passives Mitlesen** | implementiert, Hosttest vorhanden, **am Gerät mit einem echten Sensor erprobt** |
 | Senso4s Gasflaschenwaage | Sensor-ESP | BLE, **passiv**: Füllstand, Batterie und Zustand stehen im Rundruf; nur Konfiguration und Nullabgleich verbinden **kurz** | implementiert, Hosttest vorhanden, **noch nicht am Gerät mit einem echten Sensor erprobt** |
 | Shelly Landstromzähler | **Display-ESP** | WLAN / HTTP | implementiert; am Gerät erprobt mit einem **Shelly Plus 1PM (Gen2)**; der Gen1-Faktor stützt sich nur auf die Herstellerdokumentation |
 | Türkontakt | — | — | **nur vorbereitet**, keine Auswertung |
@@ -799,10 +799,9 @@ einzubinden (5 s, 10 s, 20 s, 40 s, 80 s, dann alle 2 Minuten) und läuft ohne K
   WPA2-verschlüsselten Access Points; Zugriffe aus anderen Netzen werden mit `403` abgewiesen.
 - **NVS ist unverschlüsselt.** Wer das Gerät physisch hat, kann den Flash auslesen. Das
   Konfigurationspasswort liegt als gesalzener Hash vor, das WLAN-Passwort im Klartext.
-- **Mopeka noch nicht mit einem echten Sensor erprobt.** Dekodierung, Filter, Anzeige und
-  Kalibrierung sind gebaut und gegen ein von Hand gerechnetes Beispielpaket geprüft. Beim
-  ersten Test prüfen: Hardware-ID, Rohwerte, Sendeabstand und Reichweite im Gaskasten. Die
-  Messung ist nur auf wenige Prozent genau.
+- **Mopeka: Genauigkeit.** Der Mopeka läuft am Gerät mit einem echten Sensor. Die Messung ist nur auf
+  wenige Prozent genau; Rost oder Schmutz am Flaschenboden können sie zusätzlich verfälschen. Der
+  Sendeabstand und die Reichweite im Gaskasten hängen vom Einbau ab.
 - **Senso4s noch nicht mit einem echten Sensor erprobt.** Rundruf, Dienst und Merkmale stammen aus dem
   Projekt `ksanislo/senso4s_ble` (Apache-2.0) und der Beschreibung `NorbertRoller/Sensos4-BLE-ESP32`
   (ohne Lizenz, daher kein Code übernommen); die Umsetzung ist eigen. Beim ersten Test prüfen: wird der
@@ -825,7 +824,7 @@ einzubinden (5 s, 10 s, 20 s, 40 s, 80 s, dann alle 2 Minuten) und läuft ohne K
   muss das Display neu mit dem Sensor gekoppelt werden (alte Bindungen gelten nicht mehr).
 - **Sonnenstand-Abdunkeln** rechnet mit der fest eingestellten Zeitzone (Mitteleuropa mit Sommerzeit); Gegenden in anderen
   Zeitzonen fehlen in der Liste. Die Abweichung der Rechnung liegt bei ein bis zwei Minuten.
-- **Noch nicht am Gerät erprobt:** die Gassensoren Mopeka und Senso4s und die Victron-Anbindung (Bluetooth wie VE.Direct). Sie sind
+- **Noch nicht am Gerät erprobt:** der Gassensor Senso4s und die Victron-Anbindung (Bluetooth wie VE.Direct). Sie sind
   programmiert und, soweit möglich, am Rechner geprüft, können aber Fehler oder Komplikationen zeigen.
 - **Frischwasser:** Der Ultraschallsensor läuft, erkennt den Füllstand aber nicht immer richtig. Ein Umbau auf einen
   Lasersensor wird erwogen.

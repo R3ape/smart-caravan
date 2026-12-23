@@ -541,7 +541,7 @@ Ein einzelner ausgefallener Fühler legt also **nie** das ganze Gerät lahm.
 
 | Punkt | Zustand |
 |---|---|
-| **Mopeka Pro** | gebaut und am Rechner geprüft, **noch nicht mit einem echten Sensor erprobt** |
+| **Mopeka Pro** | am Rechner geprüft und **am Gerät mit einem echten Sensor erprobt** |
 | **Senso4s** | gebaut und am Rechner geprüft, **noch nicht mit einem echten Sensor erprobt** (Rundruf, Verbindung für Konfiguration und Nullabgleich, Kopplung und Adresstyp offen) |
 | **Funkupdate des Sensors** | über BLE am Gerät erprobt (Protokoll 10, Fenster mit Versatz); die Dauer hängt vom Funk ab |
 | **Türkontakt** | im Protokoll vorbereitet, **nicht implementiert** |

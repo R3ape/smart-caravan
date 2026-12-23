@@ -188,4 +188,4 @@ English und Nederlands**.
 **Gebaut und am Rechner getestet, am Gerät nicht ausdrücklich bestätigt:** die Kopplung ohne Passkey (Protokoll 11, Regel
 in `test_pairing`: nur beim ersten Koppeln oder nach BOOT-Taste am Sensor) und das erneute Koppeln nach Display-Tausch.
 
-**Nicht geprüft:** Mopeka und Senso4s mit einem echten Sensor und die Gasreichweite über mehrere Tage am Wohnwagen.
+**Nicht geprüft:** der Senso4s mit einem echten Sensor und die Gasreichweite über mehrere Tage am Wohnwagen.

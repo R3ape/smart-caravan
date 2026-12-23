@@ -538,7 +538,7 @@ A single failed sensor therefore **never** takes down the whole device.
 
 | Point | State |
 |---|---|
-| **Mopeka Pro** | built and checked on the computer, **not yet tried with a real sensor** |
+| **Mopeka Pro** | checked on the computer and **tried on the device with a real sensor** |
 | **Senso4s** | built and checked on the computer, **not yet tried with a real sensor** (advertisement, connection for configuration and zeroing, pairing and address type open) |
 | **Wireless update of the sensor** | proven over BLE on the device (protocol 10, windows with offset); the duration depends on the radio |
 | **Door contact** | prepared in the protocol, **not implemented** |

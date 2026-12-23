@@ -182,4 +182,4 @@ English and Dutch**.
 **Built and tested on the computer, not explicitly confirmed on the device:** pairing without a passkey (protocol 11, rule in
 `test_pairing`: only at the first pairing or after the BOOT button on the sensor) and re-pairing after a display replacement.
 
-**Not verified:** the Mopeka and Senso4s with a real sensor and the gas range over several days in the caravan.
+**Not verified:** the Senso4s with a real sensor and the gas range over several days in the caravan.

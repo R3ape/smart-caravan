@@ -75,7 +75,7 @@ Das meiste läuft am echten Gerät. Einiges ist noch nicht ausprobiert oder hat 
 | Neigung und Nivellieren, Temperatur und Klima, Batterie (JBD), Landstrom (Shelly), Verlauf auf der Karte, WLAN und Weboberfläche, Funkupdate, Kopplung, Sprachen, Hoch- und Querformat, Dimmen nach Sonnenstand | **Am Gerät erprobt** |
 | Gas mit Waage (HX711) | **Am Gerät erprobt** |
 | Frischwasser (Ultraschallsensor) | **Läuft, aber mit Einschränkung:** der Füllstand wird nicht immer richtig erkannt. Ein Umbau auf einen Lasersensor wird erwogen |
-| Gas mit Mopeka-Sensor | **Noch nicht getestet** (der Sensor fehlt noch). Die Berechnung ist am Rechner geprüft, am Gerät noch nicht |
+| Gas mit Mopeka-Sensor | **Am Gerät erprobt** (läuft). Die Messung ist nur auf wenige Prozent genau |
 | Gas mit Senso4s-Sensor | **Noch nicht getestet** (der Sensor fehlt noch). Die Auswertung ist am Rechner geprüft, die Funkverbindung am Gerät noch nicht |
 | Victron-Solarregler über Bluetooth | **Noch nicht getestet** |
 | Victron-Solarregler über Kabel (VE.Direct) | **Noch nicht getestet** |

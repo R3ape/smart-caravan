@@ -202,7 +202,7 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 | Victron solar (VE.Direct) | sensor ESP | UART1, 19200 baud, receive only | implemented, **not yet tried on the device** |
 | HX711 gas scale | sensor ESP | GPIO 34 (DT) / 32 (SCK) | implemented; calibratable on the display; in use on the device (load cells rewired) |
 | Senso4s gas bottle scale | sensor ESP | BLE, **passive**: level, battery and status are in the advertisement; only configuration and zeroing connect **briefly** | implemented, host test available, **not yet tried on the device with a real sensor** |
-| Mopeka Pro gas sensor | sensor ESP | BLE, **passive listening only** | implemented, host test available, **not yet tried on the device with a real sensor** |
+| Mopeka Pro gas sensor | sensor ESP | BLE, **passive listening only** | implemented, host test available, **tried on the device with a real sensor** |
 | Shelly shore-power meter | **display ESP** | Wi-Fi / HTTP | implemented; tried on the device with a **Shelly Plus 1PM (Gen2)**; the Gen1 factor rests only on the manufacturer's documentation |
 | Door contact | — | — | **only prepared**, no evaluation |
 
@@ -793,10 +793,9 @@ After a card error the display tries to mount the card again at growing interval
   requests from other networks are rejected with `403`.
 - **NVS is unencrypted.** Whoever physically has the device can read out the flash. The
   configuration password is stored as a salted hash, the Wi-Fi password in plain text.
-- **Mopeka not yet tried with a real sensor.** Decoding, filter, display and
-  calibration are built and checked against a hand-calculated example packet. At the
-  first test check: hardware ID, raw values, transmit interval and range in the gas locker. The
-  measurement is accurate only to a few percent.
+- **Mopeka: accuracy.** The Mopeka works on the device with a real sensor. The measurement is
+  accurate only to a few percent; rust or dirt on the bottle base can falsify it further. The
+  transmit interval and the range in the gas locker depend on the installation.
 - **Senso4s not yet tried with a real sensor.** Advertisement, service and characteristics come from the
   project `ksanislo/senso4s_ble` (Apache-2.0) and the description `NorbertRoller/Sensos4-BLE-ESP32`
   (no licence, so no code taken); the implementation is our own. At the first test check: is the
@@ -818,7 +817,7 @@ After a card error the display tries to mount the card again at growing interval
   paired with the sensor again (old bonds no longer apply).
 - **Sun-based dimming** calculates with the fixed configured time zone (Central Europe with daylight saving); regions in other
   time zones are missing from the list. The deviation of the calculation is one to two minutes.
-- **Not yet tried on the device:** the Mopeka and Senso4s gas sensors and the Victron connection (Bluetooth as well as VE.Direct). They
+- **Not yet tried on the device:** the Senso4s gas sensor and the Victron connection (Bluetooth as well as VE.Direct). They
   are programmed and, as far as possible, checked on a computer, but may show errors or complications.
 - **Fresh water:** The ultrasonic sensor works but does not always detect the level correctly. Switching to a laser
   sensor is being considered.
