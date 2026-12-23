@@ -49,7 +49,7 @@ Zusammenspiel der Geräte beschreibt das [Handbuch](../docs/HANDBUCH.md), Hardwa
   der Assistent verbindet seine fest umbrochenen Textzeilen wieder zu Absätzen (`wizReflowHochkant`).
 - **Empfangsbalken (1.44.0):** In den Listen der WLAN-Netze, der BLE-Geräte und der Peripherie steht statt der
   dBm-Zahl eine Anzeige mit vier Balken wie am Handy (ab −55 dBm vier, ab −67 drei, ab −78 zwei, ab −88 einer;
-  bei einem Balken in Gelb). Die technischen Texte (Systemstatus, Mopeka-Dialog) zeigen weiter dBm.
+  bei einem Balken in Gelb). Auch im Gas-Detail zeigen vier Balken den Empfang, in den übrigen Texten (Systemstatus, Gas-Dialoge) steht statt der dBm-Zahl ein Wort (sehr gut, gut, mittel, schwach, kein Empfang). Die Weboberfläche zeigt dieselben Balken als Zeichen.
 - **Abdunkeln nach Sonnenstand (ab 1.45.0):** Unter Setup → Anzeige & Helligkeit wählt „Automatisch abdunkeln“ zwischen
   *Feste Zeiten* (Start, Ende) und *Sonnenstand*. Der Sonnenstand wird aus Datum und Ort gerechnet
   ([`Sonnenstand.h`](include/Sonnenstand.h), vereinfachte NOAA-Formeln, ein bis zwei Minuten Abweichung), **ohne Internet**.

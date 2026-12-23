@@ -308,7 +308,7 @@ function loadTel(){gj("/api/telemetry").then(function(t){
   if(g.source){var sel=$("gasSrc");if(document.activeElement!==sel)sel.value=g.source;
    $("mopBox").style.display=g.source=="mopeka"?"block":"none";$("hxBox").style.display=g.source=="hx711"?"block":"none";$("senBox").style.display=g.source=="senso4s"?"block":"none";
    var s4=g.senso4s;if(s4){$("senH").textContent=s4.valid?Math.round(g.percent)+" %":(s4.paired?(s4.seen?"keine g\u00fcltige Messung":"noch nicht abgefragt"):"kein Sensor gew\u00e4hlt");
-    $("senQ").textContent=s4.seen?(s4.rssi+" dBm"):"--";$("senA").textContent=(s4.valid&&s4.age_s>=0)?(s4.age_s+" s"):"--";
+    $("senQ").textContent=s4.seen?sig(s4.rssi):"--";$("senA").textContent=(s4.valid&&s4.age_s>=0)?(s4.age_s+" s"):"--";
     $("senB").textContent=(s4.seen&&s4.battery_pct>=0)?(s4.battery_pct+" %"):"--";
     var ST={ok:"in Ordnung",not_ready:"Nullabgleich fehlt",battery_empty:"Batterie leer",setup_error:"Einrichtungsfehler",startup:"startet",unknown:"unbekannt"};
     $("senS").textContent=s4.seen?(ST[s4.status]||"--"):"--";
@@ -320,7 +320,7 @@ function loadTel(){gj("/api/telemetry").then(function(t){
     if(s4.op)window.senSeq=s4.op.seq}
    var m=g.mopeka;if(m){$("mopH").textContent=m.valid?Math.round(m.height_mm)+" mm":(m.paired?(m.seen?"keine g\u00fcltige Messung":"noch kein Paket"):"kein Sensor gew\u00e4hlt");
     $("mopT").textContent=m.seen?m.temp_c+" \u00b0C":"--";$("mopB").textContent=m.seen?(Math.round(m.battery_v*100)/100+" V"):"--";
-    $("mopQ").textContent=m.seen?(m.quality+" von 3 / "+m.rssi+" dBm"):"--";
+    $("mopQ").textContent=m.seen?(m.quality+" von 3 / "+sig(m.rssi)):"--";
     var a=document.activeElement;if(!m._f&&a!==$("mopFill")&&a!==$("mopEmpty")&&a!==$("mopFull")){if(m.fill_kg>0&&!$("mopFill").value)$("mopFill").value=m.fill_kg;
      if(!$("mopEmpty").value)$("mopEmpty").value=Math.round(m.empty_mm);if(!$("mopFull").value)$("mopFull").value=Math.round(m.full_mm)}}}
   pill($("stShore"),!!sh.online,(Math.round(sh.power||0)+" W"),sh.configured?"nicht erreichbar":"aus");
@@ -433,6 +433,8 @@ function saveVicPrio(){send("/api/config/victron_prio",{prio:+$("vicPrio").value
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;
  if(txt!==undefined&&txt!==null)e.textContent=String(txt);return e}
 function clear(node){while(node.firstChild)node.removeChild(node.firstChild)}
+// Empfang wie am Handy: bis zu vier Balken statt einer dBm-Zahl.
+function sig(r){var n=r>=-55?4:r>=-67?3:r>=-78?2:r>=-88?1:0;return "\u2582\u2584\u2586\u2588".slice(0,n)+"\u2581".repeat(4-n)}
 function listItem(titel,unterzeile,aktiv,knopfText,beiKlick){
  var row=el("div","item"),links=el("span");
  links.appendChild(document.createTextNode(titel));
@@ -450,7 +452,7 @@ var bleT=null;
 function bleScan(){fetch("/api/ble/scan",{method:"POST"});msg("bleMsg","Suche laeuft...",1);if(bleT)clearInterval(bleT);var n=0;
  bleT=setInterval(function(){gj("/api/ble/scan").then(function(d){
    var rows=(d.devices||[]).map(function(v){
-     return listItem(v.name||"(ohne Name)", v.mac+" \u00b7 "+v.rssi+" dBm", !!v.active,
+     return listItem(v.name||"(ohne Name)", v.mac+" \u00b7 "+sig(v.rssi), !!v.active,
                      "Koppeln", function(){blePick(v.mac)})});
    fillList($("bleList"),rows,"noch nichts gefunden");
    if(!d.scanning&&++n>1){clearInterval(bleT);msg("bleMsg",(d.devices||[]).length?"Fertig":"Kein Sensor gefunden",1)}})},1500)}
@@ -464,7 +466,7 @@ function devScan(role){fetch("/api/device/scan",{method:"POST",headers:{"Content
      var sel=(v.role==0?d.selected_bms:d.selected_victron);
      var aktiv=!!(sel&&String(sel).toLowerCase()==String(v.mac).toLowerCase());
      return listItem(v.name||"(ohne Name)",
-                     v.mac+" \u00b7 "+(v.role?"Victron":"BMS")+" \u00b7 "+v.rssi+" dBm",
+                     v.mac+" \u00b7 "+(v.role?"Victron":"BMS")+" \u00b7 "+sig(v.rssi),
                      aktiv,"Koppeln",function(){devPick(v.role,v.mac)})});
    fillList($("devList"),rows,"noch nichts gefunden");
    if(!d.scanning&&++n>1){clearInterval(devT)}})},1500)}
@@ -477,7 +479,7 @@ function wifiScan(){msg("apMsg","Suche laeuft...",1);if(wifiT)clearInterval(wifi
    if(d.scanning){if(++n>12){clearInterval(wifiT);msg("apMsg","WLAN-Suche dauert zu lange. Bitte erneut versuchen.",0)}return}
    clearInterval(wifiT);
    var rows=(d.networks||[]).map(function(v){
-     return listItem(v.ssid, v.rssi+" dBm"+(v.open?" \u00b7 offen":""), false,
+     return listItem(v.ssid, sig(v.rssi)+(v.open?" \u00b7 offen":""), false,
                      "W\u00e4hlen", function(){wifiPick(v.ssid)})});
    fillList($("wifiList"),rows,"keine Netze")})},1200)}
 function wifiPick(ssid){var pw=prompt("Passwort fuer "+ssid+" (leer wenn offen):");if(pw===null)return;

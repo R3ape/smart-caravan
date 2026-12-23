@@ -219,6 +219,9 @@ class KnausUi {
   float gasRateKgDay_ = 0.0F;
   bool gasRateLoaded_ = false;
   lv_obj_t* gasDetailHint_ = nullptr;
+  lv_obj_t* gasSignal_ = nullptr;      // Empfangsbalken im Kopf des Gas-Details
+  lv_obj_t* gasSignalCap_ = nullptr;
+  int gasSignalLvl_ = -2;
   lv_obj_t* gasCaption_ = nullptr;      // "Gas - Waage/Mopeka" auf der Kachel
   // Gas-Detail (Antippen der Kachel) und Mopeka-Einstellungen
   bool gasDetailOpen_ = false;
@@ -391,6 +394,7 @@ class KnausUi {
   void updateGasPage(const Telemetry& t);
   void openGasDetail();
   void pollGasDetail();
+  void updateGasSignal();
   void openMopekaModal();
   void pollMopekaModal();
   void senso4sErgebnis(uint8_t code);     // Meldung nach einer Verbindungsaktion

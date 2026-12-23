@@ -115,6 +115,16 @@ lv_obj_t* mkBar(lv_obj_t* parent, int32_t x, int32_t y, int32_t w, int32_t h, ui
 
 // Empfangsbalken wie am Handy: vier Balken, je nach RSSI 0 bis 4 gefuellt.
 static int rssiBalken(int rssi) { return rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -78 ? 2 : rssi >= -88 ? 1 : 0; }
+// Dasselbe als Wort fuer Zeilen, in denen kein Balkensymbol Platz hat.
+static const char* empfangWort(int rssi) {
+  switch (rssiBalken(rssi)) {
+    case 4: return tr("sehr gut");
+    case 3: return tr("gut");
+    case 2: return tr("mittel");
+    case 1: return tr("schwach");
+    default: return tr("kein Empfang");
+  }
+}
 static lv_obj_t* mkSignal(lv_obj_t* parent, int rssi) {
   const int n = rssiBalken(rssi);
   lv_obj_t* c = lv_obj_create(parent);
@@ -1488,7 +1498,7 @@ void KnausUi::refreshSystemInfo() {
   if (up >= 86400UL) snprintf(v, sizeof(v), "%lut %luh", (unsigned long)(up / 86400UL), (unsigned long)((up % 86400UL) / 3600UL));
   else snprintf(v, sizeof(v), "%luh %lum", (unsigned long)(up / 3600UL), (unsigned long)((up % 3600UL) / 60UL));
   setIf(sysUptime_, v);
-  if (d.staConnected) { snprintf(v, sizeof(v), tr("verbunden (%d dBm)"), d.staRssi); setIf(sysWifi_, v); }
+  if (d.staConnected) { snprintf(v, sizeof(v), tr("verbunden (%s)"), empfangWort(d.staRssi)); setIf(sysWifi_, v); }
   else setIf(sysWifi_, "nur eigener AP");
   // SD: frei von gesamt. Unter 1 GB in MB, sonst in GB (mit Komma).
   if (d.sdOnline && d.sdTotalMb > 0) {
@@ -1605,6 +1615,7 @@ void KnausUi::closeModal() {
   lernStatus_ = nullptr; lernAchse_ = nullptr;
   gasRawLbl_ = nullptr; gasRefTA_ = nullptr;
   gasDetailOpen_ = false; gasDetailLbl_ = nullptr; gasDetailHint_ = nullptr;
+  gasSignal_ = nullptr; gasSignalCap_ = nullptr; gasSignalLvl_ = -2;
   mopOpen_ = false; mopInfoLbl_ = nullptr; mopSensorLbl_ = nullptr;
   mopFillTA_ = mopEmptyTA_ = mopFullTA_ = mopWarnTA_ = mopBattTA_ = nullptr;
   gasTA_ = nullptr; gas11_ = gas5_ = gas33_ = nullptr;
@@ -1892,7 +1903,7 @@ void KnausUi::pollPeripheralVerify() {
   char text[192];
   if (online) {
     if (periphRole_ == BLE_DEV_SENSO4S)
-      snprintf(text, sizeof(text), tr("%.0f %%   Empfang %d dBm"), (double)last_.gasPercent, (int)last_.gasRssi);
+      snprintf(text, sizeof(text), tr("%.0f %%   Empfang %s"), (double)last_.gasPercent, empfangWort((int)last_.gasRssi));
     else if (periphRole_ == BLE_DEV_MOPEKA)
       snprintf(text, sizeof(text), tr("%.0f mm   Qualit\xC3\xA4t %u von 3   %.2f V Sensorbatterie"),
                (double)last_.gasHeightMm, (unsigned)last_.gasQuality, (double)(last_.gasSensorMilliV / 1000.0F));
@@ -2400,7 +2411,7 @@ static bool gasDetailText(const Telemetry& t, int lowPct, int battPct,
       snprintf(temp, sizeof(temp), "%d \xC2\xB0""C", (int)t.gasTempC);
       snprintf(batt, sizeof(batt), tr("%.2f V  (ca. %d %%)"), (double)(t.gasSensorMilliV / 1000.0F),
                mopekaBatteriePct(t.gasSensorMilliV));
-      snprintf(qual, sizeof(qual), tr("%u von 3     Empfang %d dBm"), (unsigned)t.gasQuality, (int)t.gasRssi);
+      snprintf(qual, sizeof(qual), tr("%u von 3"), (unsigned)t.gasQuality);
     }
     const char* hinweis = "";
     if (!t.sensorOnline) hinweis = "Sensor-ESP nicht verbunden";
@@ -2431,8 +2442,8 @@ static bool gasDetailText(const Telemetry& t, int lowPct, int battPct,
     else if (!gesehen) hinweis = "Noch kein Rundruf geh\xC3\xB6rt - Sensor in Reichweite?";
     else if (senso4sZustand(t)) hinweis = senso4sZustand(t);
     else if (!gueltig) hinweis = "Keine Daten (zuletzt vor zu langer Zeit)";
-    snprintf(out, n, tr("Quelle: Senso4s%s\nF\xC3\xBCllstand: %s\nSensorbatterie: %s\nEmpfang: %d dBm\nLetzte Messung: %s"),
-             (t.gasFlags & GAS_FLAG_SIMULATION) ? " (Simulation)" : "", proz, batt, gesehen ? (int)t.gasRssi : 0, alter);
+    snprintf(out, n, tr("Quelle: Senso4s%s\nF\xC3\xBCllstand: %s\nSensorbatterie: %s\nLetzte Messung: %s"),
+             (t.gasFlags & GAS_FLAG_SIMULATION) ? " (Simulation)" : "", proz, batt, alter);
     if (niedrig) { snprintf(hint, hn, tr("ACHTUNG: Gas niedrig (unter %d %%)"), lowPct); kritisch = true; }
     else if (gesehen && bp >= 0 && battPct > 0 && bp <= battPct) {
       snprintf(hint, hn, "ACHTUNG: Sensorbatterie schwach"); kritisch = true;
@@ -2480,8 +2491,35 @@ void KnausUi::openGasDetail() {
   pollGasDetail();
 }
 
+// Empfangsbalken im Kopf des Gas-Details: nur bei Funk-Quellen (Mopeka, Senso4s).
+void KnausUi::updateGasSignal() {
+  if (!gasDetailLbl_) return;
+  const uint8_t quelle = gasQuelleVon(last_);
+  const bool funk = quelle == GAS_SRC_MOPEKA || quelle == GAS_SRC_SENSO4S;
+  if (!funk) {
+    if (gasSignal_) { lv_obj_delete(gasSignal_); gasSignal_ = nullptr; }
+    if (gasSignalCap_) { lv_obj_delete(gasSignalCap_); gasSignalCap_ = nullptr; }
+    gasSignalLvl_ = -2;
+    return;
+  }
+  const bool gesehen = last_.gasReportKnown && (last_.gasFlags & GAS_FLAG_SEEN);
+  const int rssi = gesehen ? (int)last_.gasRssi : -127;
+  const int lvl = rssiBalken(rssi);
+  if (gasSignal_ && gasSignalLvl_ == lvl) return;
+  lv_obj_t* panel = lv_obj_get_parent(gasDetailLbl_);
+  if (gasSignal_) lv_obj_delete(gasSignal_);
+  gasSignal_ = mkSignal(panel, rssi);
+  lv_obj_align(gasSignal_, LV_ALIGN_TOP_RIGHT, -80, 24);
+  if (!gasSignalCap_) {
+    gasSignalCap_ = mkLabel(panel, "Empfang", 0, 0, MUTED, &uiFont14);
+    lv_obj_align(gasSignalCap_, LV_ALIGN_TOP_RIGHT, -122, 28);
+  }
+  gasSignalLvl_ = lvl;
+}
+
 void KnausUi::pollGasDetail() {
   if (!modal_ || !gasDetailOpen_ || !gasDetailLbl_) return;
+  updateGasSignal();
   char text[420], hint[120];
   const bool kritisch = gasDetailText(last_, gasLowPct_, gasBattPct_, text, sizeof(text), hint, sizeof(hint));
   const char* cur = lv_label_get_text(gasDetailLbl_);
@@ -2762,13 +2800,13 @@ void KnausUi::pollMopekaModal() {
     if (last_.gasOp & SENSO4S_BUSY_BIT) snprintf(text, sizeof(text), "Verbindung zum Sensor l\xC3\xA4uft ...");
     else if (senso4sZustand(last_)) snprintf(text, sizeof(text), "%s", senso4sZustand(last_));
     else if (!(last_.gasFlags & GAS_FLAG_VALID)) snprintf(text, sizeof(text), "Keine Daten (zuletzt vor zu langer Zeit)");
-    else snprintf(text, sizeof(text), tr("%.0f %%   Batterie %d %%   %d dBm   vor %u s"), (double)last_.gasPercent,
-                  bp < 0 ? 0 : bp, (int)last_.gasRssi, (unsigned)last_.gasAgeS);
+    else snprintf(text, sizeof(text), tr("%.0f %%   Batterie %d %%   Empfang %s   vor %u s"), (double)last_.gasPercent,
+                  bp < 0 ? 0 : bp, empfangWort((int)last_.gasRssi), (unsigned)last_.gasAgeS);
   }
-  else if (!(last_.gasFlags & GAS_FLAG_VALID)) snprintf(text, sizeof(text), tr("Keine g\xC3\xBCltige Messung (Qualit\xC3\xA4t %u von 3, %d dBm)"),
-                                                       (unsigned)last_.gasQuality, (int)last_.gasRssi);
-  else snprintf(text, sizeof(text), tr("H\xC3\xB6he %.0f mm   Qualit\xC3\xA4t %u von 3   %d dBm   vor %u s"),
-                (double)last_.gasHeightMm, (unsigned)last_.gasQuality, (int)last_.gasRssi, (unsigned)last_.gasAgeS);
+  else if (!(last_.gasFlags & GAS_FLAG_VALID)) snprintf(text, sizeof(text), tr("Keine g\xC3\xBCltige Messung (Qualit\xC3\xA4t %u von 3, Empfang %s)"),
+                                                       (unsigned)last_.gasQuality, empfangWort((int)last_.gasRssi));
+  else snprintf(text, sizeof(text), tr("H\xC3\xB6he %.0f mm   Qualit\xC3\xA4t %u von 3   Empfang %s   vor %u s"),
+                (double)last_.gasHeightMm, (unsigned)last_.gasQuality, empfangWort((int)last_.gasRssi), (unsigned)last_.gasAgeS);
   const char* cur = lv_label_get_text(mopInfoLbl_);
   if (!cur || strcmp(cur, text) != 0) lv_label_set_text(mopInfoLbl_, text);
 }

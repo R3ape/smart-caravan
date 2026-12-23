@@ -45,7 +45,7 @@ devices work together is described in the [manual](../docs/HANDBUCH.en.md); hard
   the wizard joins its hard-wrapped text lines back into paragraphs (`wizReflowHochkant`).
 - **Reception bars (1.44.0):** In the lists of Wi-Fi networks, BLE devices and peripherals a four-bar display like on a
   phone replaces the dBm number (four from −55 dBm, three from −67, two from −78, one from −88;
-  yellow at one bar). The technical texts (system status, Mopeka dialog) still show dBm.
+  yellow at one bar). The gas detail shows four bars as well; in the other texts (system status, gas dialogs) a word (very good, good, medium, weak, no signal) replaces the dBm number. The web interface shows the same bars as characters.
 - **Dimming by sun position (from 1.45.0):** Under Setup → Display & brightness, "Dim automatically" chooses between
   *Fixed times* (start, end) and *Sun position*. The sun position is calculated from date and place
   ([`Sonnenstand.h`](include/Sonnenstand.h), simplified NOAA formulas, one to two minutes of deviation), **without internet**.
