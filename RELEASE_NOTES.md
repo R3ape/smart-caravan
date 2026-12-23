@@ -15,4 +15,5 @@
 ### Noch nicht erprobt
 - **Senso4s:** Die Auswertung ist am Rechner mit von Hand gerechneten Beispielpaketen geprüft. Ein echter Sensor war noch nicht dabei, ebenso wenig die Verbindung für Konfiguration und Nullabgleich. Ob der Sensor dafür eine Kopplung verlangt, ist offen.
 - **Sensor-Firmware 1.19.0:** gebaut und am Rechner getestet, im Funkbetrieb am Gerät aber noch nicht gelaufen. Das Display mit 1.51.0 läuft.
-- Weiterhin ungetestet: Gas mit Mopeka, Victron-Solarregler (Bluetooth und Kabel). Genaueres in der README.
+- Weiterhin ungetestet: Victron-Solarregler (Bluetooth und Kabel). Genaueres in der README.
+- **Mopeka** läuft inzwischen am Gerät mit einem echten Sensor.
