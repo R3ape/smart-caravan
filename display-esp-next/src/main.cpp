@@ -431,6 +431,7 @@ void mergeBleGas(const BleGasReport& g) {
   next.gasTempC = g.tempC;
   next.gasRssi = g.rssi;
   next.gasSensorMilliV = g.sensorMilliV;
+  next.gasOp = g.reserved;
   // NAN vom Draht nie in die Anzeige tragen.
   next.gasHeightMm = isfinite(g.heightMm) ? g.heightMm : 0;
   next.gasEmptyMm = isfinite(g.emptyMm) ? g.emptyMm : 0;
@@ -807,9 +808,32 @@ String combinedTelemetryJson() {
   {
     // Quelle und Mopeka-Details. "source" gilt auch ohne Bericht vom Sensor
     // (aelterer Sensor): dann ist es die am Display gewaehlte Quelle.
-    static const char* kQuelle[] = {"off", "hx711", "mopeka"};
+    static const char* kQuelle[] = {"off", "hx711", "mopeka", "senso4s"};
     const uint8_t quelle = t.gasReportKnown ? t.gasSource : deviceGasSource();
-    doc["gas"]["source"] = kQuelle[quelle <= GAS_SRC_MOPEKA ? quelle : 0];
+    doc["gas"]["source"] = kQuelle[quelle <= GAS_SRC_SENSO4S ? quelle : 0];
+    if (t.gasReportKnown && quelle == GAS_SRC_SENSO4S) {
+      JsonObject s4 = doc["gas"].createNestedObject("senso4s");
+      s4["paired"] = (t.gasFlags & GAS_FLAG_PAIRED) != 0;
+      s4["seen"] = (t.gasFlags & GAS_FLAG_SEEN) != 0;
+      s4["valid"] = (t.gasFlags & GAS_FLAG_VALID) != 0;
+      s4["rssi"] = t.gasRssi;
+      s4["age_s"] = t.gasAgeS == 0xFFFF ? -1 : (int)t.gasAgeS;
+      s4["fill_kg"] = t.gasFillKg;
+      static const char* kStatus[] = {"ok", "not_ready", "battery_empty", "setup_error", "startup", "unknown"};
+      s4["status"] = kStatus[t.gasQuality <= 5 ? t.gasQuality : 5];
+      s4["battery_pct"] = t.gasSensorMilliV <= 100 ? (int)t.gasSensorMilliV : -1;
+      s4["usage"] = t.gasHardwareId & 0x07;
+      s4["plus"] = (t.gasHardwareId & 0x08) != 0;
+      s4["warn"] = (t.gasHardwareId >> 4) & 0x07;   // 1 Temperatur, 2 Neigung, 4 Bewegung
+      // Beim Senso4s tragen leer/voll das Leergewicht und die Gasmenge in kg, wie der Sensor sie hat.
+      const bool konfig = t.gasEmptyMm >= 3.0F && t.gasFullMm >= 0.5F;
+      s4["config_known"] = konfig;
+      if (konfig) { s4["empty_kg"] = t.gasEmptyMm; s4["capacity_kg"] = t.gasFullMm; }
+      JsonObject op = s4.createNestedObject("op");   // letzte Verbindungsaktion
+      op["code"] = t.gasOp & 0x0F;
+      op["seq"] = (t.gasOp >> 4) & 0x03;
+      op["busy"] = (t.gasOp & SENSO4S_BUSY_BIT) != 0;
+    }
     if (t.gasReportKnown && quelle == GAS_SRC_MOPEKA) {
       JsonObject m = doc["gas"].createNestedObject("mopeka");
       m["paired"] = (t.gasFlags & GAS_FLAG_PAIRED) != 0;
@@ -1102,7 +1126,7 @@ void deviceClearPeripheral(uint8_t role) { sensorLink.requestDeviceClear(role); 
 
 bool devicePeripheralOnline(uint8_t role) {
   const uint8_t bits = snapshotTelemetry().moduleOnline;
-  if (role == BLE_DEV_MOPEKA) {
+  if (role == BLE_DEV_MOPEKA || role == BLE_DEV_SENSO4S) {
     const Telemetry t = snapshotTelemetry();
     return t.gasReportKnown && (t.gasFlags & GAS_FLAG_VALID) != 0;
   }
@@ -1166,7 +1190,7 @@ size_t devicePeripheralResults(uint8_t role, DevicePeripheral* out, size_t max, 
   if (!sensorLink.copyDeviceScan(r)) { if (scanning) *scanning = false; if (selMac) selMac[0] = '\0'; return 0; }
   if (scanning) *scanning = r.scanning != 0;
   if (selMac) macBytesToStr(role == BLE_DEV_BMS ? r.selectedBms
-                            : role == BLE_DEV_MOPEKA ? r.selectedMopeka : r.selectedVictron, selMac);
+                            : (role == BLE_DEV_MOPEKA || role == BLE_DEV_SENSO4S) ? r.selectedGas : r.selectedVictron, selMac);
   size_t n = 0;
   // Zweite Schranke unabhaengig von r.count: role-Mismatch ueberspringt via
   // continue, ohne n zu erhoehen -> n < max allein begrenzt i nicht.
@@ -1371,10 +1395,11 @@ void deviceSetModulesMask(uint16_t mask) {
 // bleibt dabei gespeichert, damit sie beim Wiedereinschalten wieder gilt.
 uint8_t deviceGasSource() {
   if (!moduleEnabled(g_modulesMask, Module::Gas)) return GAS_SRC_OFF;
-  return prefInt("gasSrc", GAS_SRC_HX711) == GAS_SRC_MOPEKA ? GAS_SRC_MOPEKA : GAS_SRC_HX711;
+  const int q = prefInt("gasSrc", GAS_SRC_HX711);
+  return (q == GAS_SRC_MOPEKA || q == GAS_SRC_SENSO4S) ? static_cast<uint8_t>(q) : GAS_SRC_HX711;
 }
 bool deviceSetGasSource(uint8_t quelle) {
-  if (quelle > GAS_SRC_MOPEKA) return false;
+  if (quelle > GAS_SRC_SENSO4S) return false;
   uint16_t mask = g_modulesMask;
   if (quelle == GAS_SRC_OFF) {
     mask &= static_cast<uint16_t>(~moduleBit(Module::Gas));
@@ -1400,6 +1425,19 @@ bool deviceMopekaSave(float fuellKg, float leerMm, float vollMm) {
   const bool b = sensorLink.sendCommand(hoehe, sizeof(hoehe));
   return a && b;
 }
+bool deviceSenso4sAction(uint8_t aktion, float leerKg, float gasKg, uint8_t modus) {
+  if (aktion > 2) return false;
+  uint8_t cmd[11]; cmd[0] = BLE_CMD_SENSO4S_ACTION; cmd[1] = aktion;
+  size_t laenge = 2;
+  if (aktion == 1) {
+    // Dieselben Grenzen wie am Sensor (Protokoll des Herstellers): Leergewicht 3..45 kg,
+    // Gasmenge 0,5..30 kg, Modus 1..5. NAN faellt durch die Vergleiche.
+    if (!(leerKg >= 3.0F && leerKg <= 45.0F && gasKg >= 0.5F && gasKg <= 30.0F && modus >= 1 && modus <= 5)) return false;
+    memcpy(cmd + 2, &leerKg, 4); memcpy(cmd + 6, &gasKg, 4); cmd[10] = modus;
+    laenge = 11;
+  }
+  return sensorLink.sendCommand(cmd, laenge);
+}
 bool deviceMopekaMark(bool voll) {
   const uint8_t cmd[2] = {BLE_CMD_MOPEKA_MARK, static_cast<uint8_t>(voll ? 1 : 0)};
   return sensorLink.sendCommand(cmd, sizeof(cmd));
@@ -1424,6 +1462,11 @@ int deviceLanguage() {
 void deviceSetLanguage(int sprache) {
   if (sprache < 0 || sprache >= LANG_COUNT) return;
   displayPrefs.putInt("lang", sprache);
+}
+int deviceAwningLabel() { return prefInt("awnLbl", 0) == 1 ? 1 : 0; }
+void deviceSetAwningLabel(int wahl) {
+  if (wahl < 0 || wahl > 1) return;
+  displayPrefs.putInt("awnLbl", wahl);
 }
 float deviceGasRate() {
   const float r = prefFloat("gasRate", 0.0F);
@@ -1541,6 +1584,7 @@ void serveI18nJs() {
   String js;
   js.reserve(lang == LANG_DE ? 3072 : 36000);
   js += "window.SC_LANG=\""; js += kCode[lang]; js += "\";";
+  if (deviceAwningLabel() == 1) js += "window.SC_AWN=1;";   // zweiter Fuehler heisst "Vorzelt" statt "Innen 2"
   if (lang != LANG_DE) {
     js += "window.SC_DICT={";
     for (size_t i = 0; i < sizeof(kWebDict) / sizeof(kWebDict[0]); ++i) {
@@ -1872,6 +1916,7 @@ void beginWeb() {
     doc["energy_price"] = t.energyPricePerKwh;
     doc["brightness"] = deviceLoadBrightness();
     doc["lang"] = deviceLanguage();
+    doc["awning_label"] = deviceAwningLabel();
     doc["demo"] = t.simulation;
     doc["modules_mask"] = deviceModulesMask();
     doc["victron_prio"] = deviceVictronPrio();
@@ -1885,7 +1930,7 @@ void beginWeb() {
     doc["vehicle_width_mm"] = t.vehicleWidthMm;
     doc["gas_known"] = (t.gasKgKnown || t.gasKnown);
     {
-      static const char* kQuelle[] = {"off", "hx711", "mopeka"};
+      static const char* kQuelle[] = {"off", "hx711", "mopeka", "senso4s"};
       doc["gas_source"] = kQuelle[deviceGasSource()];
     }
     doc["setup_complete"] = deviceIsSetupComplete();
@@ -1929,6 +1974,16 @@ void beginWeb() {
     server.send(200, "application/json", "{\"ok\":true}");
     if (changed) deviceRequestRestart(1800);   // das Display baut seine Texte beim Start auf
   });
+  server.on("/api/config/awning_label", HTTP_PUT, [] {
+    StaticJsonDocument<64> doc;
+    if (deserializeJson(doc, server.arg("plain")) || !doc.containsKey("value")) { server.send(400, "application/json", "{\"error\":\"value required\"}"); return; }
+    const int v = doc["value"].as<int>();
+    if (v < 0 || v > 1) { server.send(400, "application/json", "{\"error\":\"unknown label\"}"); return; }
+    const bool changed = v != deviceAwningLabel();
+    deviceSetAwningLabel(v);
+    server.send(200, "application/json", "{\"ok\":true}");
+    if (changed) deviceRequestRestart(1800);   // das Display baut seine Texte beim Start auf
+  });
   server.on("/api/config/demo", HTTP_PUT, [] {
     StaticJsonDocument<64> doc;
     if (deserializeJson(doc, server.arg("plain")) || !doc.containsKey("enabled")) { server.send(400, "application/json", "{\"error\":\"enabled required\"}"); return; }
@@ -1964,8 +2019,8 @@ void beginWeb() {
     StaticJsonDocument<96> doc;
     if (deserializeJson(doc, server.arg("plain")) || !doc.containsKey("source")) { server.send(400, "application/json", "{\"error\":\"source required\"}"); return; }
     const String q = doc["source"].as<String>();
-    const uint8_t quelle = q == "off" ? GAS_SRC_OFF : q == "hx711" ? GAS_SRC_HX711 : q == "mopeka" ? GAS_SRC_MOPEKA : 255;
-    if (quelle == 255) { server.send(422, "application/json", "{\"error\":\"source: off|hx711|mopeka\"}"); return; }
+    const uint8_t quelle = q == "off" ? GAS_SRC_OFF : q == "hx711" ? GAS_SRC_HX711 : q == "mopeka" ? GAS_SRC_MOPEKA : q == "senso4s" ? GAS_SRC_SENSO4S : 255;
+    if (quelle == 255) { server.send(422, "application/json", "{\"error\":\"source: off|hx711|mopeka|senso4s\"}"); return; }
     const bool ok = deviceSetGasSource(quelle);
     server.send(ok ? 200 : 502, "application/json", ok ? "{\"ok\":true}" : "{\"error\":\"sensor offline, wird beim Verbinden nachgeholt\"}");
   });
@@ -1973,6 +2028,15 @@ void beginWeb() {
     StaticJsonDocument<160> doc;
     if (deserializeJson(doc, server.arg("plain")) || !doc.containsKey("fill_kg")) { server.send(400, "application/json", "{\"error\":\"fill_kg required\"}"); return; }
     const bool ok = deviceMopekaSave(doc["fill_kg"].as<float>(), doc["empty_mm"] | 0.0F, doc["full_mm"] | 0.0F);
+    server.send(ok ? 200 : 422, "application/json", ok ? "{\"ok\":true}" : "{\"error\":\"ungueltige Werte oder Sensor offline\"}");
+  });
+  server.on("/api/gas/senso4s", HTTP_PUT, [] {
+    StaticJsonDocument<160> doc;
+    if (deserializeJson(doc, server.arg("plain")) || !doc.containsKey("action")) { server.send(400, "application/json", "{\"error\":\"action required\"}"); return; }
+    const String a = doc["action"].as<String>();
+    const uint8_t aktion = a == "read" ? 0 : a == "write" ? 1 : a == "zero" ? 2 : 255;
+    if (aktion == 255) { server.send(422, "application/json", "{\"error\":\"action: read|write|zero\"}"); return; }
+    const bool ok = deviceSenso4sAction(aktion, doc["empty_kg"] | NAN, doc["capacity_kg"] | NAN, doc["usage"] | 0);
     server.send(ok ? 200 : 422, "application/json", ok ? "{\"ok\":true}" : "{\"error\":\"ungueltige Werte oder Sensor offline\"}");
   });
   server.on("/api/gas/mark", HTTP_POST, [] {
@@ -2110,16 +2174,18 @@ void beginWeb() {
     // Antwort, Steuerzeichen machten sie unparsebar. Serialisierung deshalb
     // ueber ArduinoJson, das Anfuehrungszeichen, Backslashes, Steuerzeichen und
     // Unicode korrekt maskiert.
-    bool scanning = false; char selBms[18] = "", selVic[18] = "", selMop[18] = "";
-    DevicePeripheral bms[6], vic[6], mop[6];
+    bool scanning = false; char selBms[18] = "", selVic[18] = "", selMop[18] = "", selSen[18] = "";
+    DevicePeripheral bms[6], vic[6], mop[6], sen[6];
     const size_t nb = devicePeripheralResults(BLE_DEV_BMS, bms, 6, &scanning, selBms);
     const size_t nv = devicePeripheralResults(BLE_DEV_VICTRON, vic, 6, &scanning, selVic);
     const size_t nm = devicePeripheralResults(BLE_DEV_MOPEKA, mop, 6, &scanning, selMop);
+    const size_t ns = devicePeripheralResults(BLE_DEV_SENSO4S, sen, 6, &scanning, selSen);
     StaticJsonDocument<2560> doc;
     doc["scanning"] = scanning;
     doc["selected_bms"] = selBms;
     doc["selected_victron"] = selVic;
     doc["selected_mopeka"] = selMop;
+    doc["selected_senso4s"] = selSen;
     JsonArray arr = doc.createNestedArray("devices");
     auto emit = [&](const DevicePeripheral* a, size_t n, int role) {
       for (size_t i = 0; i < n; ++i) {
@@ -2130,7 +2196,7 @@ void beginWeb() {
         o["role"] = role;
       }
     };
-    emit(bms, nb, 0); emit(vic, nv, 1); emit(mop, nm, 3);
+    emit(bms, nb, 0); emit(vic, nv, 1); emit(mop, nm, 3); emit(sen, ns, 4);
     String out; serializeJson(doc, out); server.send(200, "application/json", out);
   });
   server.on("/api/device/select", HTTP_PUT, [] {

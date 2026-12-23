@@ -66,6 +66,7 @@ void observeBleAdvertisement(NimBLEAdvertisedDevice* device) {
   if (activeApp) {
     activeApp->collectScanCandidate(device);
     activeApp->feedMopeka(device);
+    activeApp->feedSenso4s(device);
   }
 }
 
@@ -187,12 +188,13 @@ void App::begin() {
   gasBottleTareKg_ = preferences_.getFloat("gasTare", config::gas::BOTTLE_TARE_KG);
   gasCapacityKg_ = preferences_.getFloat("gasCap", config::gas::GAS_FULL_KG);
   gasSource_ = preferences_.getUChar("gasSrc", GAS_SRC_HX711);
-  if (gasSource_ != GAS_SRC_MOPEKA) gasSource_ = GAS_SRC_HX711;
+  if (gasSource_ != GAS_SRC_MOPEKA && gasSource_ != GAS_SRC_SENSO4S) gasSource_ = GAS_SRC_HX711;
   mopekaEmptyMm_ = preferences_.getFloat("mopEmp", 0.0F);
   mopekaFullMm_ = preferences_.getFloat("mopFull", 0.0F);
   {
     uint8_t mac[6];
     if (parseMac(preferences_.getString("mopMac", "").c_str(), mac)) setMopekaTarget(mac);
+    if (parseMac(preferences_.getString("senMac", "").c_str(), mac)) setSenso4sTarget(mac);
   }
   modulesMask_ = (uint16_t)preferences_.getUShort("modMask", 0xFFFF);  // alle an by default
   victronPrio_ = (uint8_t)preferences_.getUChar("vicPrio", VICTRON_PRIO_AUTO);
@@ -350,6 +352,8 @@ void App::tick() {
     }
   }
   bms_.tick();  // respektiert setSuspended() (bei deaktiviertem BMS pausiert)
+  senso4s_.setSuspended(otaQuiet_ || gasEffective() != GAS_SRC_SENSO4S);
+  senso4s_.tick();   // kurze Verbindung in eigener Aufgabe, nur wenn faellig
   if (!otaQuiet_) serviceScan();  // gemeinsamer, nicht blockierender Scan
   if (scanReportDirty_) { scanReportDirty_ = false; updateScanChar(true); }
   if (scanStartReq_) {  // aus BLE-Callback angefordert, hier im Haupt-Task ausfuehren
@@ -549,7 +553,7 @@ void App::buildTelemetry(BleTelemetry& out) {
     // Gas im Demo-Modus: Waage wie bisher, Mopeka als durchlaufende Simulation
     // (nur hier, nie im Normalbetrieb), Aus -> nichts.
     const uint8_t demoGas = gasEffective();
-    if (demoGas == GAS_SRC_MOPEKA) {
+    if (demoGas == GAS_SRC_MOPEKA || demoGas == GAS_SRC_SENSO4S) {
       BleGasReport g;
       buildGasReport(g);
       applyGasToTelemetry(out, g);
@@ -656,7 +660,7 @@ void App::buildTelemetry(BleTelemetry& out) {
     // (CAL_SCALE == 1.0 ist der Auslieferungs-Platzhalter).
     out.gasPercent = 0;
   }
-  if (gasSrc == GAS_SRC_MOPEKA) {
+  if (gasSrc == GAS_SRC_MOPEKA || gasSrc == GAS_SRC_SENSO4S) {
     BleGasReport g;
     buildGasReport(g);
     applyGasToTelemetry(out, g);
@@ -691,6 +695,17 @@ void App::setMopekaTarget(const uint8_t mac[6]) {
   portEXIT_CRITICAL(&mopekaMux_);
 }
 
+void App::setSenso4sTarget(const uint8_t mac[6]) {
+  memcpy(senso4sMac_, mac, 6);
+  senso4s_.setTarget(mac);
+}
+
+// Aus dem Scan-Observer (BLE-Host-Task): nur den Rundruf des gewaehlten Senso4s merken.
+void App::feedSenso4s(NimBLEAdvertisedDevice* device) {
+  if (gasEffective() != GAS_SRC_SENSO4S) return;
+  senso4s_.onAdvertisement(device);
+}
+
 // Aus dem Scan-Observer (BLE-Host-Task): nur Herstellerdaten mit der Mopeka-ID,
 // nur vom gewaehlten Sensor. Andere Mopeka in Reichweite werden ignoriert.
 void App::feedMopeka(NimBLEAdvertisedDevice* device) {
@@ -722,6 +737,55 @@ void App::buildGasReport(BleGasReport& g) {
     g.kg = gasReportKg_;
     if (isfinite(gasReportPct_)) g.flags |= GAS_FLAG_VALID;
     if (demoEnabled_) g.flags |= GAS_FLAG_SIMULATION;
+    return;
+  }
+  if (src == GAS_SRC_SENSO4S) {
+    // Der Sensor rechnet selbst in Prozent und sendet alles im Rundruf - deshalb gilt
+    // er immer als "kalibriert". Die Bedeutung der Felder steht in BleLink.h.
+    g.heightMm = NAN;
+    g.emptyMm = g.fullMm = NAN;
+    g.sensorMilliV = 0xFFFF;
+    const Senso4sClient::OpInfo op = senso4s_.opInfo();
+    g.reserved = static_cast<uint8_t>((op.last & 0x0F) | ((op.seq & 0x03) << 4) |
+                                      (op.busy ? SENSO4S_BUSY_BIT : 0));
+    if (op.configKnown) {
+      g.emptyMm = op.config.emptyKg;
+      g.fullMm = op.config.capacityKg;
+      g.fillKg = op.config.capacityKg;     // maßgeblich ist, was der Sensor selbst hat
+      g.tempC = static_cast<int8_t>(op.config.usage);   // Nutzung laut Konfiguration (1..5)
+    }
+    if (demoEnabled_) {
+      const float t = millis() / 1000.0F;
+      const float ph = fmodf(t, 240.0F) / 240.0F;
+      const float tri = ph < 0.5F ? ph * 2.0F : (1.0F - ph) * 2.0F;
+      g.flags = GAS_FLAG_VALID | GAS_FLAG_CALIBRATED | GAS_FLAG_SIMULATION |
+                GAS_FLAG_PAIRED | GAS_FLAG_SEEN;
+      g.rssi = -66;
+      g.ageS = 1;
+      g.percent = 8.0F + 92.0F * tri;
+      g.kg = g.percent / 100.0F * g.fillKg;
+      g.quality = 0;
+      g.sensorMilliV = static_cast<uint16_t>(100.0F - 70.0F * tri);
+      g.hardwareId = static_cast<uint8_t>(3 | (1 << 3) | (((tri > 0.8F) ? 2 : 0) << 4));  // PLUS, Caravanning
+      return;
+    }
+    const senso4s::State::Snapshot s = senso4s_.snapshot();
+    g.flags |= GAS_FLAG_CALIBRATED;
+    if (senso4s_.hasTarget()) g.flags |= GAS_FLAG_PAIRED;
+    if (s.seen) {
+      g.flags |= GAS_FLAG_SEEN;
+      g.rssi = s.rssi;
+      g.quality = static_cast<uint8_t>(s.reading.status);
+      g.sensorMilliV = s.reading.batteryPct;
+      g.hardwareId = static_cast<uint8_t>((s.reading.usage & 0x07) | (s.reading.plus ? 0x08 : 0) |
+                                          ((s.reading.warn & 0x07) << 4));
+      if (s.fresh) g.ageS = static_cast<uint16_t>(s.ageMs / 1000UL > 0xFFFEUL ? 0xFFFEUL : s.ageMs / 1000UL);
+    }
+    if (s.valid) {
+      g.flags |= GAS_FLAG_VALID;
+      g.percent = static_cast<float>(s.percent);
+      g.kg = g.percent / 100.0F * g.fillKg;
+    }
     return;
   }
   if (src != GAS_SRC_MOPEKA) return;
@@ -958,7 +1022,7 @@ void App::handleCommand(const uint8_t* data, size_t length) {
       }
       break;
     case BLE_CMD_GAS_SOURCE:  // 1 Byte: GAS_SRC_* (0 = Aus)
-      if (length >= 2 && data[1] <= GAS_SRC_MOPEKA) {
+      if (length >= 2 && data[1] <= GAS_SRC_SENSO4S) {
         if (data[1] == GAS_SRC_OFF) {
           modulesMask_ &= static_cast<uint16_t>(~MOD_GAS);
         } else {
@@ -968,6 +1032,23 @@ void App::handleCommand(const uint8_t* data, size_t length) {
         }
         preferences_.putUShort("modMask", modulesMask_);
         Serial.printf("Gas-Quelle via BLE: %u\n", (unsigned)data[1]);
+      }
+      break;
+    case BLE_CMD_SENSO4S_ACTION:  // 1 Byte Aktion (+ 9 Byte bei Schreiben)
+      if (length >= 2 && gasEffective() == GAS_SRC_SENSO4S) {
+        bool angenommen = false;
+        if (data[1] == 0) {
+          angenommen = senso4s_.requestReadConfig();
+        } else if (data[1] == 1 && length >= 11) {
+          senso4s::Config c;
+          memcpy(&c.emptyKg, data + 2, 4);
+          memcpy(&c.capacityKg, data + 6, 4);
+          c.usage = data[10];
+          angenommen = senso4s_.requestWriteConfig(c);
+        } else if (data[1] == 2) {
+          angenommen = senso4s_.requestZero();
+        }
+        Serial.printf("Senso4s-Aktion %u: %s\n", (unsigned)data[1], angenommen ? "angenommen" : "abgelehnt");
       }
       break;
     case BLE_CMD_MOPEKA_CONFIG:  // 8 Byte: float leer(mm) + float voll(mm)
@@ -1020,6 +1101,8 @@ void App::collectScanCandidate(NimBLEAdvertisedDevice* device) {
   uint8_t role = 0xFF;
   if (device->isAdvertisingService(JBD_SVC)) {
     role = BLE_DEV_BMS;
+  } else if (Senso4sClient::looksLikeSenso4s(device)) {
+    role = BLE_DEV_SENSO4S;
   } else if (device->haveManufacturerData()) {
     const std::string m = device->getManufacturerData();
     if (m.size() >= 2 && static_cast<uint8_t>(m[0]) == 0xE1 && static_cast<uint8_t>(m[1]) == 0x02) role = BLE_DEV_VICTRON;
@@ -1038,12 +1121,13 @@ void App::collectScanCandidate(NimBLEAdvertisedDevice* device) {
   // Sicher erkannt heisst: die Kennung stand im Rundruf. Der Namens-Fallback
   // zaehlt nicht - er faengt auch Steckdosen und Fernseher ein.
   const bool streng = device->isAdvertisingService(JBD_SVC) || role == BLE_DEV_VICTRON ||
-                      role == BLE_DEV_MOPEKA;
+                      role == BLE_DEV_MOPEKA || role == BLE_DEV_SENSO4S;
   uint8_t mac[6];
   if (!parseMac(device->getAddress().toString().c_str(), mac)) return;
   const int8_t rssi = device->getRSSI();
   std::string name = device->haveName() ? device->getName() : std::string();
   if (name.empty() && role == BLE_DEV_MOPEKA) name = "Mopeka";
+  if (name.empty() && role == BLE_DEV_SENSO4S) name = "Senso4s";
 
   // Nur das Eintragen unter Lock; der Notify-Versand passiert im Haupttask
   // (tick), damit hier keine blockierende BLE-Operation im kritischen
@@ -1079,7 +1163,11 @@ bool App::passiveScanNeeded() const {
   // die Quelle gewaehlt ist und ein Sensor ausgewaehlt wurde.
   const bool mopeka = (modulesMask_ & MOD_GAS) && gasSource_ == GAS_SRC_MOPEKA &&
                       mopeka_.hasTarget();
-  return victron || mopeka || bms_.wantsScan();
+  // Senso4s wirbt nur, ist aber nicht dauernd zu hoeren: gelauscht wird, wenn der
+  // Abfragetakt faellig ist und der Rundruf noch fehlt (danach verbindet es kurz).
+  const bool senso4s = (modulesMask_ & MOD_GAS) && gasSource_ == GAS_SRC_SENSO4S &&
+                       senso4s_.wantsScan();
+  return victron || mopeka || senso4s || bms_.wantsScan();
 }
 
 // Nicht blockierender Scan-Dienst. Vorher wurde die blockierende
@@ -1151,6 +1239,9 @@ void App::selectDevice(uint8_t role, const uint8_t* mac) {
   } else if (role == BLE_DEV_MOPEKA) {
     preferences_.putString("mopMac", macStr);
     setMopekaTarget(mac);
+  } else if (role == BLE_DEV_SENSO4S) {
+    preferences_.putString("senMac", macStr);
+    setSenso4sTarget(mac);
   }
   updateScanChar(true);
   Serial.printf("Device selected: role=%u mac=%s\n", role, macStr);
@@ -1167,6 +1258,10 @@ void App::clearDevice(uint8_t role) {
     preferences_.putString("mopMac", "");
     const uint8_t keiner[6] = {0, 0, 0, 0, 0, 0};
     setMopekaTarget(keiner);
+  } else if (role == BLE_DEV_SENSO4S) {
+    preferences_.putString("senMac", "");
+    const uint8_t keiner[6] = {0, 0, 0, 0, 0, 0};
+    setSenso4sTarget(keiner);
   }
   updateScanChar(true);
   Serial.printf("Device cleared: role=%u\n", role);
@@ -1250,9 +1345,13 @@ void App::updateScanChar(bool notify) {
   }
   parseMac(bms_.targetAddress().c_str(), kopie.selectedBms);
   parseMac(victronBle_.address().c_str(), kopie.selectedVictron);
-  portENTER_CRITICAL(&mopekaMux_);
-  memcpy(kopie.selectedMopeka, mopekaMac_, 6);
-  portEXIT_CRITICAL(&mopekaMux_);
+  if (gasSource_ == GAS_SRC_SENSO4S) {
+    memcpy(kopie.selectedGas, senso4sMac_, 6);
+  } else {
+    portENTER_CRITICAL(&mopekaMux_);
+    memcpy(kopie.selectedGas, mopekaMac_, 6);
+    portEXIT_CRITICAL(&mopekaMux_);
+  }
   scanChar_->setValue(reinterpret_cast<uint8_t*>(&kopie), sizeof(kopie));
   if (notify) scanChar_->notify();
 }

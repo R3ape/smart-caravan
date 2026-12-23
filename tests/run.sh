@@ -70,6 +70,7 @@ lauf test_scan
 lauf test_feuchte
 lauf test_level_learning -I sensor-esp/include
 lauf test_mopeka -I sensor-esp/include
+lauf test_senso4s -I sensor-esp/include
 lauf test_lagerechnung -I sensor-esp/include
 lauf test_gasverbrauch -I display-esp-next/include
 lauf test_drehung -I display-esp-next/include

@@ -119,7 +119,7 @@ b.val{color:var(--cyan)}
 <details class="card"><summary>Gas</summary><div class="body">
   <div class="kv" style="border:0"><span>Aktuell</span><b class="val" id="gasNow">--</b></div>
   <label class="f">Quelle</label>
-  <select id="gasSrc" onchange="gasSource()"><option value="off">Aus</option><option value="hx711">Waage</option><option value="mopeka">Mopeka (Funk)</option></select>
+  <select id="gasSrc" onchange="gasSource()"><option value="off">Aus</option><option value="hx711">Waage</option><option value="mopeka">Mopeka (Funk)</option><option value="senso4s">Senso4s (Funk)</option></select>
   <div id="mopBox" style="display:none">
     <div class="kv"><span>F&uuml;llh&ouml;he</span><b class="val" id="mopH">--</b></div>
     <div class="kv"><span>Temperatur</span><b class="val" id="mopT">--</b></div>
@@ -132,6 +132,23 @@ b.val{color:var(--cyan)}
     <button class="btn cyan sm" onclick="mopMark('empty')">Jetzt als LEER</button>
     <button class="btn cyan sm" onclick="mopMark('full')">Jetzt als VOLL</button>
     <button class="btn" onclick="mopSave()">Speichern</button>
+  </div>
+  <div id="senBox" style="display:none">
+    <div class="kv"><span>F&uuml;llstand</span><b class="val" id="senH">--</b></div>
+    <div class="kv"><span>Sensorbatterie</span><b class="val" id="senB">--</b></div>
+    <div class="kv"><span>Empfang</span><b class="val" id="senQ">--</b></div>
+    <div class="kv"><span>Alter der Messung</span><b class="val" id="senA">--</b></div>
+    <div class="kv"><span>Zustand</span><b class="val" id="senS">--</b></div>
+    <div class="kv"><span>Warnung des Sensors</span><b class="val" id="senW">--</b></div>
+    <p class="hint">Der Sensor wird am Display ausgew&auml;hlt (Einstellungen &rarr; Gas). F&uuml;llstand, Batterie und Zustand sendet er selbst; Leergewicht, Gasmenge und Nutzung werden im Sensor gespeichert.</p>
+    <label class="f">Leergewicht der Flasche (kg)</label><input type="number" id="senEmpty" step="0.1" placeholder="z.B. 10">
+    <label class="f">Gasmenge (kg)</label><input type="number" id="senCap" step="0.5" placeholder="z.B. 11">
+    <label class="f">Nutzung</label>
+    <select id="senUse"><option value="1">BBQ</option><option value="2">Camping</option><option value="3" id="senUse3">Caravanning</option><option value="4">Heizung</option><option value="5">Haushalt</option></select>
+    <button class="btn" onclick="senDo('read')">Vom Sensor lesen</button>
+    <button class="btn" onclick="senDo('write')">Auf Sensor schreiben</button>
+    <p class="hint">Nullabgleich: die Flasche von der Waage nehmen, dann abgleichen und die Flasche wieder aufstellen.</p>
+    <button class="btn" onclick="senZero()">Nullabgleich</button>
   </div>
   <div id="hxBox">
   <p class="hint">1. Leere Waage &rarr; Tara. 2. Flaschen-Leergewicht eintragen + Gr&ouml;&szlig;e w&auml;hlen &rarr; Speichern.</p>
@@ -201,6 +218,8 @@ b.val{color:var(--cyan)}
   <label class="sw"><input type="checkbox" id="demo" onchange="saveDemo()"> Demo-Daten (Testwerte, BMS bleibt echt)</label>
   <label class="f">Sprache</label>
   <select id="lang" onchange="saveLang()"><option value="0">Deutsch</option><option value="1">English</option><option value="2">Nederlands</option></select>
+  <label class="f">Zweiter Temperaturfühler heißt:</label>
+  <select id="awnLbl" data-keep onchange="saveAwnLbl()"><option value="0">Innen 2</option><option value="1">Vorzelt</option></select>
   <p class="hint">Wirkt nach dem Neustart des Displays.</p>
   <div id="dispMsg" class="msg"></div>
 </div></details>
@@ -246,7 +265,7 @@ function uploadOta(){var file=$("otaFile").files[0];
    }).catch(function(){msg("otaMsg","Verbindung unterbrochen; Display startet eventuell neu",1)})},1000);
  }).catch(function(e){msg("otaMsg",e.message||"Upload fehlgeschlagen",0)})}
 
-var MODS=[["Innen 1",1],["Außentemperatur",2],["Innen 2 (bisher Vorzelt)",4],["Frischwassertank",8],
+var MODS=[["Innen 1",1],["Außentemperatur",2],["Innen 2",4],["Frischwassertank",8],
 ["Wasserwaage",16],["JBD-BMS",32],["Victron",64],["Landstrom",128],["Gaswaage",256]];
 var modMask=511;
 function buildMods(){var h="";for(var i=0;i<MODS.length;i++){h+='<label><input type="checkbox" data-bit="'+MODS[i][1]+'">'+MODS[i][0]+'</label>'}$("mods").innerHTML=h;syncMods()}
@@ -257,7 +276,7 @@ function saveMods(){var c=$("mods").querySelectorAll("input"),m=0;for(var i=0;i<
 var tEmpty=0,tFull=0;
 function loadCfg(){gj("/api/config").then(function(c){
   $("apSsid").value=c.ap_ssid||"";$("shelly").value=c.shelly_host||"";
-  $("price").value=(c.energy_price||0).toFixed(2);$("br").value=c.brightness||80;$("lang").value=c.lang||0;$("brV").textContent=c.brightness||80;
+  $("price").value=(c.energy_price||0).toFixed(2);$("br").value=c.brightness||80;$("lang").value=c.lang||0;$("awnLbl").value=c.awning_label||0;$("brV").textContent=c.brightness||80;
   $("demo").checked=!!c.demo;modMask=c.modules_mask||511;syncMods();
   $("vicPrio").value=c.victron_prio||0;
   $("tankCap").value=Math.round(c.tank_capacity_l||120);tEmpty=c.tank_empty_mm||0;tFull=c.tank_full_mm||0;
@@ -287,7 +306,18 @@ function loadTel(){gj("/api/telemetry").then(function(t){
   $("wFill").textContent=(w.fresh_liters!=null?Math.round(w.fresh_liters):"--")+" L / "+(w.fresh_percent!=null?Math.round(w.fresh_percent):"--")+" %";
   $("gasNow").textContent=(g.kg_known?(Math.round(g.kg*10)/10+" kg / "+Math.round(g.percent)+" %"):(g.source=="off"?"aus":"kein Messwert"));
   if(g.source){var sel=$("gasSrc");if(document.activeElement!==sel)sel.value=g.source;
-   $("mopBox").style.display=g.source=="mopeka"?"block":"none";$("hxBox").style.display=g.source=="hx711"?"block":"none";
+   $("mopBox").style.display=g.source=="mopeka"?"block":"none";$("hxBox").style.display=g.source=="hx711"?"block":"none";$("senBox").style.display=g.source=="senso4s"?"block":"none";
+   var s4=g.senso4s;if(s4){$("senH").textContent=s4.valid?Math.round(g.percent)+" %":(s4.paired?(s4.seen?"keine g\u00fcltige Messung":"noch nicht abgefragt"):"kein Sensor gew\u00e4hlt");
+    $("senQ").textContent=s4.seen?(s4.rssi+" dBm"):"--";$("senA").textContent=(s4.valid&&s4.age_s>=0)?(s4.age_s+" s"):"--";
+    $("senB").textContent=(s4.seen&&s4.battery_pct>=0)?(s4.battery_pct+" %"):"--";
+    var ST={ok:"in Ordnung",not_ready:"Nullabgleich fehlt",battery_empty:"Batterie leer",setup_error:"Einrichtungsfehler",startup:"startet",unknown:"unbekannt"};
+    $("senS").textContent=s4.seen?(ST[s4.status]||"--"):"--";
+    var w=$("senW");w.textContent="";if(!s4.seen)w.textContent="--";else{var f=1;[[1,"Temperatur"],[2,"Neigung"],[4,"Bewegung"]].forEach(function(x){if(s4.warn&x[0]){if(!f)w.appendChild(document.createTextNode(", "));var sp=document.createElement("span");sp.textContent=x[1];w.appendChild(sp);f=0}});if(f)w.textContent="keine"}
+    $("senUse3").disabled=s4.seen&&!s4.plus;
+    if(s4.config_known&&document.activeElement!==$("senEmpty")&&document.activeElement!==$("senCap")&&document.activeElement!==$("senUse")){
+     if(!$("senEmpty").value)$("senEmpty").value=s4.empty_kg;if(!$("senCap").value)$("senCap").value=s4.capacity_kg;if(s4.usage)$("senUse").value=s4.usage}
+    if(s4.op&&window.senSeq!==undefined&&s4.op.seq!==window.senSeq&&!s4.op.busy){senResult(s4.op.code)}
+    if(s4.op)window.senSeq=s4.op.seq}
    var m=g.mopeka;if(m){$("mopH").textContent=m.valid?Math.round(m.height_mm)+" mm":(m.paired?(m.seen?"keine g\u00fcltige Messung":"noch kein Paket"):"kein Sensor gew\u00e4hlt");
     $("mopT").textContent=m.seen?m.temp_c+" \u00b0C":"--";$("mopB").textContent=m.seen?(Math.round(m.battery_v*100)/100+" V"):"--";
     $("mopQ").textContent=m.seen?(m.quality+" von 3 / "+m.rssi+" dBm"):"--";
@@ -340,6 +370,20 @@ function mopMark(p){send("/api/gas/mark",{point:p},"POST").then(function(r){msg(
 function mopSave(){var f=+$("mopFill").value,e=+$("mopEmpty").value,v=+$("mopFull").value;if(!(f>=0.5))return msg("gasMsg","F\u00fcllgewicht eintragen",0);
  if(!(e==0&&v==0)&&!(v>e+1))return msg("gasMsg","Voll muss h\u00f6her als leer liegen",0);
  send("/api/gas/mopeka",{fill_kg:f,empty_mm:e,full_mm:v}).then(function(r){msg("gasMsg",r.ok?"Gespeichert":"Ung\u00fcltig oder Sensor offline",r.ok)})}
+function senDo(a){var d={action:a};
+ if(a=="write"){d.empty_kg=+$("senEmpty").value;d.capacity_kg=+$("senCap").value;d.usage=+$("senUse").value;
+  if(!(d.empty_kg>=3&&d.empty_kg<=45))return msg("gasMsg","Leergewicht 3 bis 45 kg",0);
+  if(!(d.capacity_kg>=0.5&&d.capacity_kg<=30))return msg("gasMsg","Gasmenge 0,5 bis 30 kg",0)}
+ window.senLast=a;send("/api/gas/senso4s",d).then(function(r){msg("gasMsg",r.ok?"Wird an den Sensor gesendet ...":"Ung\u00fcltig oder Sensor offline",r.ok)})}
+function senZero(){if(!confirm("Ist die Flasche von der Waage genommen?"))return;window.senLast="zero";
+ send("/api/gas/senso4s",{action:"zero"}).then(function(r){msg("gasMsg",r.ok?"Wird an den Sensor gesendet ...":"Sensor offline",r.ok)})}
+function senResult(c){var T={1:"Fertig",2:"Sensor nicht geh\u00f6rt - n\u00e4her heran oder warten",3:"Kein freier Funkplatz - gleich noch mal",
+ 4:"Verbindung fehlgeschlagen - ist die Hersteller-App noch verbunden?",5:"Sensor antwortet nicht wie ein Senso4s",6:"Sensor hat die \u00c4nderung abgelehnt",
+ 7:"Keine Antwort vom Nullabgleich",8:"Nullabgleich nicht erfolgreich (Flasche noch auf der Waage?)",9:"Fehlgeschlagen"};
+ if(c==1&&window.senLast=="zero")msg("gasMsg","Nullabgleich fertig - Flasche wieder aufstellen",1);
+ else if(c==1&&window.senLast=="read"){$("senEmpty").value="";$("senCap").value="";msg("gasMsg","Vom Sensor gelesen",1)}
+ else if(c==1)msg("gasMsg","Auf den Sensor geschrieben",1);
+ else if(c>1)msg("gasMsg",T[c]||"Fehlgeschlagen",0)}
 function gasTare(){fetch("/api/gas/tare",{method:"POST"}).then(function(r){msg("gasMsg",r.ok?"Tara gesetzt":"Sensor offline",r.ok)})}
 function gasSave(){var tk=+$("gasTareKg").value,cap=+$("gasCap").value;if(!(tk>0))return msg("gasMsg","Leergewicht eintragen",0);
  send("/api/gas/bottle",{tare_kg:tk,capacity_kg:cap}).then(function(r){msg("gasMsg",r.ok?"Gespeichert":"Sensor offline",r.ok)})}
@@ -374,6 +418,7 @@ function renderHistory(){var d=histData,svg=$("histPlot");clear(svg);
  a.forEach(function(v,i){if(typeof v!=="number"||!isFinite(v)){flush();return}part.push((34+i*554/Math.max(1,a.length-1)).toFixed(1)+","+(192-(v-lo)*176/(hi-lo)).toFixed(1))});flush()});
  $("histLegend").textContent=(histSeries==="temperature"?"Innen 1 (ocker) · Innen 2 (blau)":"Wertebereich: "+histNum(lo,1,"")+" bis "+histNum(hi,1,""))+" · "+(histDays===1?"24 Stunden":"7 Tage")+" · "+d.samples+" Messungen"}
 function saveLang(){send("/api/config/language",{value:+$("lang").value}).then(function(r){msg("dispMsg",r.ok?"Gespeichert":"Fehler",r.ok);if(r.ok)setTimeout(function(){location.reload()},2500)})}
+function saveAwnLbl(){send("/api/config/awning_label",{value:+$("awnLbl").value}).then(function(r){msg("dispMsg",r.ok?"Gespeichert":"Fehler",r.ok);if(r.ok)setTimeout(function(){location.reload()},2500)})}
 function saveBr(){send("/api/config/brightness",{value:+$("br").value}).then(function(r){msg("dispMsg",r.ok?"Helligkeit gesetzt":"Fehler",r.ok)})}
 function saveDemo(){send("/api/config/demo",{enabled:$("demo").checked}).then(function(r){msg("dispMsg",r.ok?"Demo "+($("demo").checked?"an":"aus"):"Sensor offline",r.ok)})}
 function saveVicKey(){var k=$("vicKey").value.trim();if(k.length!=32)return msg("devMsg","Schluessel muss 32 Hex-Zeichen haben",0);

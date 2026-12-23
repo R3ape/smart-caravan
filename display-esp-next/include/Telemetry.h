@@ -65,7 +65,8 @@ struct Telemetry {
   uint8_t gasHardwareId = 0;
   uint16_t gasAgeS = 0xFFFF;     // Sekunden seit der letzten guten Messung
   int8_t gasTempC = 0, gasRssi = 0;
-  uint16_t gasSensorMilliV = 0;  // Mopeka-Batterie
+  uint16_t gasSensorMilliV = 0;  // Mopeka-Batterie; beim Senso4s Prozent (0xFFFF = unbekannt)
+  uint8_t gasOp = 0;             // Senso4s: Ergebnis der letzten Verbindungsaktion (BleLink.h)
   float gasHeightMm = 0, gasEmptyMm = 0, gasFullMm = 0, gasFillKg = 0;
   // HX711-Rohwert. Kommt auch unkalibriert, damit sich die Waage am Display
   // einrichten laesst - siehe deviceGasCalibrate().

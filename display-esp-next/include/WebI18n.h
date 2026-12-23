@@ -8,12 +8,14 @@
 // Woerterbuch: i18n/web.py -> src/WebI18nData.inc (tools/make_i18n.py).
 static const char WEB_I18N_CLIENT[] PROGMEM = R"I18NJS(
 (function(){
-var D=window.SC_DICT||{},F=window.SC_FRAG||[],L=window.SC_LANG||"de";
+var D=window.SC_DICT||{},F=window.SC_FRAG||[],L=window.SC_LANG||"de",A=!!window.SC_AWN;
 document.documentElement.lang=L;
-if(L==="de")return;
+if(L==="de"&&!A)return;
 var done=new WeakMap();
+function aw(s){return s.split("Innen 2").join("Vorzelt").split("Inside 2").join("Awning").split("Binnen 2").join("Voortent")}
+function keep(n){return !!(n&&n.closest&&n.closest("[data-keep]"))}
 function tx(s){
-  if(!s)return s;
+  if(!s||L==="de")return s;
   var m=/^(\s*)([\s\S]*?)(\s*)$/.exec(s),c=m[2];
   if(!c)return s;
   var r=D[c];
@@ -29,6 +31,7 @@ function node(n){
     if(p&&(p.nodeName==="SCRIPT"||p.nodeName==="STYLE"))return;
     if(done.get(n)===n.data)return;
     var t=tx(n.data);
+    if(A&&!keep(p))t=aw(t);
     if(t!==n.data)n.data=t;
     done.set(n,n.data);
   }else if(n.nodeType===1){
@@ -36,7 +39,7 @@ function node(n){
     var a=["placeholder","title","aria-label"];
     for(var i=0;i<a.length;i++){
       var v=n.getAttribute(a[i]);
-      if(v){var t2=tx(v);if(t2!==v)n.setAttribute(a[i],t2)}
+      if(v){var t2=tx(v);if(A&&!keep(n))t2=aw(t2);if(t2!==v)n.setAttribute(a[i],t2)}
     }
     for(var c=n.firstChild;c;c=c.nextSibling)node(c);
   }

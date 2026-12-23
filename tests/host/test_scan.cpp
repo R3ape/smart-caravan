@@ -3,7 +3,7 @@
 #include <cstdint>
 // Modul-Bits aus BleLink.h
 enum : uint16_t { MOD_BMS = 1<<5, MOD_VICTRON = 1<<6, MOD_GAS = 1<<8 };
-enum : uint8_t { GAS_SRC_HX711 = 1, GAS_SRC_MOPEKA = 2 };
+enum : uint8_t { GAS_SRC_HX711 = 1, GAS_SRC_MOPEKA = 2, GAS_SRC_SENSO4S = 3 };
 static uint32_t g_now = 100000;
 static uint32_t millis(){ return g_now; }
 namespace config { namespace bms { bool ENABLED = true; }
@@ -26,6 +26,8 @@ static struct { const decltype(vicObj.a)& address() const { return vicObj.a; } }
 static Bms& bms_ = bms;
 static uint8_t gasSource_ = GAS_SRC_HX711;
 static struct { bool t = false; bool hasTarget() const { return t; } } mopeka_;
+// Senso4s: wantsScan() = gewaehlt UND faellig UND Rundruf noch nicht gehoert.
+static struct { bool w = false; bool wantsScan() const { return w; } } senso4s_;
 bool passiveScanNeeded() {
 #include "scanneed.inc"
 }
@@ -60,6 +62,7 @@ int main(){
    {"Quelle Waage, Mopeka-Sensor gespeichert",  MOD_GAS,               GAS_SRC_HX711,  true,  false},
    {"Mopeka + BMS verbunden (BMS braucht nichts)", (uint16_t)(MOD_GAS|MOD_BMS), GAS_SRC_MOPEKA, true, true},
    {"Waage + BMS verbunden, kein Victron",      (uint16_t)(MOD_GAS|MOD_BMS), GAS_SRC_HX711, true, false},
+   {"Senso4s: Mopeka-Sensor gespeichert, Quelle Senso4s", MOD_GAS,       GAS_SRC_SENSO4S, true, false},
   };
   for (auto& f : M) {
     modulesMask_ = f.maske;
@@ -69,6 +72,28 @@ int main(){
     bms.suspended_ = !(f.maske & MOD_BMS);
     gasSource_ = f.quelle;
     mopeka_.t = f.gewaehlt;
+    bool ist = passiveScanNeeded();
+    bool ok = ist==f.soll; if(!ok) ++fehler;
+    printf("%-42s %-8s %-8s %s\n", f.name, f.soll?"Scan":"kein", ist?"Scan":"kein", ok?"":"   <<< ABWEICHUNG");
+  }
+  // Senso4s: gelauscht wird nur, wenn Modul an, Quelle Senso4s UND der Takt einen Rundruf braucht.
+  struct { const char* name; uint16_t maske; uint8_t quelle; bool braucht; bool soll; } S[] = {
+   {"Senso4s faellig, Rundruf fehlt",           MOD_GAS,               GAS_SRC_SENSO4S, true,  true},
+   {"Senso4s nicht faellig / schon gehoert",    MOD_GAS,               GAS_SRC_SENSO4S, false, false},
+   {"Senso4s faellig, Gas-Modul AUS",           0,                     GAS_SRC_SENSO4S, true,  false},
+   {"Quelle Waage, Senso4s haette Bedarf",      MOD_GAS,               GAS_SRC_HX711,   true,  false},
+   {"Quelle Mopeka, Senso4s haette Bedarf",     MOD_GAS,               GAS_SRC_MOPEKA,  true,  false},
+   {"Senso4s faellig + BMS verbunden",          (uint16_t)(MOD_GAS|MOD_BMS), GAS_SRC_SENSO4S, true, true},
+  };
+  for (auto& f : S) {
+    modulesMask_ = f.maske;
+    vicObj.a.l = 0;
+    bms.targetAddress_.s = "aa:bb:cc:dd:ee:ff";
+    bms.client_ = (void*)1;
+    bms.suspended_ = !(f.maske & MOD_BMS);
+    gasSource_ = f.quelle;
+    mopeka_.t = false;
+    senso4s_.w = f.braucht;
     bool ist = passiveScanNeeded();
     bool ok = ist==f.soll; if(!ok) ++fehler;
     printf("%-42s %-8s %-8s %s\n", f.name, f.soll?"Scan":"kein", ist?"Scan":"kein", ok?"":"   <<< ABWEICHUNG");

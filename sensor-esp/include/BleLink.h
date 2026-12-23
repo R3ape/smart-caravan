@@ -112,6 +112,7 @@ enum : uint8_t {
   BLE_DEV_VICTRON = 1,
   BLE_DEV_DS18B20 = 2,   // keine Funksuche - meldet die OneWire-Fuehler
   BLE_DEV_MOPEKA  = 3,   // Mopeka-Pro-Gassensor, nur passiv mitgelesen
+  BLE_DEV_SENSO4S = 4,   // Senso4s-Gasflaschenwaage, kurze Verbindung zum Lesen
 };
 
 // Gas-Quelle (BLE_CMD_GAS_SOURCE, BleGasReport.source).
@@ -119,6 +120,7 @@ enum : uint8_t {
   GAS_SRC_OFF    = 0,
   GAS_SRC_HX711  = 1,   // Gasflaschenwaage
   GAS_SRC_MOPEKA = 2,   // Mopeka Pro, BLE
+  GAS_SRC_SENSO4S = 3,  // Senso4s, BLE (Prozentwert vom Sensor selbst)
 };
 
 // BleGasReport.flags
@@ -129,6 +131,32 @@ enum : uint8_t {
   GAS_FLAG_PAIRED     = 1 << 3,  // Mopeka: ein Sensor ist ausgewaehlt
   GAS_FLAG_SEEN       = 1 << 4,  // Mopeka: seit der Wahl mindestens ein Paket gehoert
 };
+
+// Senso4s im BleGasReport (gleiche Groesse, andere Bedeutung der Mopeka-Felder):
+//   quality       Status des Rundrufs (senso4s::Status: 0 Ok, 1 Nullabgleich fehlt,
+//                 2 Batterie leer, 3 Einrichtungsfehler, 4 Anlaufwarnung, 5 unbekannt)
+//   hardwareId    Nutzungsmodus (Bits 0-2, 1..5), Bit 3 = PLUS, Bits 4-6 = Warnbits
+//                 (1 Temperatur, 2 Neigung, 4 Bewegung)
+//   sensorMilliV  Batterie in PROZENT (0xFFFF = unbekannt)
+//   emptyMm       Leergewicht der Flasche in kg, wie im Sensor gespeichert (NAN = unbekannt)
+//   fullMm        Gasmenge in kg, wie im Sensor gespeichert (NAN = unbekannt)
+//   reserved      Ergebnis der letzten Verbindungsaktion: Bits 0-3 SENSO4S_OP_*,
+//                 Bits 4-5 = laufende Nummer (zaehlt je Abschluss, Bit 6 = laeuft gerade,
+//                 Bits 4-5 sind nur zum Erkennen "neues Ergebnis")
+// Ergebnis einer Aktion (SENSO4S_OP_*), Bits 0-3 von reserved.
+enum : uint8_t {
+  SENSO4S_OP_NONE           = 0,   // noch nichts versucht
+  SENSO4S_OP_OK             = 1,
+  SENSO4S_OP_NOT_HEARD      = 2,   // Sensor seit einer Minute nicht gehoert (Reichweite?)
+  SENSO4S_OP_BUSY_LINK      = 3,   // kein freier Verbindungsplatz
+  SENSO4S_OP_CONNECT_FAILED = 4,   // Verbindung kam nicht zustande (App verbunden?)
+  SENSO4S_OP_NO_SERVICE     = 5,   // Dienst fehlt
+  SENSO4S_OP_REJECTED       = 6,   // Merkmal fehlt oder der Sensor lehnte ab
+  SENSO4S_OP_TIMEOUT        = 7,   // keine Meldung des Nullabgleichs
+  SENSO4S_OP_ZERO_WARN      = 8,   // Nullabgleich ohne Erfolg, Warnbits siehe Bericht
+  SENSO4S_OP_FAILED         = 9,   // sonstiger Fehler
+};
+constexpr uint8_t SENSO4S_BUSY_BIT = 1 << 6;
 
 // online-Bits (BleTelemetry.online)
 enum : uint8_t {
@@ -238,7 +266,8 @@ struct BleScanReport {
   uint8_t kind;              // SCAN_KIND_BLE - unterscheidet von BleRomReport
   uint8_t selectedBms[6];    // aktuell gekoppelte MAC (00.. = keine)
   uint8_t selectedVictron[6];
-  uint8_t selectedMopeka[6];  // seit Fassung 9
+  uint8_t selectedGas[6];     // seit Fassung 9: gewaehlter BLE-Gassensor der
+                              // gewaehlten Quelle (Mopeka ODER Senso4s)
   BleScanEntry entries[6];
 };  // 166 Bytes, passt in ein Paket bei MTU>=185
 static_assert(sizeof(BleScanReport) == 166, "Scanbericht muss in ein Notify passen");
@@ -294,6 +323,10 @@ enum : uint8_t {
                                    // 1/2 schaltet es ein und waehlt die Quelle.
   BLE_CMD_MOPEKA_CONFIG   = 0x10,  // 8 Byte: float leer(mm) + float voll(mm)
   BLE_CMD_MOPEKA_MARK     = 0x11,  // 1 Byte: 0 = aktuelle Hoehe als LEER, 1 = als VOLL
+  BLE_CMD_SENSO4S_ACTION  = 0x12,  // Senso4s kurz verbinden: Byte 1 = Aktion
+                                   // (0 Konfiguration lesen, 1 schreiben, 2 Nullabgleich).
+                                   // Aktion 1 mit 9 weiteren Byte: float Leergewicht(kg) +
+                                   // float Gasmenge(kg) + uint8 Nutzungsmodus (1..5).
   BLE_CMD_GAS_CALIBRATE   = 0x0D,  // 4 Byte: float Referenzgewicht in kg, das
                                    // gerade auf der Waage liegt (Flasche inkl.
                                    // Inhalt). Daraus wird der Skalenfaktor

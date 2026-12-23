@@ -1,4 +1,4 @@
-# Smart Caravan Cockpit – Display firmware 1.49.0
+# Smart Caravan Cockpit – Display firmware 1.50.0
 
 [Deutsch](README.md) · **English**
 
@@ -17,6 +17,14 @@ devices work together is described in the [manual](../docs/HANDBUCH.en.md); hard
   including "Set as EMPTY/FULL now", and the warning thresholds (level, sensor battery). The web interface and
   `/api/telemetry` (`gas.source`, `gas.mopeka`) carry the same values; new are `PUT /api/gas/source`,
   `PUT /api/gas/mopeka` and `POST /api/gas/mark`. Technical details are in the [sensor README](../sensor-esp/README.en.md).
+- **Fourth gas source *Senso4s* (1.51.0):** radio gas bottle scale whose level, battery and status the
+  sensor ESP reads passively from the advertisement. It is chosen like the other sources; the selection list,
+  empty weight, gas capacity, usage, "Read from sensor", "Write to sensor", "Zeroing" and the warning thresholds
+  are in the "Gas: Senso4s" dialog (zeroing needs two taps within 8 seconds). The card warns on a low
+  level, a weak or empty sensor battery and the warnings of the PLUS version. New in the web interface: the source
+  *Senso4s (radio)* with the same values and buttons and `PUT /api/gas/senso4s` (`action` = `read`, `write`
+  with `empty_kg`, `capacity_kg`, `usage`, or `zero`); `/api/telemetry` carries `gas.senso4s` with battery,
+  status, warnings, configuration and the result of the last connection. **Not yet tried with a real sensor.**
 - **Gas bottle on "Water & Gas" (from 1.42.1):** Next to the fresh-water tank the page shows a gas bottle
   with its level (red when low), kilograms, percent and the **remaining range in days**. The range is
   remaining gas divided by the **actual consumption**: the drop in the remaining amount over a sliding window of the
@@ -163,7 +171,7 @@ Building never flashes display or sensor firmware automatically.
 
 ## Scope of verification
 
-Version **1.49.0** builds for `waveshare_7` and `waveshare_7_knaus`; sensor 1.18.0 builds too. All host tests pass
+Version **1.50.0** builds for `waveshare_7` and `waveshare_7_knaus`; sensor 1.18.0 builds too. All host tests pass
 (`./tests/run.sh`).
 
 **Confirmed on the device:** all pages, dialogs and the wizard in portrait, gas bottle and range in demo mode,
@@ -174,4 +182,4 @@ English and Dutch**.
 **Built and tested on the computer, not explicitly confirmed on the device:** pairing without a passkey (protocol 11, rule in
 `test_pairing`: only at the first pairing or after the BOOT button on the sensor) and re-pairing after a display replacement.
 
-**Not verified:** the Mopeka with a real sensor and the gas range over several days in the caravan.
+**Not verified:** the Mopeka and Senso4s with a real sensor and the gas range over several days in the caravan.

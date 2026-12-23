@@ -231,6 +231,13 @@ class KnausUi {
   lv_obj_t* mopFullTA_ = nullptr;
   lv_obj_t* mopWarnTA_ = nullptr;
   lv_obj_t* mopBattTA_ = nullptr;
+  lv_obj_t* senEmptyTA_ = nullptr;      // Senso4s: Leergewicht (kg)
+  lv_obj_t* senCapTA_ = nullptr;        // Senso4s: Gasmenge (kg)
+  lv_obj_t* senUseBtn_ = nullptr;       // Senso4s: Nutzung (Knopf, wechselt durch)
+  uint8_t senUsage_ = 5;                // gewaehlte Nutzung 1..5
+  uint8_t senAction_ = 0xFF;            // zuletzt angeforderte Aktion (0 lesen, 1 schreiben, 2 Nullabgleich)
+  uint8_t senSeq_ = 0xFF;               // zuletzt gesehene Ergebnisnummer des Sensors
+  uint32_t senZeroUntil_ = 0;           // Nullabgleich ist bis dahin "scharf" (millis), 0 = nicht
   uint32_t mopRefreshAt_ = 0;           // Zeitpunkt, an dem leer/voll neu aus dem Bericht gelesen werden
   int gasLowPct_ = 15, gasBattPct_ = 20;
   bool gasWarnLoaded_ = false, gasWarnLow_ = false, gasWarnBatt_ = false;
@@ -386,6 +393,8 @@ class KnausUi {
   void pollGasDetail();
   void openMopekaModal();
   void pollMopekaModal();
+  void senso4sErgebnis(uint8_t code);     // Meldung nach einer Verbindungsaktion
+  void senso4sFelderFuellen();            // Felder und Nutzung aus dem Bericht des Sensors
   void addGasSourceRow(lv_obj_t* panel);
   void addOrientRow(lv_obj_t* panel, int32_t x, int32_t y, int32_t breite);
   void setOrientation(int ausrichtung);
@@ -425,6 +434,8 @@ class KnausUi {
   static void onRomOpen(lv_event_t* e);
   static void onRomAssignOutside(lv_event_t* e);
   static void onRomAssignAwning(lv_event_t* e);
+  static void onAwnLabel(lv_event_t* e);
+  lv_obj_t* awnBtn_[2]{};            // Beschriftung des zweiten Fuehlers: Innen 2 / Vorzelt
   static void onGasCalibrate(lv_event_t* e);
   static void onCloseModal(lv_event_t* e);
   static void onToggleAutoDim(lv_event_t* e);
@@ -439,6 +450,7 @@ class KnausUi {
   static void onGasSrcOff(lv_event_t* e);
   static void onGasSrcHx(lv_event_t* e);
   static void onGasSrcMop(lv_event_t* e);
+  static void onGasSrcSen(lv_event_t* e);
   static void onGasCap33(lv_event_t* e);
   static void onMopCap5(lv_event_t* e);
   static void onMopCap11(lv_event_t* e);
@@ -447,6 +459,10 @@ class KnausUi {
   static void onMopMarkEmpty(lv_event_t* e);
   static void onMopMarkFull(lv_event_t* e);
   static void onMopSave(lv_event_t* e);
+  static void onSenUse(lv_event_t* e);
+  static void onSenRead(lv_event_t* e);
+  static void onSenWrite(lv_event_t* e);
+  static void onSenZero(lv_event_t* e);
   static void onGasTare(lv_event_t* e);
   static void onGasCap11(lv_event_t* e);
   static void onGasCap5(lv_event_t* e);

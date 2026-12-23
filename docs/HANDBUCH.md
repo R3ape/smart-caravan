@@ -7,7 +7,7 @@ im Innenraum und einem **Sensor-ESP**, der die Messfühler und die Fremdgeräte 
 
 | | |
 |---|---|
-| Display-ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit-Oberfläche 1.49.0**, quer oder hochkant · [Details](../display-esp-next/README.md) · [Gerätedokumentation](../display-esp-next/docs/GERAET.md) |
+| Display-ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit-Oberfläche 1.50.0**, quer oder hochkant · [Details](../display-esp-next/README.md) · [Gerätedokumentation](../display-esp-next/docs/GERAET.md) |
 | Sensor-ESP | klassischer ESP32 (`esp32dev`) · Firmware **1.18.0** · [Details](../sensor-esp/README.md) |
 | Lizenz | MIT · [Web-Flasher und Releases](#release-und-web-flasher) |
 | Verbindung | Bluetooth Low Energy, Telemetrie im Sekundentakt, Protokollfassung **11** |
@@ -70,7 +70,7 @@ speichert und bedient**.
 | Messfühler auslesen (I²C, OneWire, UART) | ✅ | — |
 | JBD-Batteriemanagement über BLE | ✅ | — |
 | Victron Solar über BLE und VE.Direct | ✅ | — |
-| Gasfüllstand: Waage (HX711) **oder** Mopeka Pro (Funk), wählbar | ✅ | — |
+| Gasfüllstand: Waage (HX711), Mopeka Pro (Funk) **oder** Senso4s (Funk), wählbar | ✅ | — |
 | Plausibilitätsprüfung der Messwerte | ✅ | — |
 | Touchbedienung, LVGL-Oberfläche | — | ✅ |
 | WLAN, Access Point, Weboberfläche | — | ✅ |
@@ -101,7 +101,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.18.0"]
-    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.49.0"]
+    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.50.0"]
     SD[("microSD<br/>Messwertprotokoll")]
     BROWSER["Handy / Notebook<br/>Weboberfläche"]
 
@@ -184,9 +184,10 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 | `0x0C` | DS18B20 zuordnen (Rolle + ROM-Adresse) |
 | `0x0D` | Gaswaage kalibrieren (Referenzgewicht in kg) |
 | `0x0E` | Einbaulage: ruhende Referenz und kleine Nickbewegung oder manuell gewählte Vorwärtsachse |
-| `0x0F` | Gasquelle wählen (0 aus, 1 Waage, 2 Mopeka) |
+| `0x0F` | Gasquelle wählen (0 aus, 1 Waage, 2 Mopeka, 3 Senso4s) |
 | `0x10` | Mopeka: Höhe bei leer und voll setzen |
 | `0x11` | Mopeka: aktuelle Höhe als leer (0) oder voll (1) übernehmen |
+| `0x12` | Senso4s kurz verbinden: Byte 1 = Aktion (0 Konfiguration lesen, 1 schreiben mit Leergewicht, Gasmenge und Nutzung, 2 Nullabgleich) |
 
 ## Unterstützte Sensoren und Fremdgeräte
 
@@ -194,13 +195,14 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 |---|---|---|---|
 | BNO055 **oder** BNO08x Lagesensor | Sensor-ESP | I²C, `0x28`/`0x29` bzw. `0x4A`/`0x4B` | implementiert; der Baustein wird beim Start selbst erkannt |
 | BME280 **oder** BMP280 Klimasensor | Sensor-ESP | I²C, `0x76` oder `0x77` | implementiert; der Baustein wird beim Start selbst erkannt. Ein BMP280 hat **keinen Feuchtefühler** |
-| DS18B20 (2 Stück) | Sensor-ESP | OneWire, GPIO 27 | implementiert; Zuordnung Außen/Vorzelt **am Display**, im Sensorspeicher abgelegt |
+| DS18B20 (2 Stück) | Sensor-ESP | OneWire, GPIO 27 | implementiert; Zuordnung Außen/zweiter Fühler **am Display**, im Sensorspeicher abgelegt; der zweite Fühler heißt wahlweise „Innen 2“ oder „Vorzelt“ |
 | A02YYUW Ultraschall | Sensor-ESP | UART2, 9600 Bd | implementiert und am Gerät in Betrieb; der Füllstand wird **nicht immer richtig erkannt**, ein Umbau auf einen Lasersensor wird erwogen |
 | JBD-BMS | Sensor-ESP | BLE (Client) | implementiert |
 | Victron Solar (Instant Readout) | Sensor-ESP | BLE (passiv mitlesend) | implementiert, **noch nicht am Gerät erprobt** |
 | Victron Solar (VE.Direct) | Sensor-ESP | UART1, 19200 Bd, nur Empfang | implementiert, **noch nicht am Gerät erprobt** |
 | HX711 Gaswaage | Sensor-ESP | GPIO 34 (DT) / 32 (SCK) | implementiert; am Display kalibrierbar; am Gerät in Betrieb genommen (Wägezellen neu verschaltet) |
 | Mopeka Pro Gassensor | Sensor-ESP | BLE, **nur passives Mitlesen** | implementiert, Hosttest vorhanden, **noch nicht am Gerät mit einem echten Sensor erprobt** |
+| Senso4s Gasflaschenwaage | Sensor-ESP | BLE, **passiv**: Füllstand, Batterie und Zustand stehen im Rundruf; nur Konfiguration und Nullabgleich verbinden **kurz** | implementiert, Hosttest vorhanden, **noch nicht am Gerät mit einem echten Sensor erprobt** |
 | Shelly Landstromzähler | **Display-ESP** | WLAN / HTTP | implementiert; am Gerät erprobt mit einem **Shelly Plus 1PM (Gen2)**; der Gen1-Faktor stützt sich nur auf die Herstellerdokumentation |
 | Türkontakt | — | — | **nur vorbereitet**, keine Auswertung |
 
@@ -214,7 +216,7 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 | Batterie | Spannung, Ladezustand, Strom, Leistung, Temperatur, Zellspannung min/max/Differenz, Zellzahl, Ladezyklen |
 | Solar | Leistung, Strom, PV-Spannung, Batteriespannung, Ladezustand des Reglers |
 | Landstrom | Leistung, Spannung, Energie, Kosten heute und seit Reisebeginn |
-| Gas | Prozent und Kilogramm; bei der Waage der Rohwert und der Kalibrierfaktor, beim Mopeka Füllhöhe, Temperatur, Sensorbatterie, Signalqualität, Empfang und Alter — *nur bei aktiviertem Modul* |
+| Gas | Prozent und Kilogramm; bei der Waage der Rohwert und der Kalibrierfaktor, beim Mopeka Füllhöhe, Temperatur, Sensorbatterie, Signalqualität, Empfang und Alter, beim Senso4s Füllstand, Sensorbatterie, Zustand, Warnungen, Empfang und Alter — *nur bei aktiviertem Modul* |
 | Diagnose | freier Speicher beider Geräte, Firmwarestände, Verbindungsabbrüche |
 
 ## Bedienoberfläche und Weboberfläche
@@ -389,7 +391,7 @@ smart-caravan/
 **Je nach gewünschtem Funktionsumfang:**
 BNO055 oder BNO08x, BME280 oder BMP280, zwei DS18B20 mit 4,7-kΩ-Widerstand,
 A02YYUW-Ultraschallsensor, JBD-BMS, Victron-Solarregler, Shelly-Zwischenstecker, HX711 mit
-Wägezelle oder Mopeka-Pro-Gassensor.
+Wägezelle, Mopeka-Pro- oder Senso4s-Gassensor.
 
 ## Softwarevoraussetzungen
 
@@ -563,6 +565,16 @@ Nicht im Assistenten, sondern unter **Einstellungen → Sensoren**:
   „Sensor wählen“ antippen und den Mopeka aus der Liste bestätigen, Flaschengröße oder
   Füllgewicht eintragen, dann bei leerer Flasche „Jetzt als LEER“ und bei voller „Jetzt als
   VOLL“ antippen.
+- **Senso4s einrichten** — unter Einstellungen → Sensoren → Gas die Quelle *Senso4s* wählen,
+  „Sensor wählen“ antippen und den Senso4s aus der Liste bestätigen. Füllstand, Batterie und Zustand
+  sendet der Sensor selbst im Rundruf (alle 15 Minuten neu gemessen); dafür muss nichts verbunden werden.
+  Mit „Vom Sensor lesen“ holt man Leergewicht, Gasmenge und Nutzung aus ihm, mit „Auf Sensor schreiben“
+  stellt man sie ein (Leergewicht 3 bis 45 kg, Gasmenge 0,5 bis 30 kg). Nach einem Flaschentausch
+  gleicht man mit „Nullabgleich“ die **leere Waage** ab: Flasche abnehmen, antippen (der erste Druck
+  macht ihn scharf, der zweite führt ihn aus), danach die Flasche wieder aufstellen. Nur dabei verbindet
+  sich der Sensor-ESP für Sekunden; währenddessen kann die Hersteller-App nicht verbunden sein.
+  Die Karte warnt bei niedrigem Füllstand, schwacher oder leerer Sensorbatterie und bei den Warnungen
+  der PLUS-Ausführung (Neigung, Bewegung, Temperatur).
 - **Gaswaage kalibrieren** — leer tarieren, Flaschen-Leergewicht und Größe eintragen, dann
   ein bekanntes Gewicht auflegen und dessen Kilogramm melden. Der Dialog **belegt** den
   Erfolg über den ermittelten Faktor, statt ihn zu behaupten: Greift die Kalibrierung nicht,
@@ -791,6 +803,13 @@ einzubinden (5 s, 10 s, 20 s, 40 s, 80 s, dann alle 2 Minuten) und läuft ohne K
   Kalibrierung sind gebaut und gegen ein von Hand gerechnetes Beispielpaket geprüft. Beim
   ersten Test prüfen: Hardware-ID, Rohwerte, Sendeabstand und Reichweite im Gaskasten. Die
   Messung ist nur auf wenige Prozent genau.
+- **Senso4s noch nicht mit einem echten Sensor erprobt.** Rundruf, Dienst und Merkmale stammen aus dem
+  Projekt `ksanislo/senso4s_ble` (Apache-2.0) und der Beschreibung `NorbertRoller/Sensos4-BLE-ESP32`
+  (ohne Lizenz, daher kein Code übernommen); die Umsetzung ist eigen. Beim ersten Test prüfen: wird der
+  Sensor in der Liste gefunden (Hersteller-ID `0x09CC`, ältere Geräte `0x0059`), stimmen Prozent und
+  Batterie mit der Hersteller-App überein, gelingen „Vom Sensor lesen“, „Auf Sensor schreiben“ und
+  „Nullabgleich“, verlangt der Sensor dafür eine Kopplung, und in welcher Byte-Reihenfolge steht die
+  Adresse im Rundruf (die Quelle lässt das offen, beide gelten).
 - **Kondensationswarnung braucht einen BME280.** Mit einem BMP280 fehlt die Luftfeuchte;
   ohne sie lässt sich kein Taupunkt berechnen, und die Warnung bleibt dann bewusst stumm.
   Die abgeschätzte kälteste Innenfläche (Faktor 0,3 in `Feuchte.h`) unterstellt ein schlecht
@@ -806,7 +825,7 @@ einzubinden (5 s, 10 s, 20 s, 40 s, 80 s, dann alle 2 Minuten) und läuft ohne K
   muss das Display neu mit dem Sensor gekoppelt werden (alte Bindungen gelten nicht mehr).
 - **Sonnenstand-Abdunkeln** rechnet mit der fest eingestellten Zeitzone (Mitteleuropa mit Sommerzeit); Gegenden in anderen
   Zeitzonen fehlen in der Liste. Die Abweichung der Rechnung liegt bei ein bis zwei Minuten.
-- **Noch nicht am Gerät erprobt:** der Mopeka-Gassensor und die Victron-Anbindung (Bluetooth wie VE.Direct). Sie sind
+- **Noch nicht am Gerät erprobt:** die Gassensoren Mopeka und Senso4s und die Victron-Anbindung (Bluetooth wie VE.Direct). Sie sind
   programmiert und, soweit möglich, am Rechner geprüft, können aber Fehler oder Komplikationen zeigen.
 - **Frischwasser:** Der Ultraschallsensor läuft, erkennt den Füllstand aber nicht immer richtig. Ein Umbau auf einen
   Lasersensor wird erwogen.
@@ -854,7 +873,7 @@ einzubinden (5 s, 10 s, 20 s, 40 s, 80 s, dann alle 2 Minuten) und läuft ohne K
   Absicherung (Batterie, Gasanlage, 12-V-Netz) selbst. Arbeiten an Gasanlage und Bordnetz gehören in kundige Hände.
 - **Eigene Schlüssel und Passwörter.** Bei einem Nachbau einen eigenen Update-Schlüssel erzeugen (Abschnitt „Selbst bauen“), ein
   Konfigurationspasswort setzen und das WLAN-Passwort des Access Points ändern. Die BLE-Kopplung kommt ohne Passkey aus (siehe oben), im Quelltext steht kein BLE-Geheimnis.
-- **Marken.** Waveshare, Victron, Shelly, Mopeka, JBD, Adafruit, SparkFun, Espressif, Knaus und weitere genannte Namen sind
+- **Marken.** Waveshare, Victron, Shelly, Mopeka, Senso4s, JBD, Adafruit, SparkFun, Espressif, Knaus und weitere genannte Namen sind
   Marken ihrer jeweiligen Inhaber und dienen hier nur der Beschreibung der Kompatibilität. Das Projekt steht in keiner
   Verbindung zu diesen Herstellern.
 - **Fremde Bibliotheken** lädt PlatformIO beim ersten Bauen; sie gelten unter ihren eigenen Lizenzen.
@@ -901,6 +920,7 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](../display-esp-next/
 
 | Version | Inhalt |
 |---|---|
+| Cockpit 1.50.0 | Der zweite Temperaturfühler heißt wahlweise „Innen 2“ (Standard) oder „Vorzelt“: Auswahl im Fenster „Temperaturfühler zuordnen“ am Display und in der Web-Konfiguration (Bereich Display); gilt nach dem Neustart |
 | Cockpit 1.49.0 | WLAN-Passwort des Access Points pro Gerät zufällig statt festem `change-me`; Anzeige im Assistenten und im AP-Dialog |
 | Cockpit 1.48.0, Sensor 1.18.0 | BLE-Kopplung ohne festen Passkey („Just Works“, Protokoll 11); neue Displays koppeln nur nach BOOT-Taste am Sensor |
 | Cockpit 1.47.2 | Anmeldung funktioniert im Captive-Portal-Fenster (Origin-Prüfung kennt die Portal-Namen) |
@@ -914,6 +934,7 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](../display-esp-next/
 | Cockpit 1.42.1 – 1.42.3 | Gasflasche mit Reichweite auf „Wasser & Gas“, Übersichtskarte mit großem Gaswert |
 | Cockpit 1.42.0, Sensor 1.16.0, Protokoll 9 | Gas-Quelle wählbar: Aus, Waage (HX711) oder Mopeka Pro (Funk) |
 | Sensor 1.16.1 | Lagerechnung: Roll entkoppelt, Nullpunkt als neue Bezugslage |
+| Cockpit 1.51.0, Sensor 1.19.0 | Vierte Gas-Quelle: Senso4s (Funk, passiv aus dem Rundruf; Konfiguration und Nullabgleich per kurzer Verbindung); Protokoll unverändert (11) |
 | Cockpit 1.45.1 | Die klassische Display-Oberfläche ist aus dem Repository entfernt; das Cockpit ist die einzige Display-Firmware |
 
 ---

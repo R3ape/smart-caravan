@@ -1,4 +1,4 @@
-# Smart Caravan Cockpit – Display-Firmware 1.49.0
+# Smart Caravan Cockpit – Display-Firmware 1.50.0
 
 **Deutsch** · [English](README.en.md)
 
@@ -19,6 +19,15 @@ Zusammenspiel der Geräte beschreibt das [Handbuch](../docs/HANDBUCH.md), Hardwa
   (Füllstand, Sensorbatterie). Die Weboberfläche und `/api/telemetry` (`gas.source`, `gas.mopeka`)
   führen dieselben Werte; neu sind `PUT /api/gas/source`, `PUT /api/gas/mopeka` und
   `POST /api/gas/mark`. Technische Einzelheiten stehen im [Sensor-README](../sensor-esp/README.md).
+- **Vierte Gas-Quelle *Senso4s* (1.51.0):** Funk-Gasflaschenwaage, deren Füllstand, Batterie und Zustand der
+  Sensor-ESP passiv aus dem Rundruf liest. Gewählt wird sie wie die anderen Quellen; die Auswahlliste,
+  Leergewicht, Gasmenge, Nutzung, „Vom Sensor lesen“, „Auf Sensor schreiben“, „Nullabgleich“ und die Warnschwellen
+  stehen im Dialog „Gas: Senso4s“ (der Nullabgleich braucht zwei Berührungen innerhalb von 8 Sekunden). Die Karte
+  warnt bei niedrigem Füllstand, schwacher oder leerer Sensorbatterie und den Warnungen der PLUS-Ausführung. Neu in der
+  Weboberfläche: die Quelle *Senso4s (Funk)* mit denselben Werten und Knöpfen und `PUT /api/gas/senso4s`
+  (`action` = `read`, `write` mit `empty_kg`, `capacity_kg`, `usage`, oder `zero`); `/api/telemetry` führt
+  `gas.senso4s` mit Batterie, Zustand, Warnungen, Konfiguration und dem Ergebnis der letzten Verbindung.
+  **Noch nicht mit einem echten Sensor erprobt.**
 - **Gasflasche auf „Wasser & Gas“ (ab 1.42.1):** Die Seite zeigt neben dem Frischwassertank eine Gasflasche
   mit Füllstand (bei niedrigem Stand rot), Kilogramm, Prozent und **Restreichweite in Tagen**. Die Reichweite
   ist Restgas geteilt durch den **tatsächlichen Verbrauch**: dem Rückgang der Restmenge über ein gleitendes
@@ -168,7 +177,7 @@ hochladen. Weder Display- noch Sensor-Firmware wird durch das Bauen automatisch 
 
 ## Prüfumfang
 
-Die Version **1.49.0** baut für `waveshare_7` und `waveshare_7_knaus`; auch Sensor 1.18.0 baut. Alle Hosttests laufen
+Die Version **1.50.0** baut für `waveshare_7` und `waveshare_7_knaus`; auch Sensor 1.18.0 baut. Alle Hosttests laufen
 (`./tests/run.sh`).
 
 **Am Gerät bestätigt:** alle Seiten, Dialoge und der Assistent in Hochkant, Gasflasche und Reichweite im Demo-Modus,
@@ -179,4 +188,4 @@ English und Nederlands**.
 **Gebaut und am Rechner getestet, am Gerät nicht ausdrücklich bestätigt:** die Kopplung ohne Passkey (Protokoll 11, Regel
 in `test_pairing`: nur beim ersten Koppeln oder nach BOOT-Taste am Sensor) und das erneute Koppeln nach Display-Tausch.
 
-**Nicht geprüft:** der Mopeka mit einem echten Sensor und die Gasreichweite über mehrere Tage am Wohnwagen.
+**Nicht geprüft:** Mopeka und Senso4s mit einem echten Sensor und die Gasreichweite über mehrere Tage am Wohnwagen.

@@ -258,9 +258,9 @@ AES-encrypted; the 32-digit hexadecimal key is in the VictronConnect app under
 
 Which source takes priority is set by command `0x0A` (stored under `vicPrio`).
 
-### Gas level: scale or Mopeka
+### Gas level: scale, Mopeka or Senso4s
 
-The gas source is **selectable**: *Off*, *Scale* (HX711, below) or *Mopeka Pro* (radio). You choose
+The gas source is **selectable**: *Off*, *Scale* (HX711, below), *Mopeka Pro* (radio) or *Senso4s* (radio). You choose
 on the display (Setup → Sensors → Gas) or in the web interface; the sensor remembers the
 choice (`gasSrc`). The sensor ESP converts both sources to the same values (percent,
 kilograms, valid yes/no, age); the display knows only those.
@@ -286,6 +286,28 @@ The Mopeka shares the radio scan with BMS and Victron (one common passive scan);
 the gas module is set to Mopeka and a sensor is chosen, the scan also runs without Victron.
 In demo mode the Mopeka value runs through as a simulation (triangle 8 to 100 %); in
 normal operation that is off.
+
+#### Senso4s (radio)
+
+| | |
+|---|---|
+| Component | **Senso4s** (BASIC or PLUS), gas bottle scale with radio; calculates percent itself |
+| Reception | **passive**: level, battery, usage and warnings are in the advertisement (sent every 500 ms, measured anew every 15 minutes). Manufacturer ID `0x09CC` (older devices `0x0059`), then 12 bytes: byte 0 model and usage, byte 1 level (0 to 100, otherwise `0xFF` zeroing missing, `0xFE` battery empty, `0xFC` setup error, `0xF1…0xF7` start-up warning), byte 4 battery in percent, bytes 6 to 11 address |
+| Ambiguous ID | `0x0059` is Nordic's chip ID and counts only if the name is `SENSO4S` or all fields fit **and** the address in the packet matches the sender address |
+| Selection | on the display from the list of Senso4s in range (MAC, reception); only the chosen one counts (`senMac`) |
+| Connection | only for command `0x12`: read the configuration (`…7083…`: empty weight and gas capacity in 1/100 kg, usage), write it (read back after writing) and zeroing (`…7086…`: write `0x01`, reply `0x00` = success). A **separate short task** connects; the main task (VE.Direct, telemetry) is never stopped. It waits for a heard advertisement (at most one minute old) |
+| Validity | advertisement older than 20 minutes: "no data" |
+| Value ranges | empty weight 3 to 45 kg, gas capacity 0.5 to 30 kg, usage 1 to 5 (Caravanning only on the PLUS); the sensor checks them too |
+| Code | [`include/Senso4sDecode.h`](include/Senso4sDecode.h) (evaluation, telegrams and state, no Arduino dependency; host test `tests/host/test_senso4s.cpp`), [`src/Senso4s.cpp`](src/Senso4s.cpp) (radio) |
+
+Only **one** device can be connected to the Senso4s at a time; while the sensor ESP is connected
+(seconds), the Senso4s does not broadcast and the maker's app cannot reach it. The protocol comes from
+the project `ksanislo/senso4s_ble` (Apache-2.0, Home Assistant integration) and the description
+`NorbertRoller/Sensos4-BLE-ESP32`; the latter's code is not used (no licence), the code here is
+our own. **Unchecked** (no sensor at hand): the byte order of the address in the advertisement (the
+source leaves it open, both are accepted), whether writing and zeroing require pairing, and the
+sensor's address type. The sensor ESP does not set the measurement start (`…7087…`) because it has no clock; whether the
+Senso4s calculates correctly without it is open. In demo mode the value runs through as a simulation.
 
 ### Gas scale (HX711)
 
@@ -449,7 +471,7 @@ Everything lives in **NVS**, spread over **three** namespaces:
 
 | Namespace | Content |
 |---|---|
-| `caravan` | `bmsAddr`, `vicAddr`, `vicKey`, `vicPrio`, `modMask`, `demo`, `gasOff`, `gasScale`, `gasTare`, `gasCap`, `gasSrc`, `mopMac`, `mopEmp`, `mopFull`, `dsOut`, `dsAwn` |
+| `caravan` | `bmsAddr`, `vicAddr`, `vicKey`, `vicPrio`, `modMask`, `demo`, `gasOff`, `gasScale`, `gasTare`, `gasCap`, `gasSrc`, `mopMac`, `senMac`, `mopEmp`, `mopFull`, `dsOut`, `dsAwn` |
 | `level-zero` | zero point (`nullup`, plus `x`/`y` for display only), mounting orientation (`achsen`) and vehicle dimensions (`length`, `width`) |
 | `tank-cal` | tank dimensions: `empty`, `full`, `capacity` |
 
@@ -517,6 +539,7 @@ A single failed sensor therefore **never** takes down the whole device.
 | Point | State |
 |---|---|
 | **Mopeka Pro** | built and checked on the computer, **not yet tried with a real sensor** |
+| **Senso4s** | built and checked on the computer, **not yet tried with a real sensor** (advertisement, connection for configuration and zeroing, pairing and address type open) |
 | **Wireless update of the sensor** | proven over BLE on the device (protocol 10, windows with offset); the duration depends on the radio |
 | **Door contact** | prepared in the protocol, **not implemented** |
 | **Second level** | `fill2Percent` is in the protocol, filled by no sensor |

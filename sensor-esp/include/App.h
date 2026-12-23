@@ -7,6 +7,7 @@
 #include "OtaFormat.h"
 #include "JbdBms.h"
 #include "MopekaDecode.h"
+#include "Senso4s.h"
 #include "TemperatureSensors.h"
 #include "VeDirect.h"
 #include "VictronBle.h"
@@ -26,6 +27,7 @@ class App {
   void handleOtaPacket(const uint8_t* data, size_t length);
   void abortOta();
   void feedMopeka(NimBLEAdvertisedDevice* device);  // aus Scan-Observer (BLE-Host-Task)
+  void feedSenso4s(NimBLEAdvertisedDevice* device); // aus Scan-Observer (BLE-Host-Task)
 
  private:
   I2cSensors i2c_;
@@ -54,7 +56,7 @@ class App {
   uint8_t gasSource_ = GAS_SRC_HX711;
   uint8_t gasEffective() const {
     if (!(modulesMask_ & MOD_GAS)) return GAS_SRC_OFF;
-    return gasSource_ == GAS_SRC_MOPEKA ? GAS_SRC_MOPEKA : GAS_SRC_HX711;
+    return (gasSource_ == GAS_SRC_MOPEKA || gasSource_ == GAS_SRC_SENSO4S) ? gasSource_ : GAS_SRC_HX711;
   }
   // Ergebnis der HX711-Rechnung aus buildTelemetry(), fuer den Gas-Bericht.
   float gasReportPct_ = NAN, gasReportKg_ = NAN;
@@ -63,11 +65,15 @@ class App {
   portMUX_TYPE mopekaMux_ = portMUX_INITIALIZER_UNLOCKED;
   uint8_t mopekaMac_[6]{};
   float mopekaEmptyMm_ = 0, mopekaFullMm_ = 0;   // 0/0 = nicht kalibriert
+  // Senso4s: kurze Verbindung, der Sensor liefert den Prozentwert selbst.
+  Senso4sClient senso4s_;
+  uint8_t senso4sMac_[6]{};   // nur Haupttask (Auswahl/Scanbericht)
   NimBLECharacteristic* gasChar_ = nullptr;
   void buildGasReport(BleGasReport& out);
   void publishGas();
   void applyGasToTelemetry(BleTelemetry& out, const BleGasReport& gas);
   void setMopekaTarget(const uint8_t mac[6]);
+  void setSenso4sTarget(const uint8_t mac[6]);
   // Wurde ein Kandidat SICHER erkannt (JBD-Dienstkennung bzw. Victron-
   // Herstellerdaten) oder nur ueber das weite Netz "hat einen Namen"? Steht
   // absichtlich NICHT im Protokoll: die Unterscheidung wird beim Versand

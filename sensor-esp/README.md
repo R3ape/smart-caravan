@@ -259,9 +259,9 @@ AES-verschlüsselt; der 32-stellige Hexadezimalschlüssel steht in der VictronCo
 
 Welche Quelle Vorrang hat, legt das Kommando `0x0A` fest (gespeichert unter `vicPrio`).
 
-### Gasfüllstand: Waage oder Mopeka
+### Gasfüllstand: Waage, Mopeka oder Senso4s
 
-Die Gasquelle ist **wählbar**: *Aus*, *Waage* (HX711, unten) oder *Mopeka Pro* (Funk). Gewählt
+Die Gasquelle ist **wählbar**: *Aus*, *Waage* (HX711, unten), *Mopeka Pro* (Funk) oder *Senso4s* (Funk). Gewählt
 wird am Display (Setup → Sensoren → Gas) oder in der Weboberfläche; der Sensor merkt sich die
 Wahl (`gasSrc`). Der Sensor-ESP rechnet beide Quellen auf dieselben Werte um (Prozent,
 Kilogramm, gültig ja/nein, Alter), das Display kennt nur diese.
@@ -287,6 +287,28 @@ Der Mopeka teilt sich den Funkscan mit BMS und Victron (ein gemeinsamer passiver
 das Gas-Modul auf Mopeka gestellt und ein Sensor gewählt, läuft der Scan auch ohne Victron.
 Im Demo-Betrieb läuft der Mopeka-Wert als Simulation durch (Dreieck 8 bis 100 %), im
 Normalbetrieb ist das aus.
+
+#### Senso4s (Funk)
+
+| | |
+|---|---|
+| Bauteil | **Senso4s** (BASIC oder PLUS), Gasflaschenwaage mit Funk; rechnet selbst in Prozent |
+| Empfang | **passiv**: Füllstand, Batterie, Nutzung und Warnungen stehen im Rundruf (alle 500 ms gesendet, alle 15 Minuten neu gemessen). Hersteller-ID `0x09CC` (ältere Geräte `0x0059`), danach 12 Byte: Byte 0 Modell und Nutzung, Byte 1 Füllstand (0 bis 100, sonst `0xFF` Nullabgleich fehlt, `0xFE` Batterie leer, `0xFC` Einrichtungsfehler, `0xF1…0xF7` Anlaufwarnung), Byte 4 Batterie in Prozent, Byte 6 bis 11 Adresse |
+| Mehrdeutige ID | `0x0059` ist Nordics Chip-ID und gilt nur, wenn der Name `SENSO4S` lautet oder alle Felder stimmen **und** die Adresse im Paket zur Absenderadresse passt |
+| Auswahl | am Display aus der Liste der Senso4s in Reichweite (MAC, Empfang); nur der gewählte zählt (`senMac`) |
+| Verbindung | nur für Befehl `0x12`: Konfiguration lesen (`…7083…`: Leergewicht und Gasmenge in 1/100 kg, Nutzung), schreiben (nach dem Schreiben wird zurückgelesen) und Nullabgleich (`…7086…`: `0x01` schreiben, Antwort `0x00` = Erfolg). Eine **eigene kurze Aufgabe** verbindet; der Haupttask (VE.Direct, Telemetrie) wird nie angehalten. Gewartet wird auf einen gehörten Rundruf (höchstens eine Minute alt) |
+| Gültigkeit | Rundruf älter als 20 Minuten: „keine Daten“ |
+| Wertebereiche | Leergewicht 3 bis 45 kg, Gasmenge 0,5 bis 30 kg, Nutzung 1 bis 5 (Caravanning nur beim PLUS); der Sensor prüft sie ebenfalls |
+| Code | [`include/Senso4sDecode.h`](include/Senso4sDecode.h) (Auswertung, Telegramme und Zustand, ohne Arduino-Abhängigkeit; Hosttest `tests/host/test_senso4s.cpp`), [`src/Senso4s.cpp`](src/Senso4s.cpp) (Funk) |
+
+Es kann immer nur **ein** Gerät mit dem Senso4s verbunden sein; solange der Sensor-ESP verbunden ist
+(Sekunden), sendet der Senso4s nicht und die Hersteller-App kommt nicht heran. Das Protokoll stammt aus
+dem Projekt `ksanislo/senso4s_ble` (Apache-2.0, Home-Assistant-Integration) und der Beschreibung
+`NorbertRoller/Sensos4-BLE-ESP32`; dessen Code ist nicht übernommen (ohne Lizenz), der Code hier ist
+eigen. **Ungeprüft** (kein Sensor zur Hand): die Byte-Reihenfolge der Adresse im Rundruf (die Quelle
+lässt sie offen, beide gelten), ob Schreiben und Nullabgleich eine Kopplung verlangen, und der
+Adresstyp des Sensors. Den Messbeginn (`…7087…`) setzt der Sensor-ESP nicht, weil er keine Uhrzeit kennt; ob der Senso4s
+ohne ihn richtig rechnet, ist offen. Im Demo-Betrieb läuft der Wert als Simulation durch.
 
 ### Gaswaage (HX711)
 
@@ -450,7 +472,7 @@ Alles liegt im **NVS**, verteilt auf **drei** Namensräume:
 
 | Namensraum | Inhalt |
 |---|---|
-| `caravan` | `bmsAddr`, `vicAddr`, `vicKey`, `vicPrio`, `modMask`, `demo`, `gasOff`, `gasScale`, `gasTare`, `gasCap`, `gasSrc`, `mopMac`, `mopEmp`, `mopFull`, `dsOut`, `dsAwn` |
+| `caravan` | `bmsAddr`, `vicAddr`, `vicKey`, `vicPrio`, `modMask`, `demo`, `gasOff`, `gasScale`, `gasTare`, `gasCap`, `gasSrc`, `mopMac`, `senMac`, `mopEmp`, `mopFull`, `dsOut`, `dsAwn` |
 | `level-zero` | Nullpunkt (`nullup`, dazu `x`/`y` nur zur Anzeige), Einbaulage (`achsen`) und Fahrzeugmaße (`length`, `width`) |
 | `tank-cal` | Tankmaße: `empty`, `full`, `capacity` |
 
@@ -520,6 +542,7 @@ Ein einzelner ausgefallener Fühler legt also **nie** das ganze Gerät lahm.
 | Punkt | Zustand |
 |---|---|
 | **Mopeka Pro** | gebaut und am Rechner geprüft, **noch nicht mit einem echten Sensor erprobt** |
+| **Senso4s** | gebaut und am Rechner geprüft, **noch nicht mit einem echten Sensor erprobt** (Rundruf, Verbindung für Konfiguration und Nullabgleich, Kopplung und Adresstyp offen) |
 | **Funkupdate des Sensors** | über BLE am Gerät erprobt (Protokoll 10, Fenster mit Versatz); die Dauer hängt vom Funk ab |
 | **Türkontakt** | im Protokoll vorbereitet, **nicht implementiert** |
 | **Zweiter Füllstand** | `fill2Percent` steht im Protokoll, wird von keinem Fühler befüllt |

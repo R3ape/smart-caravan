@@ -7,7 +7,7 @@ inside the caravan and a **sensor ESP** that collects the sensors and the third-
 
 | | |
 |---|---|
-| Display ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit UI 1.49.0**, landscape or portrait · [Details](../display-esp-next/README.en.md) · [Device documentation](../display-esp-next/docs/GERAET.en.md) |
+| Display ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit UI 1.50.0**, landscape or portrait · [Details](../display-esp-next/README.en.md) · [Device documentation](../display-esp-next/docs/GERAET.en.md) |
 | Sensor ESP | classic ESP32 (`esp32dev`) · firmware **1.18.0** · [Details](../sensor-esp/README.en.md) |
 | License | MIT · [Web flasher and releases](#release-and-web-flasher) |
 | Link | Bluetooth Low Energy, telemetry once per second, protocol version **11** |
@@ -69,7 +69,7 @@ stores and is operated**.
 | Read sensors (I²C, OneWire, UART) | ✅ | — |
 | JBD battery management over BLE | ✅ | — |
 | Victron solar over BLE and VE.Direct | ✅ | — |
-| Gas level: scale (HX711) **or** Mopeka Pro (radio), selectable | ✅ | — |
+| Gas level: scale (HX711), Mopeka Pro (radio) **or** Senso4s (radio), selectable | ✅ | — |
 | Plausibility check of the measurements | ✅ | — |
 | Touch operation, LVGL user interface | — | ✅ |
 | Wi-Fi, access point, web interface | — | ✅ |
@@ -100,7 +100,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.18.0"]
-    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 1.49.0"]
+    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 1.50.0"]
     SD[("microSD<br/>measurement log")]
     BROWSER["Phone / laptop<br/>web interface"]
 
@@ -184,9 +184,10 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 | `0x0C` | assign a DS18B20 (role + ROM address) |
 | `0x0D` | calibrate the gas scale (reference weight in kg) |
 | `0x0E` | mounting orientation: resting reference and a small pitch movement, or a manually chosen forward axis |
-| `0x0F` | choose the gas source (0 off, 1 scale, 2 Mopeka) |
+| `0x0F` | choose the gas source (0 off, 1 scale, 2 Mopeka, 3 Senso4s) |
 | `0x10` | Mopeka: set the height at empty and full |
 | `0x11` | Mopeka: take the current height as empty (0) or full (1) |
+| `0x12` | connect to the Senso4s briefly: byte 1 = action (0 read the configuration, 1 write with empty weight, gas capacity and usage, 2 zeroing) |
 
 ## Supported sensors and third-party devices
 
@@ -200,6 +201,7 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 | Victron solar (Instant Readout) | sensor ESP | BLE (passive listening) | implemented, **not yet tried on the device** |
 | Victron solar (VE.Direct) | sensor ESP | UART1, 19200 baud, receive only | implemented, **not yet tried on the device** |
 | HX711 gas scale | sensor ESP | GPIO 34 (DT) / 32 (SCK) | implemented; calibratable on the display; in use on the device (load cells rewired) |
+| Senso4s gas bottle scale | sensor ESP | BLE, **passive**: level, battery and status are in the advertisement; only configuration and zeroing connect **briefly** | implemented, host test available, **not yet tried on the device with a real sensor** |
 | Mopeka Pro gas sensor | sensor ESP | BLE, **passive listening only** | implemented, host test available, **not yet tried on the device with a real sensor** |
 | Shelly shore-power meter | **display ESP** | Wi-Fi / HTTP | implemented; tried on the device with a **Shelly Plus 1PM (Gen2)**; the Gen1 factor rests only on the manufacturer's documentation |
 | Door contact | — | — | **only prepared**, no evaluation |
@@ -214,7 +216,7 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 | Battery | voltage, state of charge, current, power, temperature, cell voltage min/max/difference, cell count, charge cycles |
 | Solar | power, current, PV voltage, battery voltage, charge state of the controller |
 | Shore power | power, voltage, energy, cost today and since the start of the trip |
-| Gas | percent and kilograms; for the scale the raw value and calibration factor, for the Mopeka fill height, temperature, sensor battery, signal quality, reception and age (*only with the module enabled*) |
+| Gas | percent and kilograms; for the scale the raw value and calibration factor, for the Mopeka fill height, temperature, sensor battery, signal quality, reception and age, for the Senso4s level, sensor battery, status, warnings, reception and age (*only with the module enabled*) |
 | Diagnostics | free memory of both devices, firmware versions, connection drops |
 
 ## Display and web interface
@@ -386,7 +388,7 @@ smart-caravan/
 **Depending on the desired scope:**
 BNO055 or BNO08x, BME280 or BMP280, two DS18B20 with a 4.7 kΩ resistor,
 A02YYUW ultrasonic sensor, JBD BMS, Victron solar charger, Shelly plug, HX711 with
-load cell or Mopeka Pro gas sensor.
+load cell, Mopeka Pro or Senso4s gas sensor.
 
 ## Software requirements
 
@@ -558,6 +560,15 @@ Not in the wizard but under **Settings → Sensors**:
 - **Set up the Mopeka**: under Settings → Sensors → Gas choose the source *Mopeka*,
   tap "Choose sensor" and confirm the Mopeka from the list, enter bottle size or
   fill weight, then tap "Set as EMPTY now" with an empty bottle and "Set as FULL now" with a full one.
+- **Set up the Senso4s**: under Settings → Sensors → Gas choose the source *Senso4s*,
+  tap "Choose sensor" and confirm the Senso4s from the list. The sensor sends level, battery and
+  status itself in its advertisement (measured anew every 15 minutes); nothing has to be connected for that.
+  "Read from sensor" fetches empty weight, gas capacity and usage from it, "Write to sensor" sets them
+  (empty weight 3 to 45 kg, gas capacity 0.5 to 30 kg). After changing the bottle, "Zeroing" adjusts the
+  **empty scale**: take the bottle off, tap (the first tap arms it, the second runs it), then put the bottle
+  back. Only then does the sensor ESP connect, for a few seconds; during that time the maker's app cannot be
+  connected. The card warns on a low level, a weak or empty sensor battery and on the warnings of the PLUS
+  version (tilt, movement, temperature).
 - **Calibrate the gas scale**: tare when empty, enter bottle tare weight and size, then
   place a known weight on it and report its kilograms. The dialog **proves**
   success through the factor it determines instead of claiming it: if the calibration does not
@@ -786,6 +797,13 @@ After a card error the display tries to mount the card again at growing interval
   calibration are built and checked against a hand-calculated example packet. At the
   first test check: hardware ID, raw values, transmit interval and range in the gas locker. The
   measurement is accurate only to a few percent.
+- **Senso4s not yet tried with a real sensor.** Advertisement, service and characteristics come from the
+  project `ksanislo/senso4s_ble` (Apache-2.0) and the description `NorbertRoller/Sensos4-BLE-ESP32`
+  (no licence, so no code taken); the implementation is our own. At the first test check: is the
+  sensor found in the list (manufacturer ID `0x09CC`, older devices `0x0059`), do percent and
+  battery match the maker's app, do "Read from sensor", "Write to sensor" and "Zeroing" work, does the
+  sensor require pairing for them, and in which byte order is the address in the advertisement (the
+  source leaves this open, both are accepted).
 - **The condensation warning needs a BME280.** With a BMP280 the humidity is missing;
   without it no dew point can be calculated and the warning deliberately stays silent.
   The estimated coldest interior surface (factor 0.3 in `Feuchte.h`) assumes a poorly
@@ -800,7 +818,7 @@ After a card error the display tries to mount the card again at growing interval
   paired with the sensor again (old bonds no longer apply).
 - **Sun-based dimming** calculates with the fixed configured time zone (Central Europe with daylight saving); regions in other
   time zones are missing from the list. The deviation of the calculation is one to two minutes.
-- **Not yet tried on the device:** the Mopeka gas sensor and the Victron connection (Bluetooth as well as VE.Direct). They
+- **Not yet tried on the device:** the Mopeka and Senso4s gas sensors and the Victron connection (Bluetooth as well as VE.Direct). They
   are programmed and, as far as possible, checked on a computer, but may show errors or complications.
 - **Fresh water:** The ultrasonic sensor works but does not always detect the level correctly. Switching to a laser
   sensor is being considered.
@@ -849,7 +867,7 @@ After a card error the display tries to mount the card again at growing interval
   competent hands.
 - **Your own keys and passwords.** When rebuilding, create an update key of your own (section "Build it yourself"), set a
   configuration password and change the access point's Wi-Fi password. BLE pairing needs no passkey (see above), so there is no BLE secret in the source.
-- **Trademarks.** Waveshare, Victron, Shelly, Mopeka, JBD, Adafruit, SparkFun, Espressif, Knaus and other names mentioned are
+- **Trademarks.** Waveshare, Victron, Shelly, Mopeka, Senso4s, JBD, Adafruit, SparkFun, Espressif, Knaus and other names mentioned are
   trademarks of their respective owners and serve here only to describe compatibility. The project is not
   affiliated with these manufacturers.
 - **Third-party libraries** are fetched by PlatformIO on the first build; they apply under their own licences.
@@ -895,6 +913,7 @@ The versions of the last days (details in the [Cockpit README](../display-esp-ne
 
 | Version | Content |
 |---|---|
+| Cockpit 1.50.0 | the second temperature probe is called either "Inside 2" (default) or "Awning": choose it in the "Assign temperature probes" window on the display and in the web configuration (Display section); applies after a restart |
 | Cockpit 1.49.0 | the access point's Wi-Fi password is random per device instead of a fixed `change-me`; shown in the wizard and the AP dialog |
 | Cockpit 1.48.0, sensor 1.18.0 | BLE pairing without a fixed passkey ("Just Works", protocol 11); new displays pair only after the BOOT button on the sensor |
 | Cockpit 1.47.2 | Login works in the captive-portal window (origin check knows the portal names) |
@@ -908,6 +927,7 @@ The versions of the last days (details in the [Cockpit README](../display-esp-ne
 | Cockpit 1.42.1 – 1.42.3 | Gas bottle with range on "Water & Gas", overview card with a large gas value |
 | Cockpit 1.42.0, sensor 1.16.0, protocol 9 | Selectable gas source: off, scale (HX711) or Mopeka Pro (radio) |
 | Sensor 1.16.1 | Orientation calculation: roll decoupled, zero point as the new reference |
+| Cockpit 1.51.0, sensor 1.19.0 | Fourth gas source: Senso4s (radio, passive from the advertisement; configuration and zeroing by a short connection); protocol unchanged (11) |
 | Cockpit 1.45.1 | The classic display UI is removed from the repository; the Cockpit is the only display firmware |
 
 ---

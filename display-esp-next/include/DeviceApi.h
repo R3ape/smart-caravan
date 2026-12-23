@@ -13,11 +13,14 @@ bool deviceLearnLevel(uint8_t schritt);
 float deviceLevelLearnDeg();
 bool deviceGasTare();                                           // HX711 leer -> Tara speichern
 // --- Gas-Quelle: Aus / Waage (HX711) / Mopeka ---------------------------------
-uint8_t deviceGasSource();                  // GAS_SRC_OFF / HX711 / MOPEKA
+uint8_t deviceGasSource();                  // GAS_SRC_OFF / HX711 / MOPEKA / SENSO4S
 bool deviceSetGasSource(uint8_t quelle);    // persistent; "Aus" schaltet das Gas-Modul ab
 // Fuellgewicht (kg) sowie Hoehe bei leer/voll (mm); 0/0 = nicht kalibriert.
 bool deviceMopekaSave(float fuellKg, float leerMm, float vollMm);
 bool deviceMopekaMark(bool voll);           // aktuelle Hoehe als LEER (false) / VOLL (true)
+// Senso4s kurz verbinden: Aktion 0 Konfiguration lesen, 1 schreiben (Leergewicht, Gasmenge,
+// Nutzungsmodus), 2 Nullabgleich. Das Ergebnis steht spaeter im Gas-Bericht (Telemetry::gasOp).
+bool deviceSenso4sAction(uint8_t aktion, float leerKg, float gasKg, uint8_t modus);
 // Warnschwellen: Fuellstand und Sensorbatterie, jeweils in Prozent.
 void deviceLoadGasWarn(int& fuellstandPct, int& batteriePct);
 // Gemessener Tagesverbrauch an Gas (kg/Tag, geglaettet) fuer die Restreichweite; 0 = noch keiner.
@@ -32,6 +35,9 @@ void deviceSetOrientation(int ausrichtung);
 // Sprache: 0 Deutsch, 1 English, 2 Nederlands (gilt nach dem naechsten Neustart).
 int deviceLanguage();
 void deviceSetLanguage(int sprache);
+// Beschriftung des zweiten Temperaturfuehlers: 0 "Innen 2", 1 "Vorzelt" (gilt nach dem naechsten Neustart).
+int deviceAwningLabel();
+void deviceSetAwningLabel(int wahl);
 bool deviceGasSetBottle(float bottleTareKg, float capacityKg);  // Flaschen-Leergewicht + Kapazitaet
 bool deviceSetDemo(bool enabled);
 bool deviceSetEnergyPrice(float pricePerKwh);

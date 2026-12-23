@@ -146,7 +146,8 @@ SystemStatusReport computeSystemStatus(const Telemetry& t, uint16_t enabledMask,
             // Waegezelle optional -> kein Fehler, nur Hinweis.
             // Quelle offen: Waage oder Mopeka noch nicht eingerichtet bzw. ohne Messwert.
             s = {id, ModState::Init, Severity::Info,
-                 t.gasReportKnown && t.gasSource == 2 ? "Mopeka ohne Messwert" : "keine Gasquelle"};
+                 t.gasReportKnown && t.gasSource == 2 ? "Mopeka ohne Messwert"
+                 : t.gasReportKnown && t.gasSource == 3 ? "Senso4s ohne Messwert" : "keine Gasquelle"};
           }
           break;
         default: break;

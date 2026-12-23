@@ -797,7 +797,7 @@ void KnausUi::buildHomePortrait(lv_obj_t* page) {
     *halter = col;
   };
   temperatur(x1, "Innen 1", &hsInside_, &coInside_);
-  temperatur(x2, "Innen 2", &hsAwning_, &coAwning_);
+  temperatur(x2, deviceAwningLabel() ? "Vorzelt" : "Innen 2", &hsAwning_, &coAwning_);
   temperatur(x3, "Au\xC3\x9F" "en", &hsOutside_, &coOutside_);
 
   // Energie
@@ -894,7 +894,7 @@ void KnausUi::buildHome(lv_obj_t* page) {
     *holder = col;
   };
   temperature(20, "Innen 1", &hsInside_, &coInside_);
-  temperature(145, "Innen 2", &hsAwning_, &coAwning_);
+  temperature(145, deviceAwningLabel() ? "Vorzelt" : "Innen 2", &hsAwning_, &coAwning_);
   temperature(270, "Au\xC3\x9F" "en", &hsOutside_, &coOutside_);
 
   lv_obj_t* energy = card(423, 280, 389, 196, ENERGY, "Energie", &icon_bolt, GREEN);
@@ -1219,7 +1219,7 @@ void KnausUi::buildHistory(lv_obj_t* page) {
   histPeriodBtn_[1] = mkAction(right, "7 Tage", 136, 42, 109, 42, nullptr, onHistPeriod, this);
   lv_obj_set_user_data(histPeriodBtn_[0], (void*)(intptr_t)1);
   lv_obj_set_user_data(histPeriodBtn_[1], (void*)(intptr_t)7);
-  static const char* names[7] = {"Innen 1 min/max", "Innen 2 min/max",
+  const char* names[7] = {"Innen 1 min/max", deviceAwningLabel() ? "Vorzelt min/max" : "Innen 2 min/max",
                                  "Aussen min/max", "Batterie min/max",
                                  "Solar", "Landstrom", "Wasser-Delta"};
   const uint32_t cols[7] = {BLUE, BLUE, BLUE, GREEN, AMBER, AMBER, CYAN};
@@ -1325,7 +1325,7 @@ void KnausUi::buildSettings(lv_obj_t* page) {
   // ---------- Kategorie 1: Sensoren ----------
   lv_obj_t* sc = setCat_[1];
   static const char* snm[4] = {"Innen / BME280", "Au\xC3\x9F" "en / DS18B20", "Vorzelt / DS18B20", "Gas"};
-  static const char* ssb[4] = {"I2C / Sensor ESP", "OneWire / Sensor ESP", "OneWire / Sensor ESP", "Waage oder Mopeka (BLE)"};
+  static const char* ssb[4] = {"I2C / Sensor ESP", "OneWire / Sensor ESP", "OneWire / Sensor ESP", "Waage, Mopeka oder Senso4s"};
   static const Module kSensorMod[4] = {Module::Inside, Module::Outside, Module::Awning, Module::Gas};
   { const uint16_t mask = deviceModulesMask();
     for (int i = 0; i < 4; ++i) sensorOn_[i] = moduleEnabled(mask, kSensorMod[i]); }
@@ -1634,6 +1634,19 @@ static void romListeLeeren(lv_obj_t* liste) {
   lv_obj_clean(liste);
 }
 
+void KnausUi::onAwnLabel(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const int v = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e)));
+  if (v < 0 || v > 1 || v == deviceAwningLabel()) return;
+  deviceSetAwningLabel(v);
+  if (self)
+    for (int i = 0; i < 2; ++i)
+      if (self->awnBtn_[i] && lv_obj_is_valid(self->awnBtn_[i]))
+        lv_obj_set_style_bg_color(self->awnBtn_[i], lv_color_hex(i == v ? SELECTED : 0x34434c), 0);
+  showToast("Beschriftung gespeichert - Display startet neu");
+  deviceRequestRestart(1800);
+}
+
 void KnausUi::onRomOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openRomModal(); }
 
 void KnausUi::openRomModal() {
@@ -1649,7 +1662,18 @@ void KnausUi::openRomModal() {
   mkAction(panel, "X", 622, 14, 44, 38, nullptr, onCloseModal, this);
   bleStatus_ = mkLabel(panel, "Einen F\xC3\xBChler in die Hand nehmen - der steigende Wert ist es.",
                        24, 56, CYAN, &uiFont14);
-  bleList_ = mkBox(panel, 24, 84, 632, 316, 0x081522, 10, LINE);
+  // Wie heisst der zweite Fuehler in der Oberflaeche: "Innen 2" oder "Vorzelt"? Gilt nach dem Neustart.
+  mkLabel(panel, "Zweiter F\xC3\xBChler hei\xC3\x9Ft:", 24, 96, MUTED, &uiFont14);
+  {
+    const int gewaehlt = deviceAwningLabel();
+    static const char* const kName[2] = {"Innen 2", "Vorzelt"};
+    for (int i = 0; i < 2; ++i) {
+      awnBtn_[i] = mkAction(panel, kName[i], 240 + i * 150, 84, 140, 40, nullptr, onAwnLabel, this);
+      lv_obj_set_user_data(awnBtn_[i], (void*)(intptr_t)i);
+      if (i == gewaehlt) lv_obj_set_style_bg_color(awnBtn_[i], lv_color_hex(SELECTED), 0);
+    }
+  }
+  bleList_ = mkBox(panel, 24, 134, 632, 266, 0x081522, 10, LINE);
   lv_obj_set_flex_flow(bleList_, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_all(bleList_, 6, 0);
   lv_obj_set_style_pad_row(bleList_, 6, 0);
@@ -1683,12 +1707,12 @@ void KnausUi::pollRomModal() {
     mkLabel(row, wert, 12, 34, CYAN, &uiFont18);
 
     const char* zuordnung = gefunden[i].istAussen ? "aktuell: Au\xC3\x9F" "en"
-                          : gefunden[i].istVorzelt ? "aktuell: Vorzelt" : "nicht zugeordnet";
+                          : gefunden[i].istVorzelt ? (deviceAwningLabel() ? "aktuell: Vorzelt" : "aktuell: Innen 2") : "nicht zugeordnet";
     mkLabel(row, zuordnung, 150, 36, MUTED, &uiFont14);
 
     lv_obj_t* bA = mkAction(row, "Au\xC3\x9F" "en", 340, 8, 130, 48, nullptr, onRomAssignOutside, this);
     lv_obj_set_user_data(bA, (void*)(intptr_t)0);
-    lv_obj_t* bV = mkAction(row, "Vorzelt", 480, 8, 130, 48, nullptr, onRomAssignAwning, this);
+    lv_obj_t* bV = mkAction(row, deviceAwningLabel() ? "Vorzelt" : "Innen 2", 480, 8, 130, 48, nullptr, onRomAssignAwning, this);
     lv_obj_set_user_data(bV, (void*)(intptr_t)1);
   }
 }
@@ -1711,7 +1735,8 @@ void KnausUi::onRomAssignOutside(lv_event_t* e) {
 void KnausUi::onRomAssignAwning(lv_event_t* e) {
   auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
   const char* rom = romDerReihe(e);
-  showToast(rom && deviceAssignRom(1, rom) ? "Als Vorzeltf\xC3\xBChler gespeichert"
+  showToast(rom && deviceAssignRom(1, rom) ? (deviceAwningLabel() ? "Als Vorzeltf\xC3\xBChler gespeichert"
+                                                           : "Als Innen-2-F\xC3\xBChler gespeichert")
                                            : "Zuordnung fehlgeschlagen");
   if (self) self->romNextRefresh_ = millis() + 600;
 }
@@ -1756,7 +1781,8 @@ void KnausUi::openPeripheralModal(uint8_t rolle) {
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
   lv_obj_t* panel = mkBox(modal_, 172, 80, 680, 440, PANEL, 16, LINE);
   lv_obj_add_flag(panel, LV_OBJ_FLAG_CLICKABLE);
-  mkLabel(panel, rolle == 3 ? "Gassensor zuordnen" : bms ? "JBD-BMS zuordnen" : "Victron zuordnen", 24, 18, TXT, &uiFont20);
+  const bool gasSensor = rolle == BLE_DEV_MOPEKA || rolle == BLE_DEV_SENSO4S;
+  mkLabel(panel, gasSensor ? "Gassensor zuordnen" : bms ? "JBD-BMS zuordnen" : "Victron zuordnen", 24, 18, TXT, &uiFont20);
   mkAction(panel, "X", 622, 14, 44, 38, nullptr, onCloseModal, this);
   bleStatus_ = mkLabel(panel, "Der Sensor sucht ... (etwa 8 Sekunden)", 24, 56, CYAN, &uiFont14);
   bleList_ = mkBox(panel, 24, 84, 632, 272, 0x081522, 10, LINE);
@@ -1764,7 +1790,7 @@ void KnausUi::openPeripheralModal(uint8_t rolle) {
   lv_obj_set_style_pad_all(bleList_, 6, 0);
   lv_obj_set_style_pad_row(bleList_, 6, 0);
   mkAction(panel, "Zuordnung l\xC3\xB6schen", 24, 372, 250, 46, nullptr, onPeriphClear, this);
-  mkLabel(panel, rolle == 3 ? "Andere Sensoren in Reichweite werden ignoriert."
+  mkLabel(panel, gasSensor ? "Andere Sensoren in Reichweite werden ignoriert."
                  : bms ? "Ohne BMS bleibt die Batterieanzeige leer."
                      : "Victron per BLE braucht zusaetzlich den Schl\xC3\xBCssel.",
           292, 384, MUTED, &uiFont14);
@@ -1865,7 +1891,9 @@ void KnausUi::pollPeripheralVerify() {
   const bool online = devicePeripheralOnline(periphRole_);
   char text[192];
   if (online) {
-    if (periphRole_ == 3)
+    if (periphRole_ == BLE_DEV_SENSO4S)
+      snprintf(text, sizeof(text), tr("%.0f %%   Empfang %d dBm"), (double)last_.gasPercent, (int)last_.gasRssi);
+    else if (periphRole_ == BLE_DEV_MOPEKA)
       snprintf(text, sizeof(text), tr("%.0f mm   Qualit\xC3\xA4t %u von 3   %.2f V Sensorbatterie"),
                (double)last_.gasHeightMm, (unsigned)last_.gasQuality, (double)(last_.gasSensorMilliV / 1000.0F));
     else if (bms)
@@ -2250,6 +2278,38 @@ static int mopekaBatteriePct(uint16_t milliV) {
   return p < 0 ? 0 : p > 100 ? 100 : static_cast<int>(p);
 }
 
+// Sensorbatterie in Prozent: Mopeka liefert mV (umgerechnet), der Senso4s gleich Prozent
+// (0xFFFF = unbekannt). -1 = keine Angabe.
+static int gasBatteriePct(const Telemetry& t, uint8_t quelle) {
+  if (!t.gasReportKnown || !(t.gasFlags & GAS_FLAG_SEEN)) return -1;
+  if (quelle == GAS_SRC_MOPEKA) return t.gasSensorMilliV > 0 ? mopekaBatteriePct(t.gasSensorMilliV) : -1;
+  if (quelle == GAS_SRC_SENSO4S) return t.gasSensorMilliV <= 100 ? static_cast<int>(t.gasSensorMilliV) : -1;
+  return -1;
+}
+
+// Zustand, den der Senso4s selbst meldet (BleLink.h: quality). nullptr = in Ordnung.
+static const char* senso4sZustand(const Telemetry& t) {
+  if (!t.gasReportKnown || !(t.gasFlags & GAS_FLAG_SEEN)) return nullptr;
+  switch (t.gasQuality) {
+    case 1: return "Nullabgleich fehlt - Flasche abnehmen und abgleichen";
+    case 2: return "Sensorbatterie leer - bitte wechseln";
+    case 3: return "Einrichtungsfehler - Leergewicht und Gasmenge pr\xC3\xBC" "fen";
+    case 4: return "Sensor startet ...";
+    default: return nullptr;
+  }
+}
+
+// Warnungen der PLUS-Ausfuehrung als Text ("Neigung, Bewegung"); leer = keine.
+static void senso4sWarnungen(uint8_t warn, char* out, size_t n) {
+  out[0] = '\0';
+  static const struct { uint8_t bit; const char* name; } kW[] = {{2, "Neigung"}, {4, "Bewegung"}, {1, "Temperatur"}};
+  for (const auto& w : kW) {
+    if (!(warn & w.bit)) continue;
+    const size_t len = strlen(out);
+    snprintf(out + len, n - len, "%s%s", len ? ", " : "", tr(w.name));
+  }
+}
+
 // Kachel auf der Uebersicht: Quelle in der Unterzeile und Warnfarben. Die Warnung
 // gilt nur fuer einen GUELTIGEN Wert - ohne Messung gibt es nichts zu warnen.
 void KnausUi::updateGasTile(const Telemetry& t) {
@@ -2257,9 +2317,9 @@ void KnausUi::updateGasTile(const Telemetry& t) {
   const uint8_t quelle = gasQuelleVon(t);
   const bool bekannt = t.gasKgKnown || t.gasKnown;
   const bool niedrig = bekannt && gasLowPct_ > 0 && t.gasPercent <= (float)gasLowPct_;
-  const bool batt = quelle == GAS_SRC_MOPEKA && t.gasReportKnown && (t.gasFlags & GAS_FLAG_SEEN) &&
-                    t.gasSensorMilliV > 0 && gasBattPct_ > 0 &&
-                    mopekaBatteriePct(t.gasSensorMilliV) <= gasBattPct_;
+  const int battNow = gasBatteriePct(t, quelle);
+  const bool batt = (battNow >= 0 && gasBattPct_ > 0 && battNow <= gasBattPct_) ||
+                    (quelle == GAS_SRC_SENSO4S && t.gasReportKnown && (t.gasFlags & GAS_FLAG_SEEN) && t.gasQuality == 2);
   if (gasCaption_) {
     char text[32];
     if (niedrig) snprintf(text, sizeof(text), "Gas - fast leer");
@@ -2282,10 +2342,11 @@ void KnausUi::updateGasTile(const Telemetry& t) {
 // Drei Knoepfe oben im Dialog; der gewaehlte ist hervorgehoben.
 void KnausUi::addGasSourceRow(lv_obj_t* p) {
   const uint8_t q = deviceGasSource();
-  lv_obj_t* b0 = mkAction(p, "Aus", 330, 8, 110, 40, nullptr, onGasSrcOff, this);
-  lv_obj_t* b1 = mkAction(p, "Waage", 448, 8, 110, 40, nullptr, onGasSrcHx, this);
-  lv_obj_t* b2 = mkAction(p, "Mopeka", 566, 8, 110, 40, nullptr, onGasSrcMop, this);
-  lv_obj_t* sel = q == GAS_SRC_OFF ? b0 : q == GAS_SRC_HX711 ? b1 : b2;
+  lv_obj_t* b0 = mkAction(p, "Aus", 300, 8, 100, 40, nullptr, onGasSrcOff, this);
+  lv_obj_t* b1 = mkAction(p, "Waage", 408, 8, 110, 40, nullptr, onGasSrcHx, this);
+  lv_obj_t* b2 = mkAction(p, "Mopeka", 526, 8, 110, 40, nullptr, onGasSrcMop, this);
+  lv_obj_t* b3 = mkAction(p, "Senso4s", 644, 8, 120, 40, nullptr, onGasSrcSen, this);
+  lv_obj_t* sel = q == GAS_SRC_OFF ? b0 : q == GAS_SRC_HX711 ? b1 : q == GAS_SRC_MOPEKA ? b2 : b3;
   lv_obj_set_style_bg_color(sel, lv_color_hex(SELECTED), 0);
 }
 
@@ -2295,7 +2356,8 @@ void KnausUi::setGasSource(uint8_t quelle) {
   if (sensorSw_[3]) setSwitchState(sensorSw_[3], sensorOn_[3]);
   applySensorVisibility();
   showToast(!ok ? "Gas-Quelle gespeichert - Sensor offline, wird beim Verbinden \xC3\xBC" "bernommen"
-            : quelle == GAS_SRC_OFF ? "Gas: aus" : quelle == GAS_SRC_HX711 ? "Gas: Waage" : "Gas: Mopeka");
+            : quelle == GAS_SRC_OFF ? "Gas: aus" : quelle == GAS_SRC_HX711 ? "Gas: Waage"
+            : quelle == GAS_SRC_MOPEKA ? "Gas: Mopeka" : "Gas: Senso4s");
   if (quelle == GAS_SRC_OFF) closeModal();
   else if (quelle == GAS_SRC_HX711) openGasModal();
   else openMopekaModal();
@@ -2303,11 +2365,13 @@ void KnausUi::setGasSource(uint8_t quelle) {
 void KnausUi::onGasSrcOff(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->setGasSource(GAS_SRC_OFF); }
 void KnausUi::onGasSrcHx(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->setGasSource(GAS_SRC_HX711); }
 void KnausUi::onGasSrcMop(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->setGasSource(GAS_SRC_MOPEKA); }
+void KnausUi::onGasSrcSen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->setGasSource(GAS_SRC_SENSO4S); }
 
 // "Gas" in den Einstellungen: der Dialog der gewaehlten Quelle. Bei "Aus" der
 // der Waage, denn der enthaelt die Quellenwahl, mit der man wieder einschaltet.
 void KnausUi::openGasSettings() {
-  if (deviceGasSource() == GAS_SRC_MOPEKA) openMopekaModal(); else openGasModal();
+  const uint8_t q = deviceGasSource();
+  if (q == GAS_SRC_MOPEKA || q == GAS_SRC_SENSO4S) openMopekaModal(); else openGasModal();
 }
 void KnausUi::onGasOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openGasSettings(); }
 void KnausUi::onGasDetail(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openGasDetail(); }
@@ -2352,6 +2416,28 @@ static bool gasDetailText(const Telemetry& t, int lowPct, int battPct,
     else if (gesehen && battPct > 0 && mopekaBatteriePct(t.gasSensorMilliV) <= battPct) {
       snprintf(hint, hn, "ACHTUNG: Sensorbatterie schwach"); kritisch = true;
     } else snprintf(hint, hn, "%s", hinweis);
+  } else if (quelle == GAS_SRC_SENSO4S) {
+    const bool gesehen = t.gasReportKnown && (t.gasFlags & GAS_FLAG_SEEN);
+    const bool gueltig = t.gasReportKnown && (t.gasFlags & GAS_FLAG_VALID);
+    char alter[32] = "--", batt[16] = "--", warn[64];
+    if (gueltig && t.gasAgeS != 0xFFFF) snprintf(alter, sizeof(alter), tr("vor %u s"), (unsigned)t.gasAgeS);
+    const int bp = gasBatteriePct(t, quelle);
+    if (bp >= 0) snprintf(batt, sizeof(batt), "%d %%", bp);
+    senso4sWarnungen(gesehen ? (t.gasHardwareId >> 4) & 7 : 0, warn, sizeof(warn));
+    const char* hinweis = "";
+    if (!t.sensorOnline) hinweis = "Sensor-ESP nicht verbunden";
+    else if (!t.gasReportKnown) hinweis = "Sensor meldet keine Gasdaten";
+    else if (!(t.gasFlags & GAS_FLAG_PAIRED)) hinweis = "Kein Senso4s ausgew\xC3\xA4hlt - bitte unter Einstellungen ausw\xC3\xA4hlen";
+    else if (!gesehen) hinweis = "Noch kein Rundruf geh\xC3\xB6rt - Sensor in Reichweite?";
+    else if (senso4sZustand(t)) hinweis = senso4sZustand(t);
+    else if (!gueltig) hinweis = "Keine Daten (zuletzt vor zu langer Zeit)";
+    snprintf(out, n, tr("Quelle: Senso4s%s\nF\xC3\xBCllstand: %s\nSensorbatterie: %s\nEmpfang: %d dBm\nLetzte Messung: %s"),
+             (t.gasFlags & GAS_FLAG_SIMULATION) ? " (Simulation)" : "", proz, batt, gesehen ? (int)t.gasRssi : 0, alter);
+    if (niedrig) { snprintf(hint, hn, tr("ACHTUNG: Gas niedrig (unter %d %%)"), lowPct); kritisch = true; }
+    else if (gesehen && bp >= 0 && battPct > 0 && bp <= battPct) {
+      snprintf(hint, hn, "ACHTUNG: Sensorbatterie schwach"); kritisch = true;
+    } else if (warn[0]) { snprintf(hint, hn, tr("ACHTUNG: Sensor meldet %s"), warn); kritisch = true; }
+    else snprintf(hint, hn, "%s", hinweis);
   } else {
     const float faktor = t.gasScale;
     const bool kal = faktor != 0.0F && faktor != 1.0F;
@@ -2382,8 +2468,13 @@ void KnausUi::openGasDetail() {
   gasDetailHint_ = mkLabel(panel, "", 24, 300, AMBER, &uiFont18);
   lv_label_set_long_mode(gasDetailHint_, LV_LABEL_LONG_MODE_WRAP);
   lv_obj_set_width(gasDetailHint_, 612);
-  mkLabel(panel, "Die Mopeka-Messung ist nur auf wenige Prozent genau; Rost oder", 24, 356, MUTED, &uiFont14);
-  mkLabel(panel, "Schmutz am Flaschenboden k\xC3\xB6nnen sie zus\xC3\xA4tzlich verf\xC3\xA4lschen.", 24, 378, MUTED, &uiFont14);
+  if (gasQuelleVon(last_) == GAS_SRC_SENSO4S) {
+    mkLabel(panel, "Der Senso4s misst alle 15 Minuten. Leergewicht, Gasmenge und", 24, 356, MUTED, &uiFont14);
+    mkLabel(panel, "Nullabgleich stellt man unter Einstellungen ein.", 24, 378, MUTED, &uiFont14);
+  } else {
+    mkLabel(panel, "Die Mopeka-Messung ist nur auf wenige Prozent genau; Rost oder", 24, 356, MUTED, &uiFont14);
+    mkLabel(panel, "Schmutz am Flaschenboden k\xC3\xB6nnen sie zus\xC3\xA4tzlich verf\xC3\xA4lschen.", 24, 378, MUTED, &uiFont14);
+  }
   mkAction(panel, "Einstellungen", 24, 402, 240, 50, nullptr, onGasOpen, this);
   gasDetailOpen_ = true;
   pollGasDetail();
@@ -2450,7 +2541,7 @@ void KnausUi::updateGasPage(const Telemetry& t) {
   const char* note = kNotiz[static_cast<uint8_t>(verbrauch.basis)];
   if (gasBigNote_) { const char* c = lv_label_get_text(gasBigNote_); if (!c || strcmp(c, note) != 0) lv_label_set_text(gasBigNote_, note); }
   const uint8_t quelle = gasQuelleVon(t);
-  const char* src = quelle == GAS_SRC_MOPEKA ? "Mopeka" : "Waage";
+  const char* src = quelle == GAS_SRC_MOPEKA ? "Mopeka" : quelle == GAS_SRC_SENSO4S ? "Senso4s" : "Waage";
   if (gasBigSrc_) { const char* c = lv_label_get_text(gasBigSrc_); if (!c || strcmp(c, src) != 0) lv_label_set_text(gasBigSrc_, src); }
 
   // Flasche fuellen; bei niedrigem Stand rot
@@ -2472,6 +2563,11 @@ void KnausUi::updateGasPage(const Telemetry& t) {
         else if (!(t.gasFlags & GAS_FLAG_SEEN)) h = "Noch kein Paket";
         else if (!(t.gasFlags & GAS_FLAG_VALID)) h = "Keine g\xC3\xBCltige Messung";
         else if (!(t.gasFlags & GAS_FLAG_CALIBRATED)) h = "Leer/voll fehlt";
+      } else if (quelle == GAS_SRC_SENSO4S) {
+        if (!t.gasReportKnown) h = "Keine Gasdaten";
+        else if (!(t.gasFlags & GAS_FLAG_PAIRED)) h = "Kein Sensor gew\xC3\xA4hlt";
+        else if (!(t.gasFlags & GAS_FLAG_SEEN)) h = "Noch nicht abgefragt";
+        else if (!(t.gasFlags & GAS_FLAG_VALID)) h = "Keine g\xC3\xBCltige Messung";
       } else h = "Waage nicht kalibriert";
     }
     const char* c = lv_label_get_text(gasBigHint_);
@@ -2501,9 +2597,10 @@ void KnausUi::openMopekaModal() {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  const bool senso = deviceGasSource() == GAS_SRC_SENSO4S;   // Senso4s: Prozentwert kommt vom Sensor
   lv_obj_t* p = mkBox(modal_, 40, 8, 944, 312, PANEL, 16, LINE);
   lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
-  mkLabel(p, "Gas: Mopeka", 24, 14, TXT, &uiFont20);
+  mkLabel(p, senso ? "Gas: Senso4s" : "Gas: Mopeka", 24, 14, TXT, &uiFont20);
   mkAction(p, "X", 884, 12, 44, 38, nullptr, onCloseModal, this);
   addGasSourceRow(p);
 
@@ -2521,31 +2618,54 @@ void KnausUi::openMopekaModal() {
 
   // Zeile 1: Sensor, Flasche, Warnschwellen
   mopSensorLbl_ = mkLabel(p, "Sensor", 24, 58, MUTED, &uiFont14);
-  mkAction(p, "Sensor w\xC3\xA4hlen", 24, 80, 200, 52, nullptr, onMopPick, this);
-  mkLabel(p, "Flasche (Propan)", 244, 58, MUTED, &uiFont14);
-  mkAction(p, "5 kg", 244, 80, 74, 52, nullptr, onMopCap5, this);
-  mkAction(p, "11 kg", 324, 80, 74, 52, nullptr, onMopCap11, this);
-  mkAction(p, "33 kg", 404, 80, 74, 52, nullptr, onMopCap33, this);
-  mkLabel(p, "F\xC3\xBCllgewicht (kg)", 498, 58, MUTED, &uiFont14);
-  mopFillTA_ = feld(498, 80, 130, "z.B. 11", 6);
-  mkLabel(p, tr("Gas-Warnung (%)"), 648, 58, MUTED, &uiFont14);
-  mopWarnTA_ = feld(648, 80, 120, "15", 3);
-  mkLabel(p, tr("Batterie (%)"), 788, 58, MUTED, &uiFont14);
-  mopBattTA_ = feld(788, 80, 132, "20", 3);
+  mkAction(p, "Sensor w\xC3\xA4hlen", 24, 80, senso ? 190 : 200, 52, nullptr, onMopPick, this);
+  senEmptyTA_ = senCapTA_ = senUseBtn_ = nullptr;
+  mopFillTA_ = mopEmptyTA_ = mopFullTA_ = nullptr;
+  if (senso) {
+    // Der Senso4s rechnet selbst in Prozent; Leergewicht, Gasmenge und Nutzung stehen in ihm.
+    mkLabel(p, "Leergewicht (kg)", 230, 58, MUTED, &uiFont14);
+    senEmptyTA_ = feld(230, 80, 110, "10", 5);
+    mkLabel(p, "Gasmenge (kg)", 350, 58, MUTED, &uiFont14);
+    senCapTA_ = feld(350, 80, 110, "11", 5);
+    mkLabel(p, "Nutzung", 470, 58, MUTED, &uiFont14);
+    senUseBtn_ = mkAction(p, "Haushalt", 470, 80, 150, 52, nullptr, onSenUse, this);
+    mkLabel(p, tr("Gas-Warnung (%)"), 636, 58, MUTED, &uiFont14);
+    mopWarnTA_ = feld(636, 80, 120, "15", 3);
+    mkLabel(p, tr("Batterie (%)"), 772, 58, MUTED, &uiFont14);
+    mopBattTA_ = feld(772, 80, 132, "20", 3);
+    mkAction(p, "Vom Sensor lesen", 24, 146, 210, 52, nullptr, onSenRead, this);
+    mkAction(p, "Auf Sensor schreiben", 244, 146, 250, 52, nullptr, onSenWrite, this);
+    mkAction(p, "Nullabgleich", 504, 146, 190, 52, nullptr, onSenZero, this);
+    mkAction(p, "Speichern", 736, 146, 184, 52, nullptr, onMopSave, this);
+    mopInfoLbl_ = mkLabel(p, "", 24, 214, CYAN, &uiFont16);
+    mkLabel(p, "Nullabgleich: Flasche von der Waage nehmen, antippen, danach", 24, 248, MUTED, &uiFont14);
+    mkLabel(p, "die Flasche wieder aufstellen. Die Werte stehen im Sensor selbst.", 24, 270, MUTED, &uiFont14);
+  } else {
+    mkLabel(p, "Flasche (Propan)", 244, 58, MUTED, &uiFont14);
+    mkAction(p, "5 kg", 244, 80, 74, 52, nullptr, onMopCap5, this);
+    mkAction(p, "11 kg", 324, 80, 74, 52, nullptr, onMopCap11, this);
+    mkAction(p, "33 kg", 404, 80, 74, 52, nullptr, onMopCap33, this);
+    mkLabel(p, "F\xC3\xBCllgewicht (kg)", 498, 58, MUTED, &uiFont14);
+    mopFillTA_ = feld(498, 80, 130, "z.B. 11", 6);
+    mkLabel(p, tr("Gas-Warnung (%)"), 648, 58, MUTED, &uiFont14);
+    mopWarnTA_ = feld(648, 80, 120, "15", 3);
+    mkLabel(p, tr("Batterie (%)"), 788, 58, MUTED, &uiFont14);
+    mopBattTA_ = feld(788, 80, 132, "20", 3);
 
-  // Zeile 2: leer/voll
-  mkLabel(p, "H\xC3\xB6he leer (mm)", 24, 146, MUTED, &uiFont14);
-  mopEmptyTA_ = feld(24, 168, 140, "0", 6);
-  mkAction(p, "Jetzt als LEER", 172, 168, 180, 52, nullptr, onMopMarkEmpty, this);
-  mkLabel(p, "H\xC3\xB6he voll (mm)", 380, 146, MUTED, &uiFont14);
-  mopFullTA_ = feld(380, 168, 140, "0", 6);
-  mkAction(p, "Jetzt als VOLL", 528, 168, 180, 52, nullptr, onMopMarkFull, this);
-  mkAction(p, "Speichern", 736, 168, 184, 52, nullptr, onMopSave, this);
+    // Zeile 2: leer/voll
+    mkLabel(p, "H\xC3\xB6he leer (mm)", 24, 146, MUTED, &uiFont14);
+    mopEmptyTA_ = feld(24, 168, 140, "0", 6);
+    mkAction(p, "Jetzt als LEER", 172, 168, 180, 52, nullptr, onMopMarkEmpty, this);
+    mkLabel(p, "H\xC3\xB6he voll (mm)", 380, 146, MUTED, &uiFont14);
+    mopFullTA_ = feld(380, 168, 140, "0", 6);
+    mkAction(p, "Jetzt als VOLL", 528, 168, 180, 52, nullptr, onMopMarkFull, this);
+    mkAction(p, "Speichern", 736, 168, 184, 52, nullptr, onMopSave, this);
 
-  // Zeile 3: Live-Zeile und Hinweis
-  mopInfoLbl_ = mkLabel(p, "", 24, 236, CYAN, &uiFont16);
-  mkLabel(p, "Hinweis: Die Messung ist nur auf wenige Prozent genau; Rost oder Schmutz am Boden verf\xC3\xA4lschen sie.",
-          24, 272, MUTED, &uiFont14);
+    // Zeile 3: Live-Zeile und Hinweis
+    mopInfoLbl_ = mkLabel(p, "", 24, 236, CYAN, &uiFont16);
+    mkLabel(p, "Hinweis: Die Messung ist nur auf wenige Prozent genau; Rost oder Schmutz am Boden verf\xC3\xA4lschen sie.",
+            24, 272, MUTED, &uiFont14);
+  }
 
   // Startwerte aus dem letzten Bericht des Sensors und den Anzeige-Einstellungen.
   mopekaFeldSetzen(mopFillTA_, "%g", last_.gasFillKg > 0 ? last_.gasFillKg : 11.0F);
@@ -2553,15 +2673,58 @@ void KnausUi::openMopekaModal() {
   mopekaFeldSetzen(mopFullTA_, "%.0f", last_.gasFullMm);
   mopekaFeldSetzen(mopWarnTA_, "%.0f", (float)gasLowPct_);
   mopekaFeldSetzen(mopBattTA_, "%.0f", (float)gasBattPct_);
+  if (senso) { senUsage_ = 5; senso4sFelderFuellen(); senAction_ = 0xFF; senSeq_ = 0xFF; senZeroUntil_ = 0; }
 
   kb_ = lv_keyboard_create(modal_);
   lv_keyboard_set_mode(kb_, LV_KEYBOARD_MODE_NUMBER);
   lv_obj_set_size(kb_, 944, 264);
   lv_obj_align(kb_, LV_ALIGN_BOTTOM_MID, 0, -8);
-  lv_keyboard_set_textarea(kb_, mopFillTA_);
+  lv_keyboard_set_textarea(kb_, senso ? senEmptyTA_ : mopFillTA_);
   mopOpen_ = true;
   mopRefreshAt_ = 0;
   pollMopekaModal();
+}
+
+static void senNutzungTextSetzen(lv_obj_t* btn, uint8_t m) {
+  static const char* kNutzung[] = {"Haushalt", "BBQ", "Camping", "Caravanning", "Heizung", "Haushalt"};
+  if (!btn) return;
+  lv_obj_t* l = lv_obj_get_child(btn, 0);
+  if (l) lv_label_set_text(l, kNutzung[m <= 5 ? m : 0]);
+}
+
+// Felder und Nutzung aus dem Bericht des Sensors uebernehmen (nur wenn er die Konfiguration kennt).
+void KnausUi::senso4sFelderFuellen() {
+  if (last_.gasEmptyMm >= 3.0F && last_.gasFullMm >= 0.5F) {
+    mopekaFeldSetzen(senEmptyTA_, "%g", last_.gasEmptyMm);
+    mopekaFeldSetzen(senCapTA_, "%g", last_.gasFullMm);
+    if (last_.gasTempC >= 1 && last_.gasTempC <= 5) senUsage_ = static_cast<uint8_t>(last_.gasTempC);
+  } else if (last_.gasReportKnown && (last_.gasFlags & GAS_FLAG_SEEN)) {
+    const uint8_t m = last_.gasHardwareId & 0x07;
+    if (m >= 1 && m <= 5) senUsage_ = m;
+  }
+  senNutzungTextSetzen(senUseBtn_, senUsage_);
+}
+
+// Meldung nach einer Verbindungsaktion (der Sensor zaehlt je Abschluss eine Nummer hoch).
+void KnausUi::senso4sErgebnis(uint8_t code) {
+  const uint8_t aktion = senAction_;
+  senAction_ = 0xFF;
+  switch (code) {
+    case SENSO4S_OP_OK:
+      if (aktion == 0) { senso4sFelderFuellen(); showToast("Vom Sensor gelesen"); }
+      else if (aktion == 1) { senso4sFelderFuellen(); showToast("Auf den Sensor geschrieben"); }
+      else if (aktion == 2) showToast("Nullabgleich fertig - Flasche wieder aufstellen");
+      else showToast("Fertig");
+      break;
+    case SENSO4S_OP_NOT_HEARD: showToast("Sensor nicht geh\xC3\xB6rt - n\xC3\xA4her heran oder warten"); break;
+    case SENSO4S_OP_BUSY_LINK: showToast("Kein freier Funkplatz - gleich noch mal"); break;
+    case SENSO4S_OP_CONNECT_FAILED: showToast("Verbindung fehlgeschlagen - ist die Hersteller-App noch verbunden?"); break;
+    case SENSO4S_OP_NO_SERVICE: showToast("Sensor antwortet nicht wie ein Senso4s"); break;
+    case SENSO4S_OP_REJECTED: showToast("Sensor hat die \xC3\x84nderung abgelehnt"); break;
+    case SENSO4S_OP_TIMEOUT: showToast("Keine Antwort vom Nullabgleich"); break;
+    case SENSO4S_OP_ZERO_WARN: showToast("Nullabgleich nicht erfolgreich (Flasche noch auf der Waage?)"); break;
+    default: showToast("Fehlgeschlagen"); break;
+  }
 }
 
 void KnausUi::pollMopekaModal() {
@@ -2571,6 +2734,12 @@ void KnausUi::pollMopekaModal() {
     mopRefreshAt_ = 0;
     mopekaFeldSetzen(mopEmptyTA_, "%.0f", last_.gasEmptyMm);
     mopekaFeldSetzen(mopFullTA_, "%.0f", last_.gasFullMm);
+  }
+  if (deviceGasSource() == GAS_SRC_SENSO4S && last_.gasReportKnown) {
+    const uint8_t seq = (last_.gasOp >> 4) & 0x03;
+    const bool busy = (last_.gasOp & SENSO4S_BUSY_BIT) != 0;
+    if (senSeq_ == 0xFF) senSeq_ = seq;                  // erster Blick: nichts melden
+    else if (seq != senSeq_ && !busy) { senSeq_ = seq; senso4sErgebnis(last_.gasOp & 0x0F); }
   }
   if (mopSensorLbl_) {
     const char* z = !last_.gasReportKnown ? "Sensor"
@@ -2582,8 +2751,20 @@ void KnausUi::pollMopekaModal() {
   char text[160];
   if (!last_.sensorOnline) snprintf(text, sizeof(text), "Sensor-ESP nicht verbunden");
   else if (!last_.gasReportKnown) snprintf(text, sizeof(text), "Der Sensor meldet keine Gasdaten (Firmware zu alt?)");
-  else if (!(last_.gasFlags & GAS_FLAG_PAIRED)) snprintf(text, sizeof(text), "Noch kein Mopeka ausgew\xC3\xA4hlt - \"Sensor w\xC3\xA4hlen\" antippen");
-  else if (!(last_.gasFlags & GAS_FLAG_SEEN)) snprintf(text, sizeof(text), "Ausgew\xC3\xA4hlt, aber noch kein Paket geh\xC3\xB6rt ...");
+  else if (!(last_.gasFlags & GAS_FLAG_PAIRED)) snprintf(text, sizeof(text), deviceGasSource() == GAS_SRC_SENSO4S
+           ? "Noch kein Senso4s ausgew\xC3\xA4hlt - \"Sensor w\xC3\xA4hlen\" antippen"
+           : "Noch kein Mopeka ausgew\xC3\xA4hlt - \"Sensor w\xC3\xA4hlen\" antippen");
+  else if (!(last_.gasFlags & GAS_FLAG_SEEN)) snprintf(text, sizeof(text), deviceGasSource() == GAS_SRC_SENSO4S
+           ? "Ausgew\xC3\xA4hlt, aber noch kein Rundruf geh\xC3\xB6rt ..."
+           : "Ausgew\xC3\xA4hlt, aber noch kein Paket geh\xC3\xB6rt ...");
+  else if (deviceGasSource() == GAS_SRC_SENSO4S) {
+    const int bp = gasBatteriePct(last_, GAS_SRC_SENSO4S);
+    if (last_.gasOp & SENSO4S_BUSY_BIT) snprintf(text, sizeof(text), "Verbindung zum Sensor l\xC3\xA4uft ...");
+    else if (senso4sZustand(last_)) snprintf(text, sizeof(text), "%s", senso4sZustand(last_));
+    else if (!(last_.gasFlags & GAS_FLAG_VALID)) snprintf(text, sizeof(text), "Keine Daten (zuletzt vor zu langer Zeit)");
+    else snprintf(text, sizeof(text), tr("%.0f %%   Batterie %d %%   %d dBm   vor %u s"), (double)last_.gasPercent,
+                  bp < 0 ? 0 : bp, (int)last_.gasRssi, (unsigned)last_.gasAgeS);
+  }
   else if (!(last_.gasFlags & GAS_FLAG_VALID)) snprintf(text, sizeof(text), tr("Keine g\xC3\xBCltige Messung (Qualit\xC3\xA4t %u von 3, %d dBm)"),
                                                        (unsigned)last_.gasQuality, (int)last_.gasRssi);
   else snprintf(text, sizeof(text), tr("H\xC3\xB6he %.0f mm   Qualit\xC3\xA4t %u von 3   %d dBm   vor %u s"),
@@ -2598,7 +2779,7 @@ void KnausUi::onMopCap33(lv_event_t* e) { auto* s = static_cast<KnausUi*>(lv_eve
 
 void KnausUi::onMopPick(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
-  if (s) s->openPeripheralModal(3);   // gleiche Auswahlliste wie BMS und Victron
+  if (s) s->openPeripheralModal(deviceGasSource() == GAS_SRC_SENSO4S ? BLE_DEV_SENSO4S : BLE_DEV_MOPEKA);   // gleiche Liste wie BMS und Victron
 }
 
 void KnausUi::onMopMarkEmpty(lv_event_t* e) {
@@ -2616,18 +2797,66 @@ void KnausUi::onMopMarkFull(lv_event_t* e) {
 
 void KnausUi::onMopSave(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
-  const float fuell = mopekaFeldLesen(s->mopFillTA_);
-  const float leer = mopekaFeldLesen(s->mopEmptyTA_);
-  const float voll = mopekaFeldLesen(s->mopFullTA_);
-  if (fuell < 0.5F) { showToast("Bitte das F\xC3\xBCllgewicht in kg eintragen"); return; }
-  if (!(leer == 0.0F && voll == 0.0F) && !(voll > leer + 1.0F)) { showToast("\"Voll\" muss h\xC3\xB6her als \"leer\" liegen"); return; }
+  const bool senso = deviceGasSource() == GAS_SRC_SENSO4S;
+  if (!senso) {
+    const float fuell = mopekaFeldLesen(s->mopFillTA_);
+    const float leer = mopekaFeldLesen(s->mopEmptyTA_);
+    const float voll = mopekaFeldLesen(s->mopFullTA_);
+    if (fuell < 0.5F) { showToast("Bitte das F\xC3\xBCllgewicht in kg eintragen"); return; }
+    if (!(leer == 0.0F && voll == 0.0F) && !(voll > leer + 1.0F)) { showToast("\"Voll\" muss h\xC3\xB6her als \"leer\" liegen"); return; }
+  }
   s->gasLowPct_ = static_cast<int>(mopekaFeldLesen(s->mopWarnTA_));
   s->gasBattPct_ = static_cast<int>(mopekaFeldLesen(s->mopBattTA_));
   deviceSaveGasWarn(s->gasLowPct_, s->gasBattPct_);
   deviceLoadGasWarn(s->gasLowPct_, s->gasBattPct_);   // auf den gespeicherten (begrenzten) Wert zurueck
-  const bool ok = deviceMopekaSave(fuell, leer, voll);
+  if (senso) {
+    // Leergewicht, Gasmenge und Nutzung gehen nur ueber "Auf Sensor schreiben" in den Sensor.
+    showToast("Gas-Einstellungen gespeichert");
+    s->closeModal();
+    return;
+  }
+  const bool ok = deviceMopekaSave(mopekaFeldLesen(s->mopFillTA_), mopekaFeldLesen(s->mopEmptyTA_), mopekaFeldLesen(s->mopFullTA_));
   showToast(ok ? "Gas-Einstellungen gespeichert" : "Sensor offline - nicht gespeichert");
   if (ok) s->closeModal();
+}
+
+void KnausUi::onSenUse(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  uint8_t m = static_cast<uint8_t>(s->senUsage_ + 1);
+  if (m > 5) m = 1;
+  const bool plus = !(s->last_.gasFlags & GAS_FLAG_SEEN) || (s->last_.gasHardwareId & 0x08);
+  if (m == 3 && !plus) m = 4;   // Caravanning gibt es nur beim PLUS
+  s->senUsage_ = m;
+  senNutzungTextSetzen(s->senUseBtn_, m);
+}
+void KnausUi::onSenRead(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  if (deviceSenso4sAction(0, 0.0F, 0.0F, 0)) { s->senAction_ = 0; showToast("Wird an den Sensor gesendet ..."); }
+  else showToast("Sensor offline");
+}
+void KnausUi::onSenWrite(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const float leer = mopekaFeldLesen(s->senEmptyTA_);
+  const float gas = mopekaFeldLesen(s->senCapTA_);
+  if (!(leer >= 3.0F && leer <= 45.0F)) { showToast("Leergewicht: 3 bis 45 kg"); return; }
+  if (!(gas >= 0.5F && gas <= 30.0F)) { showToast("Gasmenge: 0,5 bis 30 kg"); return; }
+  if (deviceSenso4sAction(1, leer, gas, s->senUsage_)) { s->senAction_ = 1; showToast("Wird an den Sensor gesendet ..."); }
+  else showToast("Sensor offline");
+}
+// Der Nullabgleich geht nur mit leerer Waage: der erste Druck macht ihn scharf, der zweite
+// innerhalb von 8 Sekunden fuehrt ihn aus.
+void KnausUi::onSenZero(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const uint32_t now = millis();
+  if (s->senZeroUntil_ && static_cast<int32_t>(s->senZeroUntil_ - now) > 0) {
+    s->senZeroUntil_ = 0;
+    if (deviceSenso4sAction(2, 0.0F, 0.0F, 0)) { s->senAction_ = 2; showToast("Wird an den Sensor gesendet ..."); }
+    else showToast("Sensor offline");
+    return;
+  }
+  s->senZeroUntil_ = now + 8000UL;
+  if (!s->senZeroUntil_) s->senZeroUntil_ = 1;
+  showToast("Flasche von der Waage nehmen und \"Nullabgleich\" noch einmal antippen");
 }
 
 // Keyboard folgt dem fokussierten Feld (fuer Dialoge mit mehreren Feldern)

@@ -11,6 +11,13 @@ when you set it up. No cloud, no internet, no account.
 
 - **Everything at a glance:** battery, solar yield, mains power, fresh water, gas bottle with remaining amount and
   range, temperature and humidity inside and outside.
+- **Gas, selectable:** in the settings you choose how the level is measured: with a **gas bottle scale** (HX711
+  with load cell), a **Mopeka Pro sensor** or a **Senso4s** (both by radio). It shows percent, remaining amount
+  in kilograms and the expected range.
+- **Power and battery:** battery (JBD battery management), Victron solar charger (by Bluetooth or cable) and
+  mains power through a Shelly plug.
+- **Water and climate:** fresh-water level, two temperature probes (for example inside and awning), humidity
+  and air pressure.
 - **Levelling:** the display shows how much the caravan is tilted and by how many millimetres you have to raise
   which side.
 - **Warnings:** for example for condensation (dew), low gas level or a weak sensor battery.
@@ -48,7 +55,7 @@ flowchart LR
 
 **Depending on what you want to measure:** tilt sensor (BNO055 or BNO08x), climate sensor (BME280 or BMP280), two
 temperature sensors (DS18B20), ultrasonic sensor for the water tank (A02YYUW), battery management (JBD), Victron solar
-charger, Shelly plug for mains power, and for gas either a scale (HX711 with load cell) or a Mopeka Pro sensor.
+charger, Shelly plug for mains power, and for gas either a scale (HX711 with load cell), a Mopeka Pro sensor or a Senso4s.
 
 The board and the enclosure parts for 3D printing are in the [`hardware/`](hardware/README.en.md) folder.
 
@@ -68,6 +75,7 @@ Most of it runs on the real device. Some parts have not been tried yet or have k
 | Gas with scale (HX711) | **Tried on the device** |
 | Fresh water (ultrasonic sensor) | **Works, with a limitation:** the level is not always detected correctly. Switching to a laser sensor is being considered |
 | Gas with Mopeka sensor | **Not tested yet** (the sensor is still missing). The calculation is checked on a computer, not on the device |
+| Gas with Senso4s sensor | **Not tested yet** (the sensor is still missing). The evaluation is checked on a computer, the radio connection not on the device |
 | Victron solar charger over Bluetooth | **Not tested yet** |
 | Victron solar charger over cable (VE.Direct) | **Not tested yet** |
 | Door contact | **Prepared only**, no function |

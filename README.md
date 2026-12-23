@@ -11,6 +11,13 @@ Temperatur und die Neigung beim Aufstellen. Ohne Cloud, ohne Internet, ohne Kont
 
 - **Alles auf einen Blick:** Batterie, Solarertrag, Landstrom, Frischwasser, Gasflasche mit Restmenge und
   Reichweite, Temperatur und Luftfeuchte innen und außen.
+- **Gas, wählbar:** Du entscheidest in den Einstellungen, womit der Füllstand gemessen wird: mit einer
+  **Gasflaschenwaage** (HX711 mit Wägezelle), einem **Mopeka-Pro-Sensor** oder einem **Senso4s** (beide per Funk).
+  Angezeigt werden Prozent, Restmenge in Kilogramm und die voraussichtliche Reichweite.
+- **Strom und Batterie:** Batterie (JBD-Batteriemanagement), Solarregler von Victron (per Bluetooth oder Kabel)
+  und Landstrom über einen Shelly-Zwischenstecker.
+- **Wasser und Klima:** Frischwasserstand, zwei Temperaturfühler (zum Beispiel innen und Vorzelt), Luftfeuchte
+  und Luftdruck.
 - **Nivellieren:** Das Display zeigt, wie schief der Wohnwagen steht und wie viele Millimeter du an welcher Seite
   auffahren musst.
 - **Warnungen:** zum Beispiel bei Kondensation (Tauwasser), niedrigem Gasstand oder schwacher Sensorbatterie.
@@ -49,7 +56,7 @@ flowchart LR
 **Je nachdem, was du messen willst:** Neigungssensor (BNO055 oder BNO08x), Klimasensor (BME280 oder BMP280),
 zwei Temperaturfühler (DS18B20), Ultraschallsensor für den Wassertank (A02YYUW), Batterie-Management (JBD),
 Victron-Solarregler, Shelly-Zwischenstecker für den Landstrom, und für Gas entweder eine Waage (HX711 mit
-Wägezelle) oder ein Mopeka-Pro-Sensor.
+Wägezelle), ein Mopeka-Pro-Sensor oder ein Senso4s.
 
 Platine und Gehäuseteile zum Selbstdrucken findest du im Ordner [`hardware/`](hardware/README.md).
 
@@ -69,6 +76,7 @@ Das meiste läuft am echten Gerät. Einiges ist noch nicht ausprobiert oder hat 
 | Gas mit Waage (HX711) | **Am Gerät erprobt** |
 | Frischwasser (Ultraschallsensor) | **Läuft, aber mit Einschränkung:** der Füllstand wird nicht immer richtig erkannt. Ein Umbau auf einen Lasersensor wird erwogen |
 | Gas mit Mopeka-Sensor | **Noch nicht getestet** (der Sensor fehlt noch). Die Berechnung ist am Rechner geprüft, am Gerät noch nicht |
+| Gas mit Senso4s-Sensor | **Noch nicht getestet** (der Sensor fehlt noch). Die Auswertung ist am Rechner geprüft, die Funkverbindung am Gerät noch nicht |
 | Victron-Solarregler über Bluetooth | **Noch nicht getestet** |
 | Victron-Solarregler über Kabel (VE.Direct) | **Noch nicht getestet** |
 | Türkontakt | **Nur vorbereitet**, ohne Funktion |
