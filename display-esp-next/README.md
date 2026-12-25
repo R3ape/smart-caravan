@@ -15,10 +15,22 @@ Zusammenspiel der Geräte beschreibt das [Handbuch](../docs/HANDBUCH.md), Hardwa
   „Gas – Mopeka“ und wird bei niedrigem Füllstand rot, bei schwacher Sensorbatterie gelb.
   Antippen öffnet die Messwerte (Füllhöhe, Temperatur, Batterie, Qualität, Empfang, Alter).
   Die Mopeka-Einstellungen bieten die Auswahlliste der Sensoren in Reichweite, Flaschentypen
-  5, 11 und 33 kg, Füllgewicht, Höhe leer/voll samt „Jetzt als LEER/VOLL“ und die Warnschwellen
-  (Füllstand, Sensorbatterie). Die Weboberfläche und `/api/telemetry` (`gas.source`, `gas.mopeka`)
+  5 und 11 kg, Füllgewicht, Höhe leer/voll samt „Jetzt als LEER/VOLL“ und die Warnschwellen
+  (Füllstand, Sensorbatterie). **Je Flaschengröße merkt sich das Display die Höhen leer/voll** (5 und 11 kg): Wer die Flasche
+  wechselt und „5 kg“ oder „11 kg“ antippt, bekommt die zuletzt gespeicherten Werte dieser Flasche zurück. Solange noch nichts
+  eingelernt ist, stehen grobe, gerechnete Startwerte da (11 kg voll an einer Flasche gemessen, 5 kg nur gerechnet; siehe
+  `GasProfil.h`) – mit „Jetzt als VOLL/LEER“ nachstellen. Die Weboberfläche und `/api/telemetry` (`gas.source`, `gas.mopeka`, dort
+  auch `profiles`)
   führen dieselben Werte; neu sind `PUT /api/gas/source`, `PUT /api/gas/mopeka` und
   `POST /api/gas/mark`. Technische Einzelheiten stehen im [Sensor-README](../sensor-esp/README.md).
+- **Lesegerät für Mopeka und Senso4s wählbar (1.53.0):** Im Dialog „Gassensor zuordnen“ (und in der Weboberfläche unter Gas →
+  „Gelesen von“) bestimmt man, ob die **Sensorbox** (Vorgabe) oder das **Display** die Funk-Gassensoren mithört – je nachdem, wo
+  der Empfang besser ist. Beide sendeten schon immer im Rundruf; das Display lauscht in kurzen Fenstern (2 s alle 6 s) und rechnet
+  mit denselben Dekodierern (`MopekaDecode.h`, `Senso4sDecode.h` sind in beiden Projekten identisch, das prüft `tests/run.sh`).
+  Liest das Display, hört die Sensorbox nicht mehr nach den Gassensoren. Leer-/Voll-Höhen, Flaschengröße und der gewählte Sensor
+  werden am Display mitgeführt, sodass ein Umschalten ohne Neueinlernen geht. Die Senso4s-Konfiguration (Lesen/Schreiben,
+  Nullabgleich) braucht eine Verbindung und geht nur mit der Sensorbox als Leser. Neu: Befehl `0x13` (`BLE_CMD_GAS_READER`),
+  `PUT /api/gas/reader`, Feld `gas.reader` in `/api/telemetry`. **Am Gerät noch nicht erprobt.**
 - **Vierte Gas-Quelle *Senso4s* (1.51.0):** Funk-Gasflaschenwaage, deren Füllstand, Batterie und Zustand der
   Sensor-ESP passiv aus dem Rundruf liest. Gewählt wird sie wie die anderen Quellen; die Auswahlliste,
   Leergewicht, Gasmenge, Nutzung, „Vom Sensor lesen“, „Auf Sensor schreiben“, „Nullabgleich“ und die Warnschwellen

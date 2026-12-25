@@ -126,6 +126,7 @@ class State {
     reset();
   }
   bool hasTarget() const { return hasTarget_; }
+  const uint8_t* target() const { return mac_; }
 
   void reset() {
     count_ = next_ = 0;

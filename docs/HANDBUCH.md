@@ -188,6 +188,7 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 | `0x10` | Mopeka: Höhe bei leer und voll setzen |
 | `0x11` | Mopeka: aktuelle Höhe als leer (0) oder voll (1) übernehmen |
 | `0x12` | Senso4s kurz verbinden: Byte 1 = Aktion (0 Konfiguration lesen, 1 schreiben mit Leergewicht, Gasmenge und Nutzung, 2 Nullabgleich) |
+| `0x13` | Lesegerät für Mopeka/Senso4s: 0 = Sensorbox (Vorgabe), 1 = Display. Bei 1 hört die Sensorbox nicht mehr nach den Gassensoren |
 
 ## Unterstützte Sensoren und Fremdgeräte
 

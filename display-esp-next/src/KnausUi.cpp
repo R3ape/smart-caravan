@@ -1618,7 +1618,7 @@ void KnausUi::closeModal() {
   gasSignal_ = nullptr; gasSignalCap_ = nullptr; gasSignalLvl_ = -2;
   mopOpen_ = false; mopInfoLbl_ = nullptr; mopSensorLbl_ = nullptr;
   mopFillTA_ = mopEmptyTA_ = mopFullTA_ = mopWarnTA_ = mopBattTA_ = nullptr;
-  gasTA_ = nullptr; gas11_ = gas5_ = gas33_ = nullptr;
+  gasTA_ = nullptr; gas11_ = gas5_ = nullptr;
   waterCalOpen_ = false; wCalCapTA_ = nullptr; wCalMeasLbl_ = nullptr;
   wCalEmptyLbl_ = nullptr; wCalFullLbl_ = nullptr;
   // Fahrzeugmasse-Dialog-Zeiger invalidieren (lvlDimLbl_ liegt auf der Seite, bleibt).
@@ -1801,13 +1801,23 @@ void KnausUi::openPeripheralModal(uint8_t rolle) {
   lv_obj_set_style_pad_all(bleList_, 6, 0);
   lv_obj_set_style_pad_row(bleList_, 6, 0);
   mkAction(panel, "Zuordnung l\xC3\xB6schen", 24, 372, 250, 46, nullptr, onPeriphClear, this);
-  mkLabel(panel, gasSensor ? "Andere Sensoren in Reichweite werden ignoriert."
-                 : bms ? "Ohne BMS bleibt die Batterieanzeige leer."
-                     : "Victron per BLE braucht zusaetzlich den Schl\xC3\xBCssel.",
-          292, 384, MUTED, &uiFont14);
+  readerSensor_ = readerDisplay_ = nullptr;
+  if (gasSensor) {
+    // Wer die Funk-Gassensoren mithoert: die Sensorbox (Vorgabe) oder das Display. Wo der
+    // Empfang besser ist, haengt vom Einbauort ab - deshalb waehlbar.
+    readerSensor_ = mkAction(panel, "Sensorbox liest", 290, 372, 178, 46, nullptr, onReaderSensor, this);
+    readerDisplay_ = mkAction(panel, "Display liest", 476, 372, 178, 46, nullptr, onReaderDisplay, this);
+    const bool dsp = deviceGasReader() == 1;
+    lv_obj_set_style_bg_color(readerSensor_, lv_color_hex(dsp ? PANEL2 : SELECTED), 0);
+    lv_obj_set_style_bg_color(readerDisplay_, lv_color_hex(dsp ? SELECTED : PANEL2), 0);
+  } else {
+    mkLabel(panel, bms ? "Ohne BMS bleibt die Batterieanzeige leer."
+                       : "Victron per BLE braucht zusaetzlich den Schl\xC3\xBCssel.",
+            292, 384, MUTED, &uiFont14);
+  }
   periphOpen_ = true;
   periphNextRefresh_ = 0;
-  if (!last_.sensorOnline) {
+  if (!last_.sensorOnline && !(gasSensor && deviceGasReader() == 1)) {
     // Ohne Verbindung zum Sensor gibt es niemanden, der suchen koennte. Das
     // gehoert gesagt - sonst sucht der Nutzer den Fehler beim BMS.
     if (bleStatus_)
@@ -1815,12 +1825,30 @@ void KnausUi::openPeripheralModal(uint8_t rolle) {
                         "Sensor-ESP nicht verbunden - erst unter \"BLE-Ger\xC3\xA4te\" koppeln.");
     return;
   }
-  deviceScanPeripheral(rolle);   // Suchlauf auf dem Sensor anstossen
+  deviceScanPeripheral(rolle);   // Suchlauf auf dem Sensor (oder am Display) anstossen
 }
+
+void KnausUi::leserWaehlen(KnausUi* s, uint8_t leser) {
+  if (!s || !s->modal_) return;
+  if (deviceGasReader() == leser) return;
+  deviceSetGasReader(leser);
+  if (s->readerSensor_) lv_obj_set_style_bg_color(s->readerSensor_, lv_color_hex(leser ? PANEL2 : SELECTED), 0);
+  if (s->readerDisplay_) lv_obj_set_style_bg_color(s->readerDisplay_, lv_color_hex(leser ? SELECTED : PANEL2), 0);
+  s->periphNextRefresh_ = 0;
+  if (leser == 0 && !s->last_.sensorOnline) {
+    if (s->bleStatus_) lv_label_set_text(s->bleStatus_, "Sensor-ESP nicht verbunden - erst unter \"BLE-Ger\xC3\xA4te\" koppeln.");
+    return;
+  }
+  deviceScanPeripheral(s->periphRole_);   // Liste neu aufbauen: die Suche laeuft jetzt beim neuen Leser
+  showToast(leser ? "Das Display liest die Gassensoren mit" : "Die Sensorbox liest die Gassensoren mit");
+}
+void KnausUi::onReaderSensor(lv_event_t* e) { leserWaehlen(static_cast<KnausUi*>(lv_event_get_user_data(e)), 0); }
+void KnausUi::onReaderDisplay(lv_event_t* e) { leserWaehlen(static_cast<KnausUi*>(lv_event_get_user_data(e)), 1); }
 
 void KnausUi::pollPeripheralModal() {
   if (!modal_ || !periphOpen_) return;
-  if (!last_.sensorOnline) return;   // Meldung steht schon, nicht ueberschreiben
+  const bool gasLokal = (periphRole_ == BLE_DEV_MOPEKA || periphRole_ == BLE_DEV_SENSO4S) && deviceGasReader() == 1;
+  if (!last_.sensorOnline && !gasLokal) return;   // Meldung steht schon, nicht ueberschreiben
   if (periphNextRefresh_ && static_cast<int32_t>(millis() - periphNextRefresh_) < 0) return;
   periphNextRefresh_ = millis() + 900;
 
@@ -1830,7 +1858,7 @@ void KnausUi::pollPeripheralModal() {
   const size_t n = devicePeripheralResults(periphRole_, gefunden, 6, &laeuft, gewaehlt);
 
   if (bleStatus_) {
-    if (laeuft) lv_label_set_text(bleStatus_, "Der Sensor sucht ... (etwa 8 Sekunden)");
+    if (laeuft) lv_label_set_text(bleStatus_, gasLokal ? "Das Display sucht ... (etwa 6 Sekunden)" : "Der Sensor sucht ... (etwa 8 Sekunden)");
     else if (n) lv_label_set_text(bleStatus_, "Ger\xC3\xA4t antippen, um es zuzuordnen:");
     else lv_label_set_text(bleStatus_, "Nichts gefunden. Ger\xC3\xA4t eingeschaltet und in Reichweite?");
   }
@@ -2143,15 +2171,11 @@ static void gasCapWaehlen(KnausUi* s, float kg, lv_obj_t* a, lv_obj_t* b, lv_obj
 }
 void KnausUi::onGasCap11(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e)); s->gasSelCap_ = 11.0F;
-  gasCapWaehlen(s, 11.0F, s->gas11_, s->gas5_, s->gas33_, s->gas11_);
+  gasCapWaehlen(s, 11.0F, s->gas11_, s->gas5_, nullptr, s->gas11_);
 }
 void KnausUi::onGasCap5(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e)); s->gasSelCap_ = 5.0F;
-  gasCapWaehlen(s, 5.0F, s->gas11_, s->gas5_, s->gas33_, s->gas5_);
-}
-void KnausUi::onGasCap33(lv_event_t* e) {
-  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e)); s->gasSelCap_ = 33.0F;
-  gasCapWaehlen(s, 33.0F, s->gas11_, s->gas5_, s->gas33_, s->gas33_);
+  gasCapWaehlen(s, 5.0F, s->gas11_, s->gas5_, nullptr, s->gas5_);
 }
 // Laufender Rohwert im Dialog, damit sichtbar ist, dass die Waage reagiert.
 void KnausUi::pollGasModal() {
@@ -2240,7 +2264,6 @@ void KnausUi::openGasModal() {
   mkLabel(p, "3. Flaschengr\xC3\xB6\xC3\x9F" "e", 540, 64, MUTED, &uiFont14);
   gas11_ = mkAction(p, "11 kg", 540, 88, 66, 56, nullptr, onGasCap11, this);
   gas5_ = mkAction(p, "5 kg", 612, 88, 66, 56, nullptr, onGasCap5, this);
-  gas33_ = mkAction(p, "33 kg", 684, 88, 66, 56, nullptr, onGasCap33, this);
   mkAction(p, "Speichern", 762, 88, 158, 56, nullptr, onGasSave, this);
   // Schritt 4 ist neu und ZWINGEND: ohne ihn kennt der Sensor den Umrechnungs-
   // faktor zwischen Rohwert und Kilogramm nicht und die Gasanzeige bleibt leer.
@@ -2505,13 +2528,22 @@ void KnausUi::updateGasSignal() {
   const bool gesehen = last_.gasReportKnown && (last_.gasFlags & GAS_FLAG_SEEN);
   const int rssi = gesehen ? (int)last_.gasRssi : -127;
   const int lvl = rssiBalken(rssi);
+  // Beschriftung nennt, wer mithoert - die Balken gelten fuer dessen Empfang.
+  const char* beschriftung = deviceGasReader() == 1 ? "Empfang: Display" : "Empfang: Sensorbox";
+  if (gasSignalCap_) {
+    const char* cur = lv_label_get_text(gasSignalCap_);
+    if (!cur || strcmp(cur, tr(beschriftung)) != 0) {
+      lv_label_set_text(gasSignalCap_, beschriftung);
+      lv_obj_align(gasSignalCap_, LV_ALIGN_TOP_RIGHT, -122, 28);
+    }
+  }
   if (gasSignal_ && gasSignalLvl_ == lvl) return;
   lv_obj_t* panel = lv_obj_get_parent(gasDetailLbl_);
   if (gasSignal_) lv_obj_delete(gasSignal_);
   gasSignal_ = mkSignal(panel, rssi);
   lv_obj_align(gasSignal_, LV_ALIGN_TOP_RIGHT, -80, 24);
   if (!gasSignalCap_) {
-    gasSignalCap_ = mkLabel(panel, "Empfang", 0, 0, MUTED, &uiFont14);
+    gasSignalCap_ = mkLabel(panel, beschriftung, 0, 0, MUTED, &uiFont14);
     lv_obj_align(gasSignalCap_, LV_ALIGN_TOP_RIGHT, -122, 28);
   }
   gasSignalLvl_ = lvl;
@@ -2682,7 +2714,6 @@ void KnausUi::openMopekaModal() {
     mkLabel(p, "Flasche (Propan)", 244, 58, MUTED, &uiFont14);
     mkAction(p, "5 kg", 244, 80, 74, 52, nullptr, onMopCap5, this);
     mkAction(p, "11 kg", 324, 80, 74, 52, nullptr, onMopCap11, this);
-    mkAction(p, "33 kg", 404, 80, 74, 52, nullptr, onMopCap33, this);
     mkLabel(p, "F\xC3\xBCllgewicht (kg)", 498, 58, MUTED, &uiFont14);
     mopFillTA_ = feld(498, 80, 130, "z.B. 11", 6);
     mkLabel(p, tr("Gas-Warnung (%)"), 648, 58, MUTED, &uiFont14);
@@ -2811,9 +2842,21 @@ void KnausUi::pollMopekaModal() {
   if (!cur || strcmp(cur, text) != 0) lv_label_set_text(mopInfoLbl_, text);
 }
 
-void KnausUi::onMopCap5(lv_event_t* e) { auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e)); mopekaFeldSetzen(s->mopFillTA_, "%g", 5.0F); }
-void KnausUi::onMopCap11(lv_event_t* e) { auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e)); mopekaFeldSetzen(s->mopFillTA_, "%g", 11.0F); }
-void KnausUi::onMopCap33(lv_event_t* e) { auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e)); mopekaFeldSetzen(s->mopFillTA_, "%g", 33.0F); }
+// Eine Flaschengroesse waehlen: Fuellgewicht setzen und die dafuer gemerkten Hoehen leer/voll
+// in die Felder laden. Gibt es noch keine eingelernten Werte, kommen grobe Startwerte. Zum Sensor
+// geht erst "Speichern" - wie bei jeder anderen Eingabe in diesem Dialog.
+static void mopekaProfilLaden(KnausUi* s, lv_obj_t* fill, lv_obj_t* leer, lv_obj_t* voll, int kg) {
+  (void)s;
+  float l = 0, v = 0;
+  const bool gelernt = deviceGasProfile(kg, l, v);
+  mopekaFeldSetzen(fill, "%g", static_cast<float>(kg));
+  mopekaFeldSetzen(leer, "%.0f", l);
+  mopekaFeldSetzen(voll, "%.0f", v);
+  showToast(gelernt ? "Gemerkte Werte dieser Flasche geladen - mit Speichern \xC3\xBCbernehmen"
+                    : "Grobe Startwerte geladen - mit LEER/VOLL nachstellen und speichern");
+}
+void KnausUi::onMopCap5(lv_event_t* e) { auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e)); mopekaProfilLaden(s, s->mopFillTA_, s->mopEmptyTA_, s->mopFullTA_, 5); }
+void KnausUi::onMopCap11(lv_event_t* e) { auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e)); mopekaProfilLaden(s, s->mopFillTA_, s->mopEmptyTA_, s->mopFullTA_, 11); }
 
 void KnausUi::onMopPick(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));

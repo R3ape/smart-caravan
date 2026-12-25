@@ -176,6 +176,11 @@ class KnausUi {
   uint8_t feuchteStufe_ = 0;        // feuchte::Stufe, als Zahl gehalten
   bool feuchteWeggeklappt_ = false;
   bool periphOpen_ = false;
+  lv_obj_t* readerSensor_ = nullptr;   // Auswahl "Sensorbox liest" im Gassensor-Dialog
+  lv_obj_t* readerDisplay_ = nullptr;  // Auswahl "Display liest"
+  static void onReaderSensor(lv_event_t* e);
+  static void onReaderDisplay(lv_event_t* e);
+  static void leserWaehlen(KnausUi* s, uint8_t leser);
   uint8_t periphRole_ = 0;          // 0 = BMS, 1 = Victron
   uint32_t periphNextRefresh_ = 0;
   bool periphVerify_ = false;
@@ -198,7 +203,6 @@ class KnausUi {
   lv_obj_t* gas11_ = nullptr;
   lv_obj_t* gas5_ = nullptr;
   float gasSelCap_ = 11.0F;
-  lv_obj_t* gas33_ = nullptr;
   // Gasflasche auf der Seite Wasser & Gas
   lv_obj_t* gasPanel_ = nullptr;
   lv_obj_t* gasTile2_ = nullptr;     // untere Gas-Haelfte der Uebersichtskarte
@@ -455,10 +459,8 @@ class KnausUi {
   static void onGasSrcHx(lv_event_t* e);
   static void onGasSrcMop(lv_event_t* e);
   static void onGasSrcSen(lv_event_t* e);
-  static void onGasCap33(lv_event_t* e);
   static void onMopCap5(lv_event_t* e);
   static void onMopCap11(lv_event_t* e);
-  static void onMopCap33(lv_event_t* e);
   static void onMopPick(lv_event_t* e);
   static void onMopMarkEmpty(lv_event_t* e);
   static void onMopMarkFull(lv_event_t* e);

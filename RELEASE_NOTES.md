@@ -1,19 +1,14 @@
 ### Neu
-- **Gas-Quelle Senso4s (Funk):** Neben Waage (HX711) und Mopeka Pro lässt sich jetzt die Gasflaschenwaage Senso4s wählen. Füllstand, Sensorbatterie und Zustand liest das System passiv aus dem Funk-Rundruf, die Hersteller-App bleibt dabei frei.
-- **Senso4s einrichten am Display und im Browser:** Leergewicht, Gasmenge und Nutzung lassen sich aus dem Sensor lesen und in ihn schreiben, und der Nullabgleich nach einem Flaschentausch geht ebenfalls von dort. Dafür verbindet sich die Sensor-Box nur für ein paar Sekunden.
-- **Warnungen beim Senso4s:** niedriger Füllstand, schwache oder leere Sensorbatterie, fehlender Nullabgleich und die Warnungen der PLUS-Ausführung (Neigung, Bewegung, Temperatur).
-- **Zweiter Temperaturfühler umbenennbar:** Er heißt wahlweise „Innen 2“ oder „Vorzelt“, einstellbar in den Einstellungen, auf dem Display und im Browser.
-- **Übersicht der Funktionen** in der Haupt-README, mit allen wählbaren Gas-Sensoren.
+- **Lesegerät für Mopeka und Senso4s wählbar:** Du bestimmst, ob die Sensorbox (wie bisher) oder das Display die Funk-Gassensoren mithört, je nachdem, wo der Empfang besser ist. Umschalten geht im Gassensor-Dialog am Display oder im Browser unter Gas → „Gelesen von“. Das Display lauscht in kurzen Fenstern, damit WLAN und Sensor-Verbindung nicht leiden.
+- **Flaschenprofile beim Mopeka:** 5-kg- und 11-kg-Flasche behalten jeweils ihre eigenen Werte für leer und voll. Wer die Flasche wechselt, verliert die eingelernten Werte der anderen nicht mehr.
+- **Grobe Startwerte** für beide Flaschengrößen, solange noch nichts eingelernt ist (11 kg an einer Flasche gemessen, 5 kg nur gerechnet), danach mit „Jetzt als LEER/VOLL“ nachstellen.
+- **Empfangsbalken im Gas-Detail** statt dBm-Wert; die Beschriftung nennt, wer mithört (Display oder Sensorbox).
 
 ### Geändert
-- Die Gas-Karte zeigt beim Senso4s zusätzlich die Sensorbatterie und den Zustand des Sensors.
-- Übersetzungen (Deutsch, Englisch, Niederländisch) und Dokumentation sind auf den neuen Stand gebracht.
-
-### Behoben
-- In der Weboberfläche war eine Schnittstelle für die Flaschengröße doppelt angelegt; die zweite wurde nie erreicht. Sie ist entfernt.
+- Die 33-kg-Flasche ist entfernt (Auswahl am Display und im Browser).
+- Neuer Funkbefehl `0x13` für das Lesegerät; die Protokollversion bleibt gleich, ein altes Gerät ignoriert ihn.
+- Die Senso4s-Konfiguration (Lesen, Schreiben, Nullabgleich) braucht eine Verbindung und geht nur, wenn die Sensorbox liest.
 
 ### Noch nicht erprobt
-- **Senso4s:** Die Auswertung ist am Rechner mit von Hand gerechneten Beispielpaketen geprüft. Ein echter Sensor war noch nicht dabei, ebenso wenig die Verbindung für Konfiguration und Nullabgleich. Ob der Sensor dafür eine Kopplung verlangt, ist offen.
-- **Sensor-Firmware 1.19.0:** gebaut und am Rechner getestet, im Funkbetrieb am Gerät aber noch nicht gelaufen. Das Display mit 1.51.0 läuft.
+- **Senso4s** mit einem echten Sensor, ebenso das Mithören des Senso4s am Display.
 - Weiterhin ungetestet: Victron-Solarregler (Bluetooth und Kabel). Genaueres in der README.
-- **Mopeka** läuft inzwischen am Gerät mit einem echten Sensor.

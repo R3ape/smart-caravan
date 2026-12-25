@@ -30,6 +30,8 @@
 #include "SystemStatus.h"
 #include "Telemetry.h"
 #include "Feuchte.h"
+#include "GasProfil.h"
+#include "GasLeser.h"
 #include "Version.h"
 #include "LevelWebPage.h"
 #include "ConfigWebPage.h"
@@ -48,6 +50,8 @@ portMUX_TYPE telemetryMux = portMUX_INITIALIZER_UNLOCKED;
 SPIClass sdSpi(FSPI);
 Preferences displayPrefs;
 SensorLink sensorLink;
+GasLeser gasLeser;                  // liest Mopeka/Senso4s mit, wenn das Display Lesegeraet ist
+volatile bool g_gasLokal = false;   // true: Gaswerte stammen vom Display selbst, nicht vom Sensor-ESP
 constexpr const char* kOtaStage = "/update.scu";
 bool otaFsReady = false;
 File otaUploadFile;
@@ -420,8 +424,7 @@ void publishTelemetry(const Telemetry& value) {
   portENTER_CRITICAL(&telemetryMux); telemetry = value; portEXIT_CRITICAL(&telemetryMux);
 }
 
-void mergeBleGas(const BleGasReport& g) {
-  Telemetry next = snapshotTelemetry();
+static void fuelleGasFelder(Telemetry& next, const BleGasReport& g) {
   next.gasReportKnown = true;
   next.gasSource = g.source;
   next.gasFlags = g.flags;
@@ -437,6 +440,25 @@ void mergeBleGas(const BleGasReport& g) {
   next.gasEmptyMm = isfinite(g.emptyMm) ? g.emptyMm : 0;
   next.gasFullMm = isfinite(g.fullMm) ? g.fullMm : 0;
   next.gasFillKg = isfinite(g.fillKg) ? g.fillKg : 0;
+}
+
+void mergeBleGas(const BleGasReport& g) {
+  Telemetry next = snapshotTelemetry();
+  fuelleGasFelder(next, g);
+  publishTelemetry(next);
+}
+
+// Das Display hat die Funk-Gassensoren selbst mitgelesen: Prozent und Kilogramm kommen aus dem
+// eigenen Bericht, nicht aus der Telemetrie des Sensor-ESP.
+static void mergeLokalesGas(const BleGasReport& g) {
+  Telemetry next = snapshotTelemetry();
+  fuelleGasFelder(next, g);
+  const bool gueltig = (g.flags & GAS_FLAG_VALID) && isfinite(g.percent);
+  next.gasKnown = gueltig;
+  next.gasPercent = gueltig ? g.percent : 0;
+  const bool kgOk = gueltig && isfinite(g.kg);
+  next.gasKgKnown = kgOk;
+  next.gasKg = kgOk ? g.kg : 0;
   publishTelemetry(next);
 }
 
@@ -462,10 +484,12 @@ void mergeBleTelemetry(const BleTelemetry& t) {
   next.solarState = t.solarState;
   next.pitchDeg = t.pitchDeg; next.rollDeg = t.rollDeg;
   next.humidity = t.humidity; next.pressure = t.pressure;
-  next.gasKnown = (t.flags & BLE_FLAG_GAS_KNOWN) != 0;
-  next.gasPercent = t.gasPercent;
-  next.gasKgKnown = (t.flags & BLE_FLAG_GASKG_KNOWN) != 0;
-  next.gasKg = t.gasKg;
+  if (!g_gasLokal) {   // liest das Display selbst, gelten dessen Werte
+    next.gasKnown = (t.flags & BLE_FLAG_GAS_KNOWN) != 0;
+    next.gasPercent = t.gasPercent;
+    next.gasKgKnown = (t.flags & BLE_FLAG_GASKG_KNOWN) != 0;
+    next.gasKg = t.gasKg;
+  }
   next.gasRaw = t.gasRaw;
   next.gasScale = t.gasScale;
   next.levelLearnDeg = t.levelLearnDeg;
@@ -673,12 +697,44 @@ String deviceShellyDetectResult() {
 
 void logTelemetry();   // laeuft im Sensortask, siehe unten
 
+// Lesegeraet fuer Mopeka und Senso4s: Display (1) oder Sensorbox (0, Vorgabe). Nur das Display
+// hoert selbst mit, wenn es gewaehlt ist UND die Quelle ein Funksensor ist.
+static bool macStrToBytes(const char* s, uint8_t out[6]);   // weiter unten definiert
+static gasbericht::Kalibrierung lokaleGasKalibrierung() {
+  gasbericht::Kalibrierung k;
+  k.leerMm = prefFloat("gkE", 0.0F);
+  k.vollMm = prefFloat("gkV", 0.0F);
+  k.fuellKg = prefFloat("gkK", 11.0F);
+  return k;
+}
+static void gasLeserTick() {
+  static bool geladen = false;
+  if (!geladen) {   // gemerkte Funksensoren einmal in den Leser uebernehmen
+    geladen = true;
+    uint8_t mac[6];
+    const String a = prefStr("gMop", ""), b = prefStr("gSen", "");
+    if (a.length() && macStrToBytes(a.c_str(), mac)) gasLeser.setTarget(BLE_DEV_MOPEKA, mac);
+    if (b.length() && macStrToBytes(b.c_str(), mac)) gasLeser.setTarget(BLE_DEV_SENSO4S, mac);
+  }
+  const uint8_t q = deviceGasSource();
+  const bool aktiv = deviceGasReader() == 1 && (q == GAS_SRC_MOPEKA || q == GAS_SRC_SENSO4S);
+  g_gasLokal = aktiv;
+  gasLeser.tick(aktiv, q);
+  static uint32_t letzterBericht = 0;
+  if (aktiv && millis() - letzterBericht >= 1000) {
+    letzterBericht = millis();
+    BleGasReport g;
+    if (gasLeser.buildReport(q, lokaleGasKalibrierung(), prefFloat("gkS", 11.0F), g)) mergeLokalesGas(g);
+  }
+}
+
 void sensorTask(void*) {
   uint32_t lastCalibration = 0, lastShelly = 0, shellyInterval = 5000, lastShellyDetect = 0;
   uint32_t letzteAbbrueche = 0;
   bool lastConnected = false;
   for (;;) {
     sensorLink.tick();  // verbindet/reconnectet (blockierender Scan intern)
+    gasLeserTick();     // Mopeka/Senso4s mithoeren, wenn das Display Lesegeraet ist
     if (otaSensorPending) {
       otaSensorPending = false;
       otaPhase = 3;
@@ -727,6 +783,8 @@ void sensorTask(void*) {
         sensorLink.sendCommand(c2, sizeof(c2));
         const uint8_t c3[2] = {BLE_CMD_GAS_SOURCE, deviceGasSource()};
         sensorLink.sendCommand(c3, sizeof(c3));
+        const uint8_t c4[2] = {BLE_CMD_GAS_READER, deviceGasReader()};
+        sensorLink.sendCommand(c4, sizeof(c4));
       } else {
         Telemetry next = snapshotTelemetry(); next.sensorOnline = false; next.gasReportKnown = false; publishTelemetry(next);
       }
@@ -735,7 +793,7 @@ void sensorTask(void*) {
       BleTelemetry telemetryPacket;
       if (sensorLink.copyTelemetry(telemetryPacket)) mergeBleTelemetry(telemetryPacket);
       BleGasReport gasPacket;
-      if (sensorLink.copyGas(gasPacket)) mergeBleGas(gasPacket);
+      if (sensorLink.copyGas(gasPacket) && !g_gasLokal) mergeBleGas(gasPacket);
       if (millis() - lastCalibration > 10000) {
         BleCalibration calibration;
         if (sensorLink.copyCalibration(calibration)) mergeBleCalibration(calibration);
@@ -775,7 +833,7 @@ void sensorTask(void*) {
 
 String combinedTelemetryJson() {
   const Telemetry t = snapshotTelemetry();
-  StaticJsonDocument<3328> doc; doc["simulation"] = t.simulation; doc["sensor_online"] = t.sensorOnline;
+  StaticJsonDocument<3584> doc; doc["simulation"] = t.simulation; doc["sensor_online"] = t.sensorOnline;
   doc["level"]["pitch_mm"] = t.pitchMm; doc["level"]["roll_mm"] = t.rollMm; doc["level"]["raw_pitch_deg"] = t.rawPitchDeg; doc["level"]["raw_roll_deg"] = t.rawRollDeg;
   doc["climate"]["inside"] = t.insideC; doc["climate"]["outside"] = t.outsideC; doc["climate"]["awning"] = t.awningC;
   doc["water"]["fresh_liters"] = t.waterLiters; doc["water"]["fresh_percent"] = t.waterPercent; doc["water"]["distance_mm"] = t.waterDistanceMm;
@@ -811,6 +869,7 @@ String combinedTelemetryJson() {
     static const char* kQuelle[] = {"off", "hx711", "mopeka", "senso4s"};
     const uint8_t quelle = t.gasReportKnown ? t.gasSource : deviceGasSource();
     doc["gas"]["source"] = kQuelle[quelle <= GAS_SRC_SENSO4S ? quelle : 0];
+    doc["gas"]["reader"] = deviceGasReader() == 1 ? "display" : "sensorbox";
     if (t.gasReportKnown && quelle == GAS_SRC_SENSO4S) {
       JsonObject s4 = doc["gas"].createNestedObject("senso4s");
       s4["paired"] = (t.gasFlags & GAS_FLAG_PAIRED) != 0;
@@ -849,6 +908,14 @@ String combinedTelemetryJson() {
       if (t.gasFlags & GAS_FLAG_VALID) m["height_mm"] = t.gasHeightMm;
       m["empty_mm"] = t.gasEmptyMm; m["full_mm"] = t.gasFullMm;
       m["fill_kg"] = t.gasFillKg;
+      // Eingelernte Hoehen je Flaschengroesse (oder grobe Startwerte, "learned": false).
+      JsonArray prof = m.createNestedArray("profiles");
+      for (int i = 0; i < gasprofil::kGroessen; ++i) {
+        float l = 0, v = 0;
+        const bool gelernt = deviceGasProfile(gasprofil::kKg[i], l, v);
+        JsonObject o = prof.createNestedObject();
+        o["kg"] = gasprofil::kKg[i]; o["empty_mm"] = l; o["full_mm"] = v; o["learned"] = gelernt;
+      }
     }
   }
   doc["fill2"]["known"] = t.fill2Known; doc["fill2"]["percent"] = t.fill2Percent;
@@ -933,6 +1000,7 @@ bool deviceGasSetBottle(float bottleTareKg, float capacityKg) {
   if (!(capacityKg > 0) || !isfinite(capacityKg) || !isfinite(bottleTareKg)) return false;
   uint8_t cmd[9]; cmd[0] = BLE_CMD_GAS_SET_BOTTLE;
   memcpy(cmd + 1, &bottleTareKg, 4); memcpy(cmd + 5, &capacityKg, 4);
+  displayPrefs.putFloat("gkK", capacityKg);   // fuer das Mitlesen am Display (Gaswerte in kg)
   return sensorLink.sendCommand(cmd, sizeof(cmd));
 }
 
@@ -1115,20 +1183,42 @@ static bool macStrToBytes(const char* s, uint8_t out[6]) {
   return *p == '\0';       // kein Resttext
 }
 
-void deviceScanPeripheral(uint8_t role) { sensorLink.requestDeviceScan(role); }
+static bool gasRolle(uint8_t role) { return role == BLE_DEV_MOPEKA || role == BLE_DEV_SENSO4S; }
+static bool displayLiest(uint8_t role) { return gasRolle(role) && deviceGasReader() == 1; }
+
+void deviceScanPeripheral(uint8_t role) {
+  if (displayLiest(role)) gasLeser.requestScan(role);
+  else sensorLink.requestDeviceScan(role);
+}
 bool deviceSelectPeripheral(uint8_t role, const char* mac) {
   uint8_t m[6];
   if (!macStrToBytes(mac, m)) return false;
+  if (gasRolle(role)) {
+    // Die Wahl wird immer auch am Display gemerkt: so geht ein Wechsel des Lesegeraets ohne
+    // erneutes Suchen. Der Sensor bekommt sie ebenfalls (liest er nicht mit, ist sie dort
+    // nur hinterlegt).
+    displayPrefs.putString(role == BLE_DEV_MOPEKA ? "gMop" : "gSen", mac);
+    gasLeser.setTarget(role, m);
+    gasLeser.reset();
+  }
   sensorLink.requestDeviceSelect(role, m);
   return true;
 }
-void deviceClearPeripheral(uint8_t role) { sensorLink.requestDeviceClear(role); }
+void deviceClearPeripheral(uint8_t role) {
+  if (gasRolle(role)) {
+    displayPrefs.remove(role == BLE_DEV_MOPEKA ? "gMop" : "gSen");
+    const uint8_t null[6] = {0, 0, 0, 0, 0, 0};
+    gasLeser.setTarget(role, null);
+    gasLeser.reset();
+  }
+  sensorLink.requestDeviceClear(role);
+}
 
 bool devicePeripheralOnline(uint8_t role) {
   const uint8_t bits = snapshotTelemetry().moduleOnline;
   if (role == BLE_DEV_MOPEKA || role == BLE_DEV_SENSO4S) {
     const Telemetry t = snapshotTelemetry();
-    return t.gasReportKnown && (t.gasFlags & GAS_FLAG_VALID) != 0;
+    return t.gasReportKnown && (t.gasFlags & GAS_FLAG_VALID) != 0;   // gilt fuer beide Lesegeraete
   }
   return role == BLE_DEV_VICTRON ? (bits & BLE_ONLINE_VICTRON) != 0
                                  : (bits & BLE_ONLINE_BMS) != 0;
@@ -1187,7 +1277,8 @@ float deviceGasRaw() { return snapshotTelemetry().gasRaw; }
 float deviceGasScale() { return snapshotTelemetry().gasScale; }
 size_t devicePeripheralResults(uint8_t role, DevicePeripheral* out, size_t max, bool* scanning, char selMac[18]) {
   BleScanReport r;
-  if (!sensorLink.copyDeviceScan(r)) { if (scanning) *scanning = false; if (selMac) selMac[0] = '\0'; return 0; }
+  const bool bekannt = displayLiest(role) ? gasLeser.copyScan(r) : sensorLink.copyDeviceScan(r);
+  if (!bekannt) { if (scanning) *scanning = false; if (selMac) selMac[0] = '\0'; return 0; }
   if (scanning) *scanning = r.scanning != 0;
   if (selMac) macBytesToStr(role == BLE_DEV_BMS ? r.selectedBms
                             : (role == BLE_DEV_MOPEKA || role == BLE_DEV_SENSO4S) ? r.selectedGas : r.selectedVictron, selMac);
@@ -1398,6 +1489,15 @@ uint8_t deviceGasSource() {
   const int q = prefInt("gasSrc", GAS_SRC_HX711);
   return (q == GAS_SRC_MOPEKA || q == GAS_SRC_SENSO4S) ? static_cast<uint8_t>(q) : GAS_SRC_HX711;
 }
+uint8_t deviceGasReader() { return prefInt("gasRdr", 0) == 1 ? 1 : 0; }
+bool deviceSetGasReader(uint8_t leser) {
+  if (leser > 1) return false;
+  displayPrefs.putInt("gasRdr", leser);
+  gasLeser.reset();
+  const uint8_t cmd[2] = {BLE_CMD_GAS_READER, leser};
+  sensorLink.sendCommand(cmd, sizeof(cmd));   // ist der Sensor weg, folgt es beim naechsten Verbinden
+  return true;
+}
 bool deviceSetGasSource(uint8_t quelle) {
   if (quelle > GAS_SRC_SENSO4S) return false;
   uint16_t mask = g_modulesMask;
@@ -1411,6 +1511,29 @@ bool deviceSetGasSource(uint8_t quelle) {
   const uint8_t cmd[2] = {BLE_CMD_GAS_SOURCE, quelle};
   return sensorLink.sendCommand(cmd, sizeof(cmd));
 }
+// --- Flaschenprofile (5 und 11 kg) -----------------------------------------------
+// Je Flaschengroesse merkt sich das Display die Hoehen leer/voll des Mopeka
+// (Schluessel gpL5, gpV5, gpL11, gpV11). Ein Flaschenwechsel loescht damit die
+// eingelernten Werte der anderen Flasche nicht. true = eingelernt, false = grobe
+// Startwerte (GasProfil.h), die dann in leerMm/vollMm stehen.
+bool deviceGasProfile(int kg, float& leerMm, float& vollMm) {
+  if (gasprofil::groessenIndex(static_cast<float>(kg)) < 0) return false;
+  char kl[8], kv[8];
+  snprintf(kl, sizeof(kl), "gpL%d", kg); snprintf(kv, sizeof(kv), "gpV%d", kg);
+  const gasprofil::Hoehen start = gasprofil::startwerte(kg);
+  float l = start.leerMm, v = start.vollMm;
+  bool gelernt = displayPrefs.isKey(kl) && displayPrefs.isKey(kv);
+  if (gelernt) { l = prefFloat(kl, l); v = prefFloat(kv, v); }
+  if (!gelernt || !gasprofil::brauchbar(l, v)) { l = start.leerMm; v = start.vollMm; gelernt = false; }
+  leerMm = l; vollMm = v;
+  return gelernt;
+}
+void deviceGasProfileSet(int kg, float leerMm, float vollMm) {
+  if (gasprofil::groessenIndex(static_cast<float>(kg)) < 0 || !gasprofil::brauchbar(leerMm, vollMm)) return;
+  char kl[8], kv[8];
+  snprintf(kl, sizeof(kl), "gpL%d", kg); snprintf(kv, sizeof(kv), "gpV%d", kg);
+  displayPrefs.putFloat(kl, leerMm); displayPrefs.putFloat(kv, vollMm);
+}
 bool deviceMopekaSave(float fuellKg, float leerMm, float vollMm) {
   if (!isfinite(fuellKg) || fuellKg < 0.5F || fuellKg > 100.0F) return false;
   if (!isfinite(leerMm) || !isfinite(vollMm) || leerMm < 0.0F || vollMm > 2000.0F) return false;
@@ -1421,12 +1544,21 @@ bool deviceMopekaSave(float fuellKg, float leerMm, float vollMm) {
   memcpy(flasche + 1, &unveraendert, 4); memcpy(flasche + 5, &fuellKg, 4);
   uint8_t hoehe[9]; hoehe[0] = BLE_CMD_MOPEKA_CONFIG;
   memcpy(hoehe + 1, &leerMm, 4); memcpy(hoehe + 5, &vollMm, 4);
+  // Das Profil der gewaehlten Flasche merkt sich das Display selbst - auch dann, wenn
+  // der Sensor gerade nicht erreichbar ist.
+  const int idx = gasprofil::groessenIndex(fuellKg);
+  if (!nullen && idx >= 0) deviceGasProfileSet(gasprofil::kKg[idx], leerMm, vollMm);
+  // Auch lokal ablegen: liest das Display selbst mit, rechnet es mit diesen Werten.
+  displayPrefs.putFloat("gkE", leerMm);
+  displayPrefs.putFloat("gkV", vollMm);
+  displayPrefs.putFloat("gkK", fuellKg);
   const bool a = sensorLink.sendCommand(flasche, sizeof(flasche));
   const bool b = sensorLink.sendCommand(hoehe, sizeof(hoehe));
-  return a && b;
+  return (a && b) || deviceGasReader() == 1;   // Display liest: der Sensor braucht die Werte nicht
 }
 bool deviceSenso4sAction(uint8_t aktion, float leerKg, float gasKg, uint8_t modus) {
   if (aktion > 2) return false;
+  if (deviceGasReader() == 1) return false;   // Lesen/Schreiben der Senso4s-Konfiguration geht nur ueber eine Verbindung der Sensorbox
   uint8_t cmd[11]; cmd[0] = BLE_CMD_SENSO4S_ACTION; cmd[1] = aktion;
   size_t laenge = 2;
   if (aktion == 1) {
@@ -1439,8 +1571,34 @@ bool deviceSenso4sAction(uint8_t aktion, float leerKg, float gasKg, uint8_t modu
   return sensorLink.sendCommand(cmd, laenge);
 }
 bool deviceMopekaMark(bool voll) {
+  if (deviceGasReader() == 1) {
+    // Das Display hat die Hoehe selbst gehoert: lokal merken und dem Sensor die Werte nachreichen.
+    float h;
+    if (!gasLeser.mopekaHoehe(h)) return false;
+    float l = prefFloat("gkE", 0.0F), v = prefFloat("gkV", 0.0F);
+    if (voll) v = h; else l = h;
+    displayPrefs.putFloat("gkE", l);
+    displayPrefs.putFloat("gkV", v);
+    const int idx = gasprofil::groessenIndex(prefFloat("gkK", 11.0F));
+    if (idx >= 0 && gasprofil::brauchbar(l, v)) deviceGasProfileSet(gasprofil::kKg[idx], l, v);
+    return true;
+  }
   const uint8_t cmd[2] = {BLE_CMD_MOPEKA_MARK, static_cast<uint8_t>(voll ? 1 : 0)};
-  return sensorLink.sendCommand(cmd, sizeof(cmd));
+  const bool ok = sensorLink.sendCommand(cmd, sizeof(cmd));
+  if (ok) {
+    // Dieselbe Hoehe landet im Profil der Flasche, die gerade eingestellt ist.
+    const Telemetry t = snapshotTelemetry();
+    const int idx = gasprofil::groessenIndex(t.gasFillKg);
+    if (idx >= 0 && (t.gasFlags & GAS_FLAG_VALID) && isfinite(t.gasHeightMm)) {
+      const int kg = gasprofil::kKg[idx];
+      float l = 0, v = 0;
+      deviceGasProfile(kg, l, v);
+      if ((t.gasFlags & GAS_FLAG_CALIBRATED) && gasprofil::brauchbar(t.gasEmptyMm, t.gasFullMm)) { l = t.gasEmptyMm; v = t.gasFullMm; }
+      if (voll) v = t.gasHeightMm; else l = t.gasHeightMm;
+      deviceGasProfileSet(kg, l, v);
+    }
+  }
+  return ok;
 }
 void deviceLoadGasWarn(int& fuellstandPct, int& batteriePct) {
   fuellstandPct = prefInt("gasLow", 15);
@@ -2015,6 +2173,14 @@ void beginWeb() {
     server.send(ok ? 200 : 502, "application/json", ok ? "{\"ok\":true}" : "{\"error\":\"sensor offline\"}");
   });
   // Gas-Quelle (off/hx711/mopeka), Mopeka-Einstellungen und "jetzt als leer/voll".
+  server.on("/api/gas/reader", HTTP_PUT, [] {
+    StaticJsonDocument<96> doc;
+    if (deserializeJson(doc, server.arg("plain")) || !doc.containsKey("reader")) { server.send(400, "application/json", "{\"error\":\"reader required\"}"); return; }
+    const String r = doc["reader"].as<String>();
+    if (r != "sensorbox" && r != "display") { server.send(422, "application/json", "{\"error\":\"reader: sensorbox|display\"}"); return; }
+    deviceSetGasReader(r == "display" ? 1 : 0);
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
   server.on("/api/gas/source", HTTP_PUT, [] {
     StaticJsonDocument<96> doc;
     if (deserializeJson(doc, server.arg("plain")) || !doc.containsKey("source")) { server.send(400, "application/json", "{\"error\":\"source required\"}"); return; }

@@ -188,6 +188,7 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 | `0x10` | Mopeka: set the height at empty and full |
 | `0x11` | Mopeka: take the current height as empty (0) or full (1) |
 | `0x12` | connect to the Senso4s briefly: byte 1 = action (0 read the configuration, 1 write with empty weight, gas capacity and usage, 2 zeroing) |
+| `0x13` | reader for Mopeka/Senso4s: 0 = sensor box (default), 1 = display. With 1 the sensor box stops listening for the gas sensors |
 
 ## Supported sensors and third-party devices
 

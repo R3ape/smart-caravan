@@ -73,6 +73,8 @@ lauf test_mopeka -I sensor-esp/include
 lauf test_senso4s -I sensor-esp/include
 lauf test_lagerechnung -I sensor-esp/include
 lauf test_gasverbrauch -I display-esp-next/include
+lauf test_gasprofil -I display-esp-next/include
+lauf test_gasbericht -I display-esp-next/include
 lauf test_drehung -I display-esp-next/include
 lauf test_pairing -I sensor-esp/include
 lauf test_sonnenstand -I display-esp-next/include
@@ -101,6 +103,12 @@ lauf_ve() {
 }
 lauf_ve test_vedirect      main.cpp
 lauf_ve test_vedirect_cs   main2.cpp
+
+echo "Gemeinsame Dateien (muessen in beiden Projekten gleich sein):"
+for f in BleLink.h MopekaDecode.h Senso4sDecode.h; do
+  if cmp -s "sensor-esp/include/$f" "display-esp-next/include/$f"; then echo "  [PASS] $f gleich"
+  else echo "  [FAIL] $f unterscheidet sich zwischen sensor-esp und display-esp-next"; FEHLER=1; fi
+done
 
 echo
 if [ $FEHLER -eq 0 ]; then echo "ALLE TESTS BESTANDEN"; else echo "MINDESTENS EIN TEST FEHLGESCHLAGEN"; fi

@@ -188,6 +188,7 @@ void App::begin() {
   gasBottleTareKg_ = preferences_.getFloat("gasTare", config::gas::BOTTLE_TARE_KG);
   gasCapacityKg_ = preferences_.getFloat("gasCap", config::gas::GAS_FULL_KG);
   gasSource_ = preferences_.getUChar("gasSrc", GAS_SRC_HX711);
+  gasReaderDisplay_ = preferences_.getUChar("gasRdr", 0) == 1;
   if (gasSource_ != GAS_SRC_MOPEKA && gasSource_ != GAS_SRC_SENSO4S) gasSource_ = GAS_SRC_HX711;
   mopekaEmptyMm_ = preferences_.getFloat("mopEmp", 0.0F);
   mopekaFullMm_ = preferences_.getFloat("mopFull", 0.0F);
@@ -352,7 +353,7 @@ void App::tick() {
     }
   }
   bms_.tick();  // respektiert setSuspended() (bei deaktiviertem BMS pausiert)
-  senso4s_.setSuspended(otaQuiet_ || gasEffective() != GAS_SRC_SENSO4S);
+  senso4s_.setSuspended(otaQuiet_ || gasReaderDisplay_ || gasEffective() != GAS_SRC_SENSO4S);
   senso4s_.tick();   // kurze Verbindung in eigener Aufgabe, nur wenn faellig
   if (!otaQuiet_) serviceScan();  // gemeinsamer, nicht blockierender Scan
   if (scanReportDirty_) { scanReportDirty_ = false; updateScanChar(true); }
@@ -702,14 +703,14 @@ void App::setSenso4sTarget(const uint8_t mac[6]) {
 
 // Aus dem Scan-Observer (BLE-Host-Task): nur den Rundruf des gewaehlten Senso4s merken.
 void App::feedSenso4s(NimBLEAdvertisedDevice* device) {
-  if (gasEffective() != GAS_SRC_SENSO4S) return;
+  if (gasReaderDisplay_ || gasEffective() != GAS_SRC_SENSO4S) return;
   senso4s_.onAdvertisement(device);
 }
 
 // Aus dem Scan-Observer (BLE-Host-Task): nur Herstellerdaten mit der Mopeka-ID,
 // nur vom gewaehlten Sensor. Andere Mopeka in Reichweite werden ignoriert.
 void App::feedMopeka(NimBLEAdvertisedDevice* device) {
-  if (!device || gasEffective() != GAS_SRC_MOPEKA || !device->haveManufacturerData()) return;
+  if (!device || gasReaderDisplay_ || gasEffective() != GAS_SRC_MOPEKA || !device->haveManufacturerData()) return;
   const std::string m = device->getManufacturerData();
   if (m.size() != mopeka::kMessageLength) return;
   uint8_t mac[6];
@@ -1034,6 +1035,16 @@ void App::handleCommand(const uint8_t* data, size_t length) {
         Serial.printf("Gas-Quelle via BLE: %u\n", (unsigned)data[1]);
       }
       break;
+    case BLE_CMD_GAS_READER:  // 1 Byte: 0 = Sensorbox liest, 1 = Display liest
+      if (length >= 2 && data[1] <= 1) {
+        const bool display = data[1] == 1;
+        if (display != gasReaderDisplay_) {
+          gasReaderDisplay_ = display;
+          preferences_.putUChar("gasRdr", display ? 1 : 0);
+          Serial.printf("Gas-Funksensoren: %s liest mit\n", display ? "das Display" : "die Sensorbox");
+        }
+      }
+      break;
     case BLE_CMD_SENSO4S_ACTION:  // 1 Byte Aktion (+ 9 Byte bei Schreiben)
       if (length >= 2 && gasEffective() == GAS_SRC_SENSO4S) {
         bool angenommen = false;
@@ -1161,11 +1172,11 @@ bool App::passiveScanNeeded() const {
                        victronBle_.address().length();
   // Mopeka sendet seine Werte ebenfalls nur per Rundruf - gelauscht wird, solange
   // die Quelle gewaehlt ist und ein Sensor ausgewaehlt wurde.
-  const bool mopeka = (modulesMask_ & MOD_GAS) && gasSource_ == GAS_SRC_MOPEKA &&
+  const bool mopeka = (modulesMask_ & MOD_GAS) && !gasReaderDisplay_ && gasSource_ == GAS_SRC_MOPEKA &&
                       mopeka_.hasTarget();
   // Senso4s wirbt nur, ist aber nicht dauernd zu hoeren: gelauscht wird, wenn der
   // Abfragetakt faellig ist und der Rundruf noch fehlt (danach verbindet es kurz).
-  const bool senso4s = (modulesMask_ & MOD_GAS) && gasSource_ == GAS_SRC_SENSO4S &&
+  const bool senso4s = (modulesMask_ & MOD_GAS) && !gasReaderDisplay_ && gasSource_ == GAS_SRC_SENSO4S &&
                        senso4s_.wantsScan();
   return victron || mopeka || senso4s || bms_.wantsScan();
 }

@@ -13,10 +13,21 @@ devices work together is described in the [manual](../docs/HANDBUCH.en.md); hard
   Settings → Sensors → Gas; the choice is kept. With *Off* the gas tile disappears. The tile shows percent and
   kilograms; the sub-line says "Gas – Scale" or "Gas – Mopeka" and turns red at a low level and yellow when the sensor
   battery is weak. Tapping it opens the measurements (fill height, temperature, battery, quality, reception, age).
-  The Mopeka settings offer the list of sensors in range, bottle types 5, 11 and 33 kg, fill weight, height empty/full
-  including "Set as EMPTY/FULL now", and the warning thresholds (level, sensor battery). The web interface and
-  `/api/telemetry` (`gas.source`, `gas.mopeka`) carry the same values; new are `PUT /api/gas/source`,
+  The Mopeka settings offer the list of sensors in range, bottle types 5 and 11 kg, fill weight, height empty/full
+  including "Set as EMPTY/FULL now", and the warning thresholds (level, sensor battery). **The display remembers the empty/full heights per bottle size** (5 and 11 kg):
+  after a cylinder change, tapping "5 kg" or "11 kg" brings back the values last saved for that cylinder. Until something is
+  learned, rough calculated starting values are shown (11 kg full measured on one cylinder, 5 kg only calculated; see
+  `GasProfil.h`) – adjust them with "Set as FULL/EMPTY now". The web interface and
+  `/api/telemetry` (`gas.source`, `gas.mopeka`, including `profiles`) carry the same values; new are `PUT /api/gas/source`,
   `PUT /api/gas/mopeka` and `POST /api/gas/mark`. Technical details are in the [sensor README](../sensor-esp/README.en.md).
+- **Reader selectable for Mopeka and Senso4s (1.53.0):** In the "Assign gas sensor" dialog (and in the web UI under Gas →
+  "Read by") you choose whether the **sensor box** (default) or the **display** listens to the wireless gas sensors, depending on
+  where reception is better. Both always broadcast their values; the display listens in short windows (2 s every 6 s) and uses the
+  same decoders (`MopekaDecode.h` and `Senso4sDecode.h` are identical in both projects, checked by `tests/run.sh`). While the
+  display reads, the sensor box no longer listens for the gas sensors. Empty/full heights, bottle size and the chosen sensor are
+  kept on the display, so switching needs no new teaching. Senso4s configuration (read/write, zeroing) needs a connection and
+  only works with the sensor box as reader. New: command `0x13` (`BLE_CMD_GAS_READER`), `PUT /api/gas/reader`, field
+  `gas.reader` in `/api/telemetry`. **Not yet tried on the device.**
 - **Fourth gas source *Senso4s* (1.51.0):** radio gas bottle scale whose level, battery and status the
   sensor ESP reads passively from the advertisement. It is chosen like the other sources; the selection list,
   empty weight, gas capacity, usage, "Read from sensor", "Write to sensor", "Zeroing" and the warning thresholds

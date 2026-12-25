@@ -2,4 +2,4 @@
 
 // Firmware-Version des Sensor-ESP. Bei jeder Aenderung erhoehen:
 // groessere Aenderung -> mittlere Zahl (Minor), kleiner Bugfix -> letzte Zahl (Patch).
-#define FIRMWARE_VERSION "1.19.0"
+#define FIRMWARE_VERSION "1.20.0"

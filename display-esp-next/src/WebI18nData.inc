@@ -1,5 +1,5 @@
 // ERZEUGT von tools/make_i18n.py - nicht von Hand aendern.
-// Weboberflaeche: 312 Texte, 31 Bruchstuecke.
+// Weboberflaeche: 319 Texte, 31 Bruchstuecke.
 static const char* const kWebDict[][3] = {
   {"Zweiter Temperaturf\303\274hler hei\303\237t:", "Second temperature probe is called:", "Tweede temperatuurvoeler heet:"},
   {"Innen 2", "Inside 2", "Binnen 2"},
@@ -57,6 +57,13 @@ static const char* const kWebDict[][3] = {
   {"Waage", "Scale", "Weegschaal"},
   {"Mopeka (Funk)", "Mopeka (wireless)", "Mopeka (draadloos)"},
   {"Senso4s (Funk)", "Senso4s (wireless)", "Senso4s (draadloos)"},
+  {"Leseger\303\244t gespeichert", "Reader saved", "Leesapparaat opgeslagen"},
+  {"Wer die Funk-Gassensoren mith\303\266rt. W\303\244hle das Ger\303\244t mit dem besseren Empfang. Die Senso4s-Einstellungen am Sensor gehen nur mit der Sensorbox.", "Which device listens to the wireless gas sensors. Pick the one with the better reception. The Senso4s settings on the sensor only work with the sensor box.", "Welk apparaat de draadloze gassensoren afluistert. Kies het apparaat met de beste ontvangst. De Senso4s-instellingen werken alleen met de sensorbox."},
+  {"Sensorbox", "Sensor box", "Sensorbox"},
+  {"Gelesen von", "Read by", "Gelezen door"},
+  {"Flasche", "Cylinder", "Fles"},
+  {"Grobe Startwerte geladen - mit LEER/VOLL nachstellen und speichern", "Rough starting values loaded - adjust with EMPTY/FULL and save", "Ruwe beginwaarden geladen - bijstellen met LEEG/VOL en opslaan"},
+  {"Gemerkte Werte dieser Flasche geladen - mit Speichern \303\274bernehmen", "Saved values of this cylinder loaded - confirm with Save", "Opgeslagen waarden van deze fles geladen - bevestigen met Opslaan"},
   {"Fehlgeschlagen", "Failed", "Mislukt"},
   {"Nullabgleich nicht erfolgreich (Flasche noch auf der Waage?)", "Zeroing failed (cylinder still on the scale?)", "Nulstelling mislukt (fles nog op de weegschaal?)"},
   {"Keine Antwort vom Nullabgleich", "No response to zeroing", "Geen antwoord op de nulstelling"},

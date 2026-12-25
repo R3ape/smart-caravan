@@ -14,10 +14,16 @@ float deviceLevelLearnDeg();
 bool deviceGasTare();                                           // HX711 leer -> Tara speichern
 // --- Gas-Quelle: Aus / Waage (HX711) / Mopeka ---------------------------------
 uint8_t deviceGasSource();                  // GAS_SRC_OFF / HX711 / MOPEKA / SENSO4S
+uint8_t deviceGasReader();                  // 0 = Sensorbox liest Mopeka/Senso4s (Vorgabe), 1 = Display
+bool deviceSetGasReader(uint8_t leser);     // persistent; der Sensor wird informiert
 bool deviceSetGasSource(uint8_t quelle);    // persistent; "Aus" schaltet das Gas-Modul ab
 // Fuellgewicht (kg) sowie Hoehe bei leer/voll (mm); 0/0 = nicht kalibriert.
 bool deviceMopekaSave(float fuellKg, float leerMm, float vollMm);
 bool deviceMopekaMark(bool voll);           // aktuelle Hoehe als LEER (false) / VOLL (true)
+// Eingelernte Hoehen je Flaschengroesse (5 oder 11 kg). true = eingelernt, false = grobe
+// Startwerte. Sie stehen in beiden Faellen in leerMm/vollMm.
+bool deviceGasProfile(int kg, float& leerMm, float& vollMm);
+void deviceGasProfileSet(int kg, float leerMm, float vollMm);
 // Senso4s kurz verbinden: Aktion 0 Konfiguration lesen, 1 schreiben (Leergewicht, Gasmenge,
 // Nutzungsmodus), 2 Nullabgleich. Das Ergebnis steht spaeter im Gas-Bericht (Telemetry::gasOp).
 bool deviceSenso4sAction(uint8_t aktion, float leerKg, float gasKg, uint8_t modus);

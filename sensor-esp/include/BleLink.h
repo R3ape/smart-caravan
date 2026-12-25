@@ -327,6 +327,9 @@ enum : uint8_t {
                                    // (0 Konfiguration lesen, 1 schreiben, 2 Nullabgleich).
                                    // Aktion 1 mit 9 weiteren Byte: float Leergewicht(kg) +
                                    // float Gasmenge(kg) + uint8 Nutzungsmodus (1..5).
+  BLE_CMD_GAS_READER      = 0x13,  // 1 Byte: wer die Funk-Gassensoren (Mopeka, Senso4s) mitliest:
+                                   // 0 = Sensorbox (Vorgabe), 1 = Display. Bei 1 hoert die Sensorbox
+                                   // nicht mehr nach ihnen und gibt die Funkzeit frei.
   BLE_CMD_GAS_CALIBRATE   = 0x0D,  // 4 Byte: float Referenzgewicht in kg, das
                                    // gerade auf der Waage liegt (Flasche inkl.
                                    // Inhalt). Daraus wird der Skalenfaktor

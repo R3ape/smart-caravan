@@ -25,6 +25,7 @@ static uint16_t modulesMask_ = 0;
 static struct { const decltype(vicObj.a)& address() const { return vicObj.a; } } victronBle_;
 static Bms& bms_ = bms;
 static uint8_t gasSource_ = GAS_SRC_HX711;
+static bool gasReaderDisplay_ = false;   // true: das Display liest die Funk-Gassensoren
 static struct { bool t = false; bool hasTarget() const { return t; } } mopeka_;
 // Senso4s: wantsScan() = gewaehlt UND faellig UND Rundruf noch nicht gehoert.
 static struct { bool w = false; bool wantsScan() const { return w; } } senso4s_;
@@ -71,11 +72,33 @@ int main(){
     bms.client_ = (void*)1;
     bms.suspended_ = !(f.maske & MOD_BMS);
     gasSource_ = f.quelle;
+    gasReaderDisplay_ = false;
     mopeka_.t = f.gewaehlt;
     bool ist = passiveScanNeeded();
     bool ok = ist==f.soll; if(!ok) ++fehler;
     printf("%-42s %-8s %-8s %s\n", f.name, f.soll?"Scan":"kein", ist?"Scan":"kein", ok?"":"   <<< ABWEICHUNG");
   }
+  // Liest das DISPLAY die Funk-Gassensoren, hoert die Sensorbox nicht mehr nach ihnen.
+  struct { const char* name; uint8_t quelle; bool gewaehlt; bool braucht; bool soll; } D[] = {
+   {"Mopeka gewaehlt, Display liest",           GAS_SRC_MOPEKA,  true,  false, false},
+   {"Senso4s faellig, Display liest",           GAS_SRC_SENSO4S, false, true,  false},
+   {"Waage, Display liest (egal)",              GAS_SRC_HX711,   true,  true,  false},
+  };
+  for (auto& f : D) {
+    modulesMask_ = MOD_GAS;
+    vicObj.a.l = 0;
+    bms.targetAddress_.s = "aa:bb:cc:dd:ee:ff";
+    bms.client_ = (void*)1;
+    bms.suspended_ = true;
+    gasSource_ = f.quelle;
+    gasReaderDisplay_ = true;
+    mopeka_.t = f.gewaehlt;
+    senso4s_.w = f.braucht;
+    bool ist = passiveScanNeeded();
+    bool ok = ist==f.soll; if(!ok) ++fehler;
+    printf("%-42s %-8s %-8s %s\n", f.name, f.soll?"Scan":"kein", ist?"Scan":"kein", ok?"":"   <<< ABWEICHUNG");
+  }
+  gasReaderDisplay_ = false;
   // Senso4s: gelauscht wird nur, wenn Modul an, Quelle Senso4s UND der Takt einen Rundruf braucht.
   struct { const char* name; uint16_t maske; uint8_t quelle; bool braucht; bool soll; } S[] = {
    {"Senso4s faellig, Rundruf fehlt",           MOD_GAS,               GAS_SRC_SENSO4S, true,  true},
@@ -92,6 +115,7 @@ int main(){
     bms.client_ = (void*)1;
     bms.suspended_ = !(f.maske & MOD_BMS);
     gasSource_ = f.quelle;
+    gasReaderDisplay_ = false;
     mopeka_.t = false;
     senso4s_.w = f.braucht;
     bool ist = passiveScanNeeded();

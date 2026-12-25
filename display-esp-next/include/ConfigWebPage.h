@@ -120,12 +120,18 @@ b.val{color:var(--cyan)}
   <div class="kv" style="border:0"><span>Aktuell</span><b class="val" id="gasNow">--</b></div>
   <label class="f">Quelle</label>
   <select id="gasSrc" onchange="gasSource()"><option value="off">Aus</option><option value="hx711">Waage</option><option value="mopeka">Mopeka (Funk)</option><option value="senso4s">Senso4s (Funk)</option></select>
+  <div id="rdrBox" style="display:none"><label class="f">Gelesen von</label>
+  <select id="gasRdr" onchange="gasReader()"><option value="sensorbox">Sensorbox</option><option value="display">Display</option></select>
+  <p class="hint">Wer die Funk-Gassensoren mith&ouml;rt. W&auml;hle das Ger&auml;t mit dem besseren Empfang. Die Senso4s-Einstellungen am Sensor gehen nur mit der Sensorbox.</p></div>
   <div id="mopBox" style="display:none">
     <div class="kv"><span>F&uuml;llh&ouml;he</span><b class="val" id="mopH">--</b></div>
     <div class="kv"><span>Temperatur</span><b class="val" id="mopT">--</b></div>
     <div class="kv"><span>Sensorbatterie</span><b class="val" id="mopB">--</b></div>
     <div class="kv"><span>Qualit&auml;t / Empfang</span><b class="val" id="mopQ">--</b></div>
     <p class="hint">Der Sensor wird am Display ausgew&auml;hlt (Einstellungen &rarr; Gas). Die Messung ist nur auf wenige Prozent genau.</p>
+    <label class="f">Flasche</label>
+    <button class="btn cyan sm" onclick="mopFlasche(5)">5 kg</button>
+    <button class="btn cyan sm" onclick="mopFlasche(11)">11 kg</button>
     <label class="f">F&uuml;llgewicht (kg)</label><input type="number" id="mopFill" step="0.5" placeholder="z.B. 11">
     <label class="f">H&ouml;he leer (mm)</label><input type="number" id="mopEmpty" step="1">
     <label class="f">H&ouml;he voll (mm)</label><input type="number" id="mopFull" step="1">
@@ -155,7 +161,7 @@ b.val{color:var(--cyan)}
   <button class="btn cyan sm" onclick="gasTare()">Waage leeren (Tara)</button>
   <label class="f">Flaschen-Leergewicht (kg)</label><input type="number" id="gasTareKg" step="0.1" placeholder="z.B. 11.3">
   <label class="f">Flaschengr&ouml;&szlig;e</label>
-  <select id="gasCap"><option value="11">11 kg</option><option value="5">5 kg</option><option value="33">33 kg</option></select>
+  <select id="gasCap"><option value="11">11 kg</option><option value="5">5 kg</option></select>
   <button class="btn" onclick="gasSave()">Gasflasche speichern</button>
   </div>
   <div id="gasMsg" class="msg"></div>
@@ -306,6 +312,7 @@ function loadTel(){gj("/api/telemetry").then(function(t){
   $("wFill").textContent=(w.fresh_liters!=null?Math.round(w.fresh_liters):"--")+" L / "+(w.fresh_percent!=null?Math.round(w.fresh_percent):"--")+" %";
   $("gasNow").textContent=(g.kg_known?(Math.round(g.kg*10)/10+" kg / "+Math.round(g.percent)+" %"):(g.source=="off"?"aus":"kein Messwert"));
   if(g.source){var sel=$("gasSrc");if(document.activeElement!==sel)sel.value=g.source;
+   $("rdrBox").style.display=(g.source=="mopeka"||g.source=="senso4s")?"block":"none";if(g.reader){var rs=$("gasRdr");if(document.activeElement!==rs)rs.value=g.reader}
    $("mopBox").style.display=g.source=="mopeka"?"block":"none";$("hxBox").style.display=g.source=="hx711"?"block":"none";$("senBox").style.display=g.source=="senso4s"?"block":"none";
    var s4=g.senso4s;if(s4){$("senH").textContent=s4.valid?Math.round(g.percent)+" %":(s4.paired?(s4.seen?"keine g\u00fcltige Messung":"noch nicht abgefragt"):"kein Sensor gew\u00e4hlt");
     $("senQ").textContent=s4.seen?sig(s4.rssi):"--";$("senA").textContent=(s4.valid&&s4.age_s>=0)?(s4.age_s+" s"):"--";
@@ -320,7 +327,7 @@ function loadTel(){gj("/api/telemetry").then(function(t){
     if(s4.op)window.senSeq=s4.op.seq}
    var m=g.mopeka;if(m){$("mopH").textContent=m.valid?Math.round(m.height_mm)+" mm":(m.paired?(m.seen?"keine g\u00fcltige Messung":"noch kein Paket"):"kein Sensor gew\u00e4hlt");
     $("mopT").textContent=m.seen?m.temp_c+" \u00b0C":"--";$("mopB").textContent=m.seen?(Math.round(m.battery_v*100)/100+" V"):"--";
-    $("mopQ").textContent=m.seen?(m.quality+" von 3 / "+sig(m.rssi)):"--";
+    $("mopQ").textContent=m.seen?(m.quality+" von 3 / "+sig(m.rssi)):"--";window.mopProf=m.profiles||[];
     var a=document.activeElement;if(!m._f&&a!==$("mopFill")&&a!==$("mopEmpty")&&a!==$("mopFull")){if(m.fill_kg>0&&!$("mopFill").value)$("mopFill").value=m.fill_kg;
      if(!$("mopEmpty").value)$("mopEmpty").value=Math.round(m.empty_mm);if(!$("mopFull").value)$("mopFull").value=Math.round(m.full_mm)}}}
   pill($("stShore"),!!sh.online,(Math.round(sh.power||0)+" W"),sh.configured?"nicht erreichbar":"aus");
@@ -364,9 +371,13 @@ function saveLevel(){var w=+$("vWidth").value,l=+$("vLen").value;
  send("/api/config/calibration",{level:{widthMm:w,lengthMm:l}}).then(function(r){msg("lvlMsg",r.ok?"Gespeichert":"Sensor offline / ungueltig",r.ok)})}
 function zeroLevel(){fetch("/api/level/zero",{method:"POST"}).then(function(r){msg("lvlMsg",r.ok?"Nullpunkt gesetzt":"Sensor offline",r.ok)})}
 
+function gasReader(){send("/api/gas/reader",{reader:$("gasRdr").value}).then(function(r){msg("gasMsg",r.ok?"Leseger\u00e4t gespeichert":"Fehlgeschlagen",r.ok)})}
 function gasSource(){send("/api/gas/source",{source:$("gasSrc").value}).then(function(r){msg("gasMsg",r.ok?"Quelle gespeichert":"Gespeichert, Sensor offline (wird beim Verbinden \u00fcbernommen)",r.ok)})}
 function mopMark(p){send("/api/gas/mark",{point:p},"POST").then(function(r){msg("gasMsg",r.ok?"Aktuelle H\u00f6he gespeichert":"Keine g\u00fcltige Messung oder Sensor offline",r.ok);
  if(r.ok)setTimeout(function(){$("mopEmpty").value="";$("mopFull").value=""},1800)})}
+function mopFlasche(kg){var p=(window.mopProf||[]).filter(function(x){return x.kg==kg})[0];
+ $("mopFill").value=kg;if(p){$("mopEmpty").value=Math.round(p.empty_mm);$("mopFull").value=Math.round(p.full_mm)}
+ msg("gasMsg",p&&p.learned?"Gemerkte Werte dieser Flasche geladen - mit Speichern \u00fcbernehmen":"Grobe Startwerte geladen - mit LEER/VOLL nachstellen und speichern",1)}
 function mopSave(){var f=+$("mopFill").value,e=+$("mopEmpty").value,v=+$("mopFull").value;if(!(f>=0.5))return msg("gasMsg","F\u00fcllgewicht eintragen",0);
  if(!(e==0&&v==0)&&!(v>e+1))return msg("gasMsg","Voll muss h\u00f6her als leer liegen",0);
  send("/api/gas/mopeka",{fill_kg:f,empty_mm:e,full_mm:v}).then(function(r){msg("gasMsg",r.ok?"Gespeichert":"Ung\u00fcltig oder Sensor offline",r.ok)})}

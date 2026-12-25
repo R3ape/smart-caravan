@@ -54,6 +54,7 @@ class App {
   // verhaelt sich ein Update wie bisher). Wirksam ist sie nur bei gesetztem
   // MOD_GAS; "Aus" ist also das abgeschaltete Modul, siehe gasEffective().
   uint8_t gasSource_ = GAS_SRC_HX711;
+  bool gasReaderDisplay_ = false;   // true: das Display liest Mopeka/Senso4s selbst mit
   uint8_t gasEffective() const {
     if (!(modulesMask_ & MOD_GAS)) return GAS_SRC_OFF;
     return (gasSource_ == GAS_SRC_MOPEKA || gasSource_ == GAS_SRC_SENSO4S) ? gasSource_ : GAS_SRC_HX711;
