@@ -1742,6 +1742,7 @@ void serveI18nJs() {
   String js;
   js.reserve(lang == LANG_DE ? 3072 : 36000);
   js += "window.SC_LANG=\""; js += kCode[lang]; js += "\";";
+  js += "document.documentElement.lang=window.SC_LANG;";   // Screenreader: Seitensprache = gewaehlte Sprache
   if (deviceAwningLabel() == 1) js += "window.SC_AWN=1;";   // zweiter Fuehler heisst "Vorzelt" statt "Innen 2"
   if (lang != LANG_DE) {
     js += "window.SC_DICT={";
