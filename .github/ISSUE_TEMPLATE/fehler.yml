@@ -1,0 +1,51 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie beschrieben
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Meldung! Je genauer die Angaben, desto schneller lässt sich der Fehler finden.
+        Bitte keine Passwörter, WLAN-Zugangsdaten oder Koppelschlüssel einfügen.
+  - type: input
+    id: version
+    attributes:
+      label: Firmware-Versionen
+      description: Zu finden am Display unter Einstellungen → System (Firmware Sensor und Firmware Display).
+      placeholder: "Cockpit 1.53.0, Sensor 1.20.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: bereich
+    attributes:
+      label: Betroffener Bereich
+      options:
+        - Display / Bedienung
+        - Weboberfläche
+        - Funkupdate (OTA)
+        - Gas (Waage, Mopeka, Senso4s)
+        - Wasser
+        - Strom / Victron / BMS
+        - Temperatur / Lage
+        - Kopplung Display und Sensorbox
+        - Web-Flasher
+        - Sonstiges
+    validations:
+      required: true
+  - type: textarea
+    id: beschreibung
+    attributes:
+      label: Was passiert?
+      description: Was hast du gemacht, was ist passiert, was hattest du erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: aufbau
+    attributes:
+      label: Dein Aufbau
+      description: Welche Sensoren und Geräte hängen dran (z. B. Mopeka Pro, Senso4s, Victron, Shelly)? Wer liest die Gassensoren, Sensorbox oder Display?
+  - type: textarea
+    id: log
+    attributes:
+      label: Ausgabe oder Bildschirmfoto (optional)
+      description: Fehlermeldungen vom Display, aus dem Browser oder dem Verlauf.
