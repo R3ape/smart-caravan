@@ -36,19 +36,27 @@ lv_font_t uiFont14, uiFont16, uiFont18, uiFont20, uiFont24;
 static bool g_hochkant = false;   // Hochkant-Oberflaeche aktiv (gesetzt in build())
 
 namespace {
-// Eigenstaendige Cockpit-Palette; die Bestands-Firmware bleibt unveraendert.
-constexpr uint32_t BG     = 0x151a1e;
-constexpr uint32_t PANEL  = 0x222a30;
-constexpr uint32_t PANEL2 = 0x303a42;
-constexpr uint32_t LINE   = 0x46525b;
-constexpr uint32_t TXT    = 0xf3f6f7;
-constexpr uint32_t MUTED  = 0xb0bec5;
-constexpr uint32_t CYAN   = 0x82c6d0;
-constexpr uint32_t BLUE   = 0x86bfe8;
-constexpr uint32_t GREEN  = 0x80d4aa;
-constexpr uint32_t SELECTED = 0x315664;
-constexpr uint32_t AMBER  = 0xefb674;
-constexpr uint32_t REDC   = 0xf08484;
+// Cockpit-Palette im neuen Look: neutrale, ruhige Flaechen und klare Akzentfarben.
+// Alle Farben der Oberflaeche kommen aus diesem Block, keine Einzelwerte im Code.
+constexpr uint32_t BG     = 0x0f1012;   // Seitenhintergrund
+constexpr uint32_t PANEL  = 0x1c1c1e;   // Karten und Dialoge
+constexpr uint32_t PANEL2 = 0x2c2c2e;   // Knoepfe, Schienen, erhabene Flaechen
+constexpr uint32_t PRESSED = 0x3a3a3c;  // gedrueckt und ausgeschaltet
+constexpr uint32_t LINE   = 0x38383a;   // feiner 1-px-Rahmen und Trennlinien
+constexpr uint32_t LINE2  = 0x48484a;   // Umrisse von Zeichnungen
+constexpr uint32_t WELL   = 0x0c0c0e;   // eingelassene Flaechen (Listen, Diagramm)
+constexpr uint32_t RAIL   = 0x161618;   // Navigationsleiste
+constexpr uint32_t TXT    = 0xf5f5f7;
+constexpr uint32_t MUTED  = 0x9a9aa1;
+constexpr uint32_t DIM    = 0x636366;   // deaktiviert, Zeichnungslinien
+constexpr uint32_t CYAN   = 0x64d2ff;   // Cyan
+constexpr uint32_t BLUE   = 0x0a84ff;   // Blau
+constexpr uint32_t GREEN  = 0x30d158;   // Gruen
+constexpr uint32_t SELECTED = 0x16467f; // gewaehlter Knopf (Blau, abgedunkelt)
+constexpr uint32_t AMBER  = 0xff9f0a;   // Orange
+constexpr uint32_t REDC   = 0xff453a;   // Rot
+constexpr uint32_t DANGER  = 0x4a1512;  // Knopf mit Warnwirkung
+constexpr uint32_t DANGERP = 0x6b1f1a;  // ... gedrueckt
 
 lv_obj_t* g_toast = nullptr;
 lv_timer_t* g_toastTimer = nullptr;
@@ -63,7 +71,7 @@ void showToast(const char* text) {
 
 // --- kleine Helfer (flach, render-guenstig) ---
 lv_obj_t* mkBox(lv_obj_t* parent, int32_t x, int32_t y, int32_t w, int32_t h,
-                uint32_t bg = PANEL, int32_t radius = 14, uint32_t border = LINE) {
+                uint32_t bg = PANEL, int32_t radius = 20, uint32_t border = LINE) {
   lv_obj_t* o = lv_obj_create(parent);
   lv_obj_set_pos(o, x, y);
   lv_obj_set_size(o, w, h);
@@ -101,7 +109,7 @@ lv_obj_t* mkIcon(lv_obj_t* parent, const lv_image_dsc_t* dsc, int32_t x, int32_t
 
 // gefuellter Fortschrittsbalken (2 Objekte, kein lv_bar-Overhead noetig)
 lv_obj_t* mkBar(lv_obj_t* parent, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t color) {
-  lv_obj_t* track = mkBox(parent, x, y, w, h, 0x0a1622, h / 2, 0x0a1622);
+  lv_obj_t* track = mkBox(parent, x, y, w, h, PANEL2, h / 2, PANEL2);
   lv_obj_t* fill = lv_obj_create(track);
   lv_obj_set_pos(fill, 0, 0);
   lv_obj_set_size(fill, w / 2, h);
@@ -111,6 +119,21 @@ lv_obj_t* mkBar(lv_obj_t* parent, int32_t x, int32_t y, int32_t w, int32_t h, ui
   lv_obj_set_style_radius(fill, h / 2, 0);
   lv_obj_remove_flag(fill, LV_OBJ_FLAG_SCROLLABLE);
   return fill;  // Breite spaeter via lv_obj_set_width
+}
+
+// Sofortiges Druckfeedback: beim Beruehren hellt sich die Flaeche in 150 ms auf. Nur die
+// Farbe aendert sich (kein Skalieren, kein Blur), das kostet auf dem RGB-Display nichts.
+static lv_style_transition_dsc_t g_pressTr;
+static const lv_style_prop_t kPressProps[] = {LV_STYLE_BG_COLOR, LV_STYLE_PROP_INV};
+static bool g_pressTrInit = false;
+static void pressFeedback(lv_obj_t* o, uint32_t pressed = PANEL2) {
+  if (!g_pressTrInit) {
+    lv_style_transition_dsc_init(&g_pressTr, kPressProps, lv_anim_path_ease_out, 150, 0, nullptr);
+    g_pressTrInit = true;
+  }
+  lv_obj_set_style_bg_color(o, lv_color_hex(pressed), LV_STATE_PRESSED);
+  lv_obj_set_style_transition(o, &g_pressTr, 0);
+  lv_obj_set_style_transition(o, &g_pressTr, LV_STATE_PRESSED);
 }
 
 // Empfangsbalken wie am Handy: vier Balken, je nach RSSI 0 bis 4 gefuellt.
@@ -135,10 +158,10 @@ static lv_obj_t* mkSignal(lv_obj_t* parent, int rssi) {
   lv_obj_set_style_shadow_width(c, 0, 0);
   lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_remove_flag(c, LV_OBJ_FLAG_CLICKABLE);   // Tippen geht an die Zeile
-  const uint32_t aktiv = n <= 1 ? 0xf4b942 : 0x58d4f0;
+  const uint32_t aktiv = n <= 1 ? AMBER : GREEN;
   for (int i = 0; i < 4; ++i) {
     const int h = 6 + 4 * i;
-    const uint32_t f = i < n ? aktiv : 0x3b4a53;
+    const uint32_t f = i < n ? aktiv : PRESSED;
     lv_obj_t* b = mkBox(c, i * 9, 20 - h, 6, h, f, 2, f);
     lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICKABLE);
   }
@@ -156,7 +179,7 @@ void setBarPct(lv_obj_t* fill, int32_t trackW, float pct) {
 
 void setDot(lv_obj_t* dot, bool on) {
   if (!dot) return;
-  lv_color_t c = lv_color_hex(on ? GREEN : 0x33424f);
+  lv_color_t c = lv_color_hex(on ? GREEN : PRESSED);
   if (lv_color_eq(lv_obj_get_style_bg_color(dot, LV_PART_MAIN), c)) return;  // nur bei Aenderung
   lv_obj_set_style_bg_color(dot, c, 0);
 }
@@ -283,7 +306,7 @@ void KnausUi::buildTopbar(lv_obj_t* screen) {
   // Verkleinertes 1024x600-Raster des freigegebenen Werte-Cockpits.
   // Die Detailseiten nutzen weiter ihre bisherigen Koordinaten innerhalb
   // des Seitencontainers; 190 + 834 passt exakt in die Displaybreite.
-  lv_obj_t* rail = mkBox(screen, 0, 0, 190, 600, 0x1b272e, 0, 0x34434b);
+  lv_obj_t* rail = mkBox(screen, 0, 0, 190, 600, RAIL, 0, LINE);
   mkLabel(rail, "Smart Caravan", 23, 25, TXT, &uiFont20);
   mkBox(rail, 23, 60, 43, 4, GREEN, 2, GREEN);
   static const char* caps[PAGE_COUNT] = {
@@ -300,8 +323,9 @@ void KnausUi::buildTopbar(lv_obj_t* screen) {
     lv_obj_set_style_border_width(b, 0, 0);
     lv_obj_set_style_radius(b, 13, 0);
     lv_obj_set_style_shadow_width(b, 0, 0);
-    lv_obj_set_style_bg_color(b, lv_color_hex(0x29434a), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(b, lv_color_hex(PRESSED), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
+    pressFeedback(b, PRESSED);
     lv_obj_set_style_pad_all(b, 0, 0);
     lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
     navMarkers_[i] = mkBox(b, 0, 0, 5, 56, GREEN, 3, GREEN);
@@ -311,14 +335,14 @@ void KnausUi::buildTopbar(lv_obj_t* screen) {
     lv_obj_add_event_cb(b, onNav, LV_EVENT_CLICKED, this);
     navBtns_[i] = b;
   }
-  mkBox(rail, 22, 505, 146, 1, 0x40525b, 0, 0x40525b);
-  dotBle_ = mkBox(rail, 24, 525, 8, 8, 0x33424f, 5, 0x33424f);
+  mkBox(rail, 22, 505, 146, 1, LINE, 0, LINE);
+  dotBle_ = mkBox(rail, 24, 525, 8, 8, PRESSED, 5, PRESSED);
   mkLabel(rail, "Sensor", 39, 519, MUTED, &uiFont14);
-  dotAp_ = mkBox(rail, 113, 525, 8, 8, 0x33424f, 5, 0x33424f);
+  dotAp_ = mkBox(rail, 113, 525, 8, 8, PRESSED, 5, PRESSED);
   mkLabel(rail, "AP", 128, 519, MUTED, &uiFont14);
-  dotSd_ = mkBox(rail, 24, 554, 8, 8, 0x33424f, 5, 0x33424f);
+  dotSd_ = mkBox(rail, 24, 554, 8, 8, PRESSED, 5, PRESSED);
   mkLabel(rail, "SD", 39, 548, MUTED, &uiFont14);
-  dotWlan_ = mkBox(rail, 113, 554, 8, 8, 0x33424f, 5, 0x33424f);
+  dotWlan_ = mkBox(rail, 113, 554, 8, 8, PRESSED, 5, PRESSED);
   mkLabel(rail, "WLAN", 128, 548, MUTED, &uiFont14);
 
   lv_obj_t* bar = mkBox(screen, 190, 0, 834, 70, BG, 0, BG);
@@ -326,9 +350,9 @@ void KnausUi::buildTopbar(lv_obj_t* screen) {
   pageTitle_ = mkLabel(bar, "Alles im Blick", 22, 12, TXT, &lv_font_montserrat_32);
   pageSubtitle_ = mkLabel(bar, "", 23, 43, MUTED, &uiFont14);
   date_ = mkLabel(bar, "--.--.----", 475, 26, MUTED, &uiFont14);
-  mkBox(bar, 618, 20, 1, 30, 0x52616a, 0, 0x52616a);
+  mkBox(bar, 618, 20, 1, 30, LINE, 0, LINE);
   clock_ = mkLabel(bar, "--:--", 633, 16, TXT, &uiFont24);
-  mkBox(bar, 710, 20, 1, 30, 0x52616a, 0, 0x52616a);
+  mkBox(bar, 710, 20, 1, 30, LINE, 0, LINE);
   lv_obj_t* statusHit = mkBox(bar, 715, 4, 119, 62, BG, 0, BG);
   lv_obj_set_style_bg_opa(statusHit, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(statusHit, 0, 0);
@@ -513,7 +537,7 @@ void KnausUi::addOrientRow(lv_obj_t* p, int32_t x, int32_t y, int32_t breite) {
   const int32_t abstand = 8, bw = (breite - 3 * abstand) / 4;
   const int gewaehlt = deviceSavedOrientation();
   for (int i = 0; i < 4; ++i) {
-    orientBtn_[i] = mkAction(p, namen[i], x + i * (bw + abstand), y, bw, 46, nullptr, onOrient, this);
+    orientBtn_[i] = mkAction(p, namen[i], x + i * (bw + abstand), y, bw, 48, nullptr, onOrient, this);
     lv_obj_set_user_data(orientBtn_[i], (void*)(intptr_t)i);
     if (i == gewaehlt) lv_obj_set_style_bg_color(orientBtn_[i], lv_color_hex(SELECTED), 0);
   }
@@ -529,7 +553,7 @@ void KnausUi::setOrientation(int o) {
   const bool war = (o == deviceSavedOrientation());
   deviceSetOrientation(o);
   for (int i = 0; i < 4; ++i)
-    if (orientBtn_[i]) lv_obj_set_style_bg_color(orientBtn_[i], lv_color_hex(i == o ? SELECTED : 0x34434c), 0);
+    if (orientBtn_[i]) lv_obj_set_style_bg_color(orientBtn_[i], lv_color_hex(i == o ? SELECTED : PANEL2), 0);
   if (o == deviceActiveOrientation()) { showToast(war ? "Ausrichtung unver\xC3\xA4ndert" : "Ausrichtung bleibt wie aktuell"); return; }
   showToast("Ausrichtung gespeichert - Display startet neu");
   deviceRequestRestart(1800);
@@ -543,7 +567,7 @@ void KnausUi::addLangRow(lv_obj_t* p, int32_t x, int32_t y, int32_t breite, int 
   const int gewaehlt = deviceLanguage();
   for (int i = 0; i < LANG_COUNT; ++i) {
     // Namen nicht uebersetzen: eigener Text ohne tr()
-    lv_obj_t* b = mkAction(p, "", x + i * (bw + abstand), y, bw, 46, nullptr, onLang, this);
+    lv_obj_t* b = mkAction(p, "", x + i * (bw + abstand), y, bw, 48, nullptr, onLang, this);
     lv_obj_t* l = lv_obj_get_child(b, 0);
     if (l) lv_label_set_text_static(l, i18nName((uint8_t)i));
     lv_obj_set_user_data(b, (void*)(intptr_t)(satz * 10 + i));
@@ -565,7 +589,7 @@ void KnausUi::setLanguage(int sprache) {
   for (int s = 0; s < 2; ++s)
     for (int i = 0; i < LANG_COUNT; ++i)
       if (langBtn_[s][i] && lv_obj_is_valid(langBtn_[s][i]))
-        lv_obj_set_style_bg_color(langBtn_[s][i], lv_color_hex(i == sprache ? SELECTED : 0x34434c), 0);
+        lv_obj_set_style_bg_color(langBtn_[s][i], lv_color_hex(i == sprache ? SELECTED : PANEL2), 0);
   if (sprache == (int)i18nLanguage()) { showToast(war ? "Sprache unver\xC3\xA4ndert" : "Sprache bleibt wie aktuell"); return; }
   showToast("Sprache gespeichert - Display startet neu");
   deviceRequestRestart(1800);
@@ -593,7 +617,7 @@ void KnausUi::buildPortrait(lv_obj_t* screen) {
   systemText_ = mkLabel(statusHit, "System --", 26, 6, MUTED, &uiFont14);
 
   // Navigation unten
-  lv_obj_t* nav = mkBox(screen, 0, 1024 - NAV, W, NAV, 0x1b272e, 0, 0x34434b);
+  lv_obj_t* nav = mkBox(screen, 0, 1024 - NAV, W, NAV, RAIL, 0, LINE);
   static const char* caps[PAGE_COUNT] = {"\xC3\x9C" "bersicht", "Ausrichten", "Wasser/Gas", "Energie", "Verlauf", "Setup"};
   const lv_image_dsc_t* icons[PAGE_COUNT] = {&icon_home, &icon_level, &icon_water, &icon_bolt, &icon_chart, &icon_settings};
   const int bw = W / PAGE_COUNT;
@@ -604,8 +628,9 @@ void KnausUi::buildPortrait(lv_obj_t* screen) {
     lv_obj_set_style_border_width(b, 0, 0);
     lv_obj_set_style_radius(b, 0, 0);
     lv_obj_set_style_shadow_width(b, 0, 0);
-    lv_obj_set_style_bg_color(b, lv_color_hex(0x29434a), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(b, lv_color_hex(PRESSED), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
+    pressFeedback(b, PRESSED);
     lv_obj_set_style_pad_all(b, 0, 0);
     lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
     navMarkers_[i] = mkBox(b, 0, 0, bw, 4, GREEN, 0, GREEN);
@@ -739,17 +764,18 @@ void KnausUi::portraitSettings(lv_obj_t* page) {
 
 void KnausUi::buildHomePortrait(lv_obj_t* page) {
   constexpr int KB = 568;   // Kartenbreite
-  lv_obj_t* state = mkBox(page, 16, 0, KB, 35, 0x1d2b32, 11, 0x52636c);
+  lv_obj_t* state = mkBox(page, 16, 0, KB, 48, PANEL2, 14, LINE);
   lv_obj_add_flag(state, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(state, onStatusOpen, LV_EVENT_CLICKED, this);
-  homeStatusDot_ = mkBox(state, 12, 12, 10, 10, GREEN, 6, GREEN);
-  homeStatusFirst_ = mkLabel(state, "Lade Daten", 32, 7, TXT, &uiFont16);
-  mkBox(state, 190, 15, 5, 5, MUTED, 3, MUTED);
-  homeStatusSecond_ = mkLabel(state, "Messwerte werden erwartet", 207, 7, MUTED, &uiFont16);
+  homeStatusDot_ = mkBox(state, 16, 19, 10, 10, GREEN, 6, GREEN);
+  homeStatusFirst_ = mkLabel(state, "Lade Daten", 36, 13, TXT, &uiFont16);
+  mkBox(state, 194, 21, 5, 5, MUTED, 3, MUTED);
+  homeStatusSecond_ = mkLabel(state, "Messwerte werden erwartet", 211, 13, MUTED, &uiFont16);
 
   auto card = [&](int y, int h, Page dest, const char* title, const lv_image_dsc_t* icon,
                   uint32_t iconColor, bool climateLink = false) {
-    lv_obj_t* c = mkBox(page, 16, y, KB, h, 0x202e36, 14, 0x5a707b);
+    lv_obj_t* c = mkBox(page, 16, y, KB, h, PANEL, 22, LINE);
+    pressFeedback(c);
     lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_user_data(c, (void*)(intptr_t)(climateLink ? 200 : dest));
     lv_obj_add_event_cb(c, onHotspot, LV_EVENT_CLICKED, this);
@@ -758,11 +784,11 @@ void KnausUi::buildHomePortrait(lv_obj_t* page) {
     mkIcon(c, &icon_chevron, KB - 44, 23, MUTED, 192);
     return c;
   };
-  auto linie = [&](lv_obj_t* c, int x, int y, int w, int h) { mkBox(c, x, y, w, h, 0x52616a, 0, 0x52616a); };
+  auto linie = [&](lv_obj_t* c, int x, int y, int w, int h) { mkBox(c, x, y, w, h, LINE, 0, LINE); };
   const int x1 = 20, x2 = 200, x3 = 380;   // drei Spalten
 
   // Batterie
-  lv_obj_t* batt = card(47, 205, ENERGY, "Batterie", &icon_battery, GREEN);
+  lv_obj_t* batt = card(58, 205, ENERGY, "Batterie", &icon_battery, GREEN);
   bmsSoc_ = mkLabel(batt, "--%", 20, 60, TXT, &lv_font_montserrat_48);
   linie(batt, 20, 126, KB - 40, 1);
   linie(batt, 186, 140, 1, 58); linie(batt, 366, 140, 1, 58);
@@ -774,19 +800,19 @@ void KnausUi::buildHomePortrait(lv_obj_t* page) {
   bmsRuntimeCaption_ = mkLabel(batt, "Restzeit", x3, 173, MUTED, &uiFont14);
 
   // Wasser & Gas: zwei gleich gebaute Haelften
-  lv_obj_t* wg = card(264, 215, WATER, "Wasser & Gas", &icon_water, BLUE);
+  lv_obj_t* wg = card(273, 215, WATER, "Wasser & Gas", &icon_water, BLUE);
   fwLiters_ = mkLabel(wg, "-- L", 20, 62, TXT, &lv_font_montserrat_48);
   linie(wg, 20, 134, KB - 40, 1);
   linie(wg, 284, 148, 1, 58);
   fwPct_ = mkLabel(wg, "--%", 20, 150, TXT, &uiFont20);
   fwRange_ = mkLabel(wg, "-- Tage", 74, 151, TXT, &uiFont18);
   mkLabel(wg, "Wasser - Reichweite", 20, 181, MUTED, &uiFont14);
-  gasTile_ = mkBox(wg, 296, 54, 260, 76, 0x202e36, 0, 0x202e36);
+  gasTile_ = mkBox(wg, 296, 54, 260, 76, PANEL, 0, PANEL);
   lv_obj_set_style_bg_opa(gasTile_, LV_OPA_TRANSP, 0); lv_obj_set_style_border_width(gasTile_, 0, 0);
   lv_obj_add_flag(gasTile_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(gasTile_, onGasDetail, LV_EVENT_CLICKED, this);
   gasKg_ = mkLabel(gasTile_, "-- kg", 0, 8, TXT, &lv_font_montserrat_48);
-  gasTile2_ = mkBox(wg, 296, 146, 260, 62, 0x202e36, 0, 0x202e36);
+  gasTile2_ = mkBox(wg, 296, 146, 260, 62, PANEL, 0, PANEL);
   lv_obj_set_style_bg_opa(gasTile2_, LV_OPA_TRANSP, 0); lv_obj_set_style_border_width(gasTile2_, 0, 0);
   lv_obj_add_flag(gasTile2_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(gasTile2_, onGasDetail, LV_EVENT_CLICKED, this);
@@ -795,10 +821,10 @@ void KnausUi::buildHomePortrait(lv_obj_t* page) {
   gasCaption_ = mkLabel(gasTile2_, "Gas - Reichweite", 0, 35, MUTED, &uiFont14);
 
   // Wohnklima
-  lv_obj_t* klima = card(491, 175, HISTORY, "Wohnklima", &icon_thermo, BLUE, true);
+  lv_obj_t* klima = card(498, 175, HISTORY, "Wohnklima", &icon_thermo, BLUE, true);
   linie(klima, 186, 70, 1, 90); linie(klima, 366, 70, 1, 90);
   auto temperatur = [&](int x, const char* name, lv_obj_t** halter, lv_obj_t** wert) {
-    lv_obj_t* col = mkBox(klima, x, 71, 150, 88, 0x202e36, 0, 0x202e36);
+    lv_obj_t* col = mkBox(klima, x, 71, 150, 88, PANEL, 0, PANEL);
     lv_obj_set_style_bg_opa(col, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(col, 0, 0);
     lv_obj_remove_flag(col, LV_OBJ_FLAG_CLICKABLE);
@@ -811,7 +837,7 @@ void KnausUi::buildHomePortrait(lv_obj_t* page) {
   temperatur(x3, "Au\xC3\x9F" "en", &hsOutside_, &coOutside_);
 
   // Energie
-  lv_obj_t* en = card(678, 175, ENERGY, "Energie", &icon_bolt, GREEN);
+  lv_obj_t* en = card(683, 175, ENERGY, "Energie", &icon_bolt, GREEN);
   linie(en, 186, 70, 1, 90); linie(en, 366, 70, 1, 90);
   mkLabel(en, "Solar", x1, 71, MUTED, &uiFont16);
   solW_ = mkLabel(en, "-- W", x1, 108, TXT, &uiFont24);
@@ -832,17 +858,18 @@ void KnausUi::buildHomePortrait(lv_obj_t* page) {
 void KnausUi::buildHome(lv_obj_t* page) {
   // Vier Messwertkarten wie im freigegebenen Entwurf. Die Wasserwaage bleibt
   // ueber Ausrichten und die Weboberflaeche verfuegbar, ohne Home zu belegen.
-  lv_obj_t* state = mkBox(page, 22, 0, 790, 35, 0x1d2b32, 11, 0x52636c);
+  lv_obj_t* state = mkBox(page, 22, 0, 790, 48, PANEL2, 14, LINE);
   lv_obj_add_flag(state, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(state, onStatusOpen, LV_EVENT_CLICKED, this);
-  homeStatusDot_ = mkBox(state, 12, 12, 10, 10, GREEN, 6, GREEN);
-  homeStatusFirst_ = mkLabel(state, "Lade Daten", 32, 7, TXT, &uiFont16);
-  mkBox(state, 190, 15, 5, 5, MUTED, 3, MUTED);
-  homeStatusSecond_ = mkLabel(state, "Messwerte werden erwartet", 207, 7, MUTED, &uiFont16);
+  homeStatusDot_ = mkBox(state, 16, 19, 10, 10, GREEN, 6, GREEN);
+  homeStatusFirst_ = mkLabel(state, "Lade Daten", 36, 13, TXT, &uiFont16);
+  mkBox(state, 194, 21, 5, 5, MUTED, 3, MUTED);
+  homeStatusSecond_ = mkLabel(state, "Messwerte werden erwartet", 211, 13, MUTED, &uiFont16);
 
   auto card = [&](int x, int y, int w, int h, Page dest, const char* title,
                   const lv_image_dsc_t* icon, uint32_t iconColor, bool climateLink = false) {
-    lv_obj_t* c = mkBox(page, x, y, w, h, 0x202e36, 14, 0x5a707b);
+    lv_obj_t* c = mkBox(page, x, y, w, h, PANEL, 22, LINE);
+    pressFeedback(c);
     lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_user_data(c, (void*)(intptr_t)(climateLink ? 200 : dest));
     lv_obj_add_event_cb(c, onHotspot, LV_EVENT_CLICKED, this);
@@ -852,10 +879,10 @@ void KnausUi::buildHome(lv_obj_t* page) {
     return c;
   };
   auto divider = [&](lv_obj_t* c, int x, int y, int w, int h) {
-    mkBox(c, x, y, w, h, 0x52616a, 0, 0x52616a);
+    mkBox(c, x, y, w, h, LINE, 0, LINE);
   };
 
-  lv_obj_t* battery = card(22, 47, 389, 221, ENERGY, "Batterie", &icon_battery, GREEN);
+  lv_obj_t* battery = card(22, 60, 389, 221, ENERGY, "Batterie", &icon_battery, GREEN);
   bmsSoc_ = mkLabel(battery, "--%", 20, 63, TXT, &lv_font_montserrat_48);
   divider(battery, 20, 135, 349, 1);
   divider(battery, 136, 151, 1, 58);
@@ -867,7 +894,7 @@ void KnausUi::buildHome(lv_obj_t* page) {
   bmsRuntime_ = mkLabel(battery, "--", 276, 154, TXT, &uiFont18);
   bmsRuntimeCaption_ = mkLabel(battery, "Restzeit", 276, 184, MUTED, &uiFont14);
 
-  lv_obj_t* water = card(423, 47, 389, 221, WATER, "Wasser & Gas", &icon_water, BLUE);
+  lv_obj_t* water = card(423, 60, 389, 221, WATER, "Wasser & Gas", &icon_water, BLUE);
   // Zwei gleich gebaute Haelften: links Frischwasser, rechts Gas. Oben der Wert gross,
   // unten Fuellstand und Reichweite.
   fwLiters_ = mkLabel(water, "-- L", 20, 63, TXT, &lv_font_montserrat_48);
@@ -877,7 +904,7 @@ void KnausUi::buildHome(lv_obj_t* page) {
   fwRange_ = mkLabel(water, "-- Tage", 74, 154, TXT, &uiFont18);
   mkLabel(water, "Wasser - Reichweite", 20, 184, MUTED, &uiFont14);
   auto gasBox = [&](int32_t x, int32_t y, int32_t w, int32_t h) {
-    lv_obj_t* t = mkBox(water, x, y, w, h, 0x202e36, 0, 0x202e36);
+    lv_obj_t* t = mkBox(water, x, y, w, h, PANEL, 0, PANEL);
     lv_obj_set_style_bg_opa(t, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(t, 0, 0);
     lv_obj_add_flag(t, LV_OBJ_FLAG_CLICKABLE);
@@ -891,11 +918,11 @@ void KnausUi::buildHome(lv_obj_t* page) {
   gasRangeOv_ = mkLabel(gasTile2_, "-- Tage", 59, 6, TXT, &uiFont18);
   gasCaption_ = mkLabel(gasTile2_, "Gas - Reichweite", 5, 36, MUTED, &uiFont14);
 
-  lv_obj_t* climate = card(22, 280, 389, 196, HISTORY, "Wohnklima", &icon_thermo, BLUE, true);
+  lv_obj_t* climate = card(22, 293, 389, 196, HISTORY, "Wohnklima", &icon_thermo, BLUE, true);
   divider(climate, 136, 78, 1, 93);
   divider(climate, 260, 78, 1, 93);
   auto temperature = [&](int x, const char* name, lv_obj_t** holder, lv_obj_t** value) {
-    lv_obj_t* col = mkBox(climate, x, 79, 112, 90, 0x202e36, 0, 0x202e36);
+    lv_obj_t* col = mkBox(climate, x, 79, 112, 90, PANEL, 0, PANEL);
     lv_obj_set_style_bg_opa(col, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(col, 0, 0);
     lv_obj_remove_flag(col, LV_OBJ_FLAG_CLICKABLE);
@@ -907,7 +934,7 @@ void KnausUi::buildHome(lv_obj_t* page) {
   temperature(145, deviceAwningLabel() ? "Vorzelt" : "Innen 2", &hsAwning_, &coAwning_);
   temperature(270, "Au\xC3\x9F" "en", &hsOutside_, &coOutside_);
 
-  lv_obj_t* energy = card(423, 280, 389, 196, ENERGY, "Energie", &icon_bolt, GREEN);
+  lv_obj_t* energy = card(423, 293, 389, 196, ENERGY, "Energie", &icon_bolt, GREEN);
   divider(energy, 136, 78, 1, 93);
   divider(energy, 260, 78, 1, 93);
   mkLabel(energy, "Solar", 20, 79, MUTED, &uiFont16);
@@ -939,10 +966,10 @@ static lv_obj_t* cellV(lv_obj_t* parent, int32_t x, int32_t y, int32_t w, int32_
   return mkLabel(c, val, 12, 32, vcol, vfont);
 }
 static lv_obj_t* mkSwitch(lv_obj_t* parent, int32_t x, int32_t y, bool on) {
-  lv_obj_t* tr = mkBox(parent, x, y, 46, 26, on ? 0x1c5566 : 0x14242a, 13, on ? 0x28798a : 0x2c4a54);
+  lv_obj_t* tr = mkBox(parent, x, y, 46, 26, on ? GREEN : PRESSED, 13, on ? GREEN : PRESSED);
   lv_obj_t* kn = lv_obj_create(tr);
   lv_obj_set_size(kn, 18, 18); lv_obj_set_pos(kn, on ? 25 : 3, 3);
-  lv_obj_set_style_bg_color(kn, lv_color_hex(on ? CYAN : 0x6f858e), 0);
+  lv_obj_set_style_bg_color(kn, lv_color_hex(0xffffff), 0);
   lv_obj_set_style_border_width(kn, 0, 0); lv_obj_set_style_radius(kn, 9, 0);
   lv_obj_remove_flag(kn, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_remove_flag(kn, LV_OBJ_FLAG_CLICKABLE);  // Klicks auf den Knopf zum Schalter durchreichen
@@ -975,10 +1002,10 @@ static lv_obj_t* mkAction(lv_obj_t* parent, const char* text, int32_t x, int32_t
                           const char* toastMsg, lv_event_cb_t cb, void* ud) {
   lv_obj_t* b = lv_button_create(parent);
   lv_obj_set_pos(b, x, y); lv_obj_set_size(b, w, h);
-  lv_obj_set_style_bg_color(b, lv_color_hex(0x34434c), 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(0x435762), LV_STATE_PRESSED);
-  lv_obj_set_style_border_color(b, lv_color_hex(0x586a73), 0);
-  lv_obj_set_style_border_width(b, 1, 0); lv_obj_set_style_radius(b, 10, 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(PANEL2), 0);
+  lv_obj_set_style_border_color(b, lv_color_hex(LINE), 0);
+  lv_obj_set_style_border_width(b, 1, 0); lv_obj_set_style_radius(b, 12, 0);
+  pressFeedback(b, PRESSED);
   lv_obj_set_style_shadow_width(b, 0, 0);  // keine Theme-Schatten (Strich-/Kantenartefakte)
   lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_t* l = lv_label_create(b); lv_label_set_text(l, text);
@@ -1014,8 +1041,8 @@ static void zeigeFrage(const char* titel, const char* text,
   // 700x380 statt 560x260: der deutsche Text lief sonst unter die Knoepfe.
   lv_obj_set_size(k, g_hochkant ? 568 : 700, g_hochkant ? 520 : 380);
   lv_obj_center(k);
-  lv_obj_set_style_bg_color(k, lv_color_hex(0x0d2430), 0);
-  lv_obj_set_style_border_color(k, lv_color_hex(0x8a2b2b), 0);
+  lv_obj_set_style_bg_color(k, lv_color_hex(PANEL), 0);
+  lv_obj_set_style_border_color(k, lv_color_hex(REDC), 0);
   lv_obj_set_style_border_width(k, 2, 0);
   lv_obj_set_style_radius(k, 12, 0);
   lv_obj_set_style_shadow_width(k, 0, 0);
@@ -1030,38 +1057,38 @@ static void zeigeFrage(const char* titel, const char* text,
   lv_obj_t* nein = mkAction(k, "Abbrechen", 24, ky, kw, 52, nullptr, frageSchliessen);
   (void)nein;
   lv_obj_t* ja = mkAction(k, jaText, kx, ky, kw, 52, nullptr, jaCb);
-  lv_obj_set_style_bg_color(ja, lv_color_hex(0x7a2222), 0);
-  lv_obj_set_style_bg_color(ja, lv_color_hex(0x9c2c2c), LV_STATE_PRESSED);
-  lv_obj_set_style_border_color(ja, lv_color_hex(0xb04040), 0);
+  lv_obj_set_style_bg_color(ja, lv_color_hex(DANGER), 0);
+  lv_obj_set_style_bg_color(ja, lv_color_hex(DANGERP), LV_STATE_PRESSED);
+  lv_obj_set_style_border_color(ja, lv_color_hex(REDC), 0);
 }
 
 static void setSwitchState(lv_obj_t* tr, bool on) {
   if (!tr) return;
-  lv_obj_set_style_bg_color(tr, lv_color_hex(on ? 0x1c5566 : 0x14242a), 0);
-  lv_obj_set_style_border_color(tr, lv_color_hex(on ? 0x28798a : 0x2c4a54), 0);
+  lv_obj_set_style_bg_color(tr, lv_color_hex(on ? GREEN : PRESSED), 0);
+  lv_obj_set_style_border_color(tr, lv_color_hex(on ? GREEN : PRESSED), 0);
   lv_obj_t* kn = lv_obj_get_child(tr, 0);
-  if (kn) { lv_obj_set_x(kn, on ? 25 : 3); lv_obj_set_style_bg_color(kn, lv_color_hex(on ? CYAN : 0x6f858e), 0); }
+  if (kn) { lv_obj_set_x(kn, on ? 25 : 3); lv_obj_set_style_bg_color(kn, lv_color_hex(0xffffff), 0); }
 }
 // Dropdown im dunklen Theme (Auswahlliste + Feld), passend zu mkAction/mkSwitch.
 static lv_obj_t* mkDrop(lv_obj_t* parent, int32_t x, int32_t y, int32_t w,
                         const char* options, uint16_t sel, lv_event_cb_t cb, void* ud) {
   lv_obj_t* d = lv_dropdown_create(parent);
-  lv_obj_set_pos(d, x, y); lv_obj_set_size(d, w, 44);
+  lv_obj_set_pos(d, x, y); lv_obj_set_size(d, w, 48);
   lv_dropdown_set_options(d, options);
   lv_dropdown_set_selected(d, sel);
   lv_obj_set_style_bg_color(d, lv_color_hex(PANEL2), 0);
   lv_obj_set_style_border_color(d, lv_color_hex(LINE), 0);
   lv_obj_set_style_border_width(d, 1, 0);
-  lv_obj_set_style_radius(d, 10, 0);
+  lv_obj_set_style_radius(d, 12, 0);
   lv_obj_set_style_text_color(d, lv_color_hex(TXT), 0);
   lv_obj_set_style_text_font(d, &uiFont16, 0);
   lv_obj_t* list = lv_dropdown_get_list(d);
-  lv_obj_set_style_bg_color(list, lv_color_hex(0x0c1c2b), 0);
+  lv_obj_set_style_bg_color(list, lv_color_hex(WELL), 0);
   lv_obj_set_style_text_color(list, lv_color_hex(TXT), 0);
   lv_obj_set_style_text_font(list, &uiFont16, 0);
-  lv_obj_set_style_border_color(list, lv_color_hex(0x2a5a72), 0);
+  lv_obj_set_style_border_color(list, lv_color_hex(LINE), 0);
   lv_obj_set_style_border_width(list, 1, 0);
-  lv_obj_set_style_bg_color(list, lv_color_hex(CYAN),
+  lv_obj_set_style_bg_color(list, lv_color_hex(SELECTED),
                             (lv_style_selector_t)LV_PART_SELECTED | (lv_style_selector_t)LV_STATE_CHECKED);
   if (cb) lv_obj_add_event_cb(d, cb, LV_EVENT_VALUE_CHANGED, ud);
   return d;
@@ -1076,13 +1103,13 @@ void KnausUi::buildLevel(lv_obj_t* page) {
   lv_obj_t* left = panelT(page, 12, 8, 428, 503, "Wohnwagen von oben");
   mkLabel(left, "HINTEN", 142, 43, MUTED, &uiFont14);
   // Top-View: Achsen laufen durch das Fahrzeug, die Deichsel liegt unten.
-  lv_obj_t* van = mkBox(left, 55, 70, 222, 315, 0x2b4650, 36, CYAN);
-  mkBox(van, 109, 14, 3, 286, 0x6b9ca8, 0, 0x6b9ca8);
-  mkBox(van, 15, 156, 192, 3, 0x6b9ca8, 0, 0x6b9ca8);
-  mkBox(van, 22, 30, 178, 58, 0x385862, 18, 0x6b9ca8);
+  lv_obj_t* van = mkBox(left, 55, 70, 222, 315, PANEL2, 36, CYAN);
+  mkBox(van, 109, 14, 3, 286, DIM, 0, DIM);
+  mkBox(van, 15, 156, 192, 3, DIM, 0, DIM);
+  mkBox(van, 22, 30, 178, 58, PRESSED, 18, DIM);
   mkLabel(van, "WOHNWAGEN", 49, 46, TXT, &uiFont14);
-  mkBox(left, 37, 210, 20, 63, 0x30383d, 7, LINE);
-  mkBox(left, 276, 210, 20, 63, 0x30383d, 7, LINE);
+  mkBox(left, 37, 210, 20, 63, PANEL2, 7, LINE);
+  mkBox(left, 276, 210, 20, 63, PANEL2, 7, LINE);
   bigBubble_ = mkBox(van, 102, 147, 18, 18, AMBER, 9, TXT);
   mkBox(left, 162, 385, 6, 33, CYAN, 0, CYAN);
   mkLabel(left, "DEICHSEL / VORN", 86, 427, CYAN, &uiFont14);
@@ -1097,24 +1124,24 @@ void KnausUi::buildLevel(lv_obj_t* page) {
   lvlStatus_ = mkLabel(rt, "--", 16, 48, AMBER, &uiFont18);
   wedgeText_ = mkLabel(rt, "--", 16, 80, TXT, &uiFont16);
   lv_obj_t* body = mkBox(rt, 42, 132, 298, 43, PANEL2, 22, LINE);
-  wheelBack_ = mkBox(body, 34, 29, 30, 30, 0x33424f, 15, LINE);
-  wheelFront_ = mkBox(body, 234, 29, 30, 30, 0x33424f, 15, LINE);
+  wheelBack_ = mkBox(body, 34, 29, 30, 30, PRESSED, 15, LINE);
+  wheelFront_ = mkBox(body, 234, 29, 30, 30, PRESSED, 15, LINE);
   mkLabel(rt, "LINKS", 69, 193, MUTED, &uiFont14);
   mkLabel(rt, "RECHTS", 270, 193, MUTED, &uiFont14);
 
   lv_obj_t* rb = panelT(page, 452, 241, 382, 270, "2  Laengs ausrichten");
-  lvlPitchText_ = mkLabel(rb, "--", 16, 44, AMBER, &uiFont18);
-  mkLabel(rb, "Stuetzrad langsam nachstellen.", 16, 73, MUTED, &uiFont14);
-  lvlDimLbl_ = mkLabel(rb, "Fahrzeug: -- x -- mm", 16, 99, TXT, &uiFont14);
-  mkAction(rb, "Fahrzeugmasse eingeben", 16, 126, 350, 40, nullptr, onLevelCalOpen, this);
-  mkAction(rb, "Einbaulage einlernen", 16, 171, 350, 40, nullptr, onLernOpen, this);
-  mkAction(rb, "Aktuelle Position als Nullpunkt", 16, 216, 350, 40, nullptr, onZeroLevel);
+  lvlPitchText_ = mkLabel(rb, "--", 16, 40, AMBER, &uiFont18);
+  mkLabel(rb, "Stuetzrad langsam nachstellen.", 16, 64, MUTED, &uiFont14);
+  lvlDimLbl_ = mkLabel(rb, "Fahrzeug: -- x -- mm", 16, 86, TXT, &uiFont14);
+  mkAction(rb, "Fahrzeugmasse eingeben", 16, 110, 350, 48, nullptr, onLevelCalOpen, this);
+  mkAction(rb, "Einbaulage einlernen", 16, 162, 350, 48, nullptr, onLernOpen, this);
+  mkAction(rb, "Aktuelle Position als Nullpunkt", 16, 214, 350, 48, nullptr, onZeroLevel);
 }
 
 void KnausUi::buildWater(lv_obj_t* page) {
   // Links: Frischwasser. Mitte: Gasflasche. Rechts: Verbrauch und Kalibrierung.
   lv_obj_t* left = panelT(page, 12, 8, 250, 503, "Frischwasser");
-  lv_obj_t* tank = mkBox(left, 20, 60, 108, 420, 0x0a1826, 16, 0x22506a);
+  lv_obj_t* tank = mkBox(left, 20, 60, 108, 420, WELL, 16, LINE2);
   wTankFill_ = lv_obj_create(tank);
   lv_obj_set_style_bg_color(wTankFill_, lv_color_hex(BLUE), 0);
   lv_obj_set_style_bg_opa(wTankFill_, LV_OPA_80, 0);
@@ -1129,11 +1156,11 @@ void KnausUi::buildWater(lv_obj_t* page) {
 
   // Mitte: Gasflasche, gleich aufgebaut wie der Tank. Bei "Gas aus" ausgeblendet.
   gasPanel_ = panelT(page, 274, 8, 250, 503, "Gas");
-  lv_obj_t* kragen = mkBox(gasPanel_, 54, 52, 40, 12, 0x22506a, 4, 0x22506a);
+  lv_obj_t* kragen = mkBox(gasPanel_, 54, 52, 40, 12, LINE2, 4, LINE2);
   (void)kragen;
-  lv_obj_t* hals = mkBox(gasPanel_, 62, 62, 24, 28, 0x0a1826, 6, 0x22506a);
+  lv_obj_t* hals = mkBox(gasPanel_, 62, 62, 24, 28, WELL, 6, LINE2);
   (void)hals;
-  lv_obj_t* flasche = mkBox(gasPanel_, 20, 88, 108, 322, 0x0a1826, 34, 0x22506a);
+  lv_obj_t* flasche = mkBox(gasPanel_, 20, 88, 108, 322, WELL, 34, LINE2);
   lv_obj_add_flag(flasche, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(flasche, onGasDetail, LV_EVENT_CLICKED, this);
   gasFill_ = lv_obj_create(flasche);
@@ -1205,18 +1232,18 @@ void KnausUi::buildHistory(lv_obj_t* page) {
   lv_obj_t* left = panelT(page, 12, 8, 548, 503, "Verlauf / SD-Protokoll");
   static const char* tabs[5] = {"Temperatur", "Wasser", "Solar", "Landstrom", "Batterie"};
   for (int i = 0; i < 5; ++i) {
-    histTab_[i] = mkAction(left, tabs[i], 16 + i * 103, 44, 99, 40, nullptr, onHistTab, this);
+    histTab_[i] = mkAction(left, tabs[i], 16 + i * 103, 42, 99, 48, nullptr, onHistTab, this);
     lv_obj_set_user_data(histTab_[i], (void*)(intptr_t)i);
   }
   histChart_ = lv_chart_create(left);
   lv_obj_set_pos(histChart_, 16, 96);
   lv_obj_set_size(histChart_, 516, 384);
-  lv_obj_set_style_bg_color(histChart_, lv_color_hex(0x0a1826), 0);
+  lv_obj_set_style_bg_color(histChart_, lv_color_hex(WELL), 0);
   lv_obj_set_style_bg_opa(histChart_, LV_OPA_COVER, 0);
   lv_obj_set_style_border_color(histChart_, lv_color_hex(LINE), 0);
   lv_obj_set_style_border_width(histChart_, 1, 0);
   lv_obj_set_style_radius(histChart_, 10, 0);
-  lv_obj_set_style_line_color(histChart_, lv_color_hex(0x16344a), LV_PART_MAIN);
+  lv_obj_set_style_line_color(histChart_, lv_color_hex(PANEL2), LV_PART_MAIN);
   lv_obj_remove_flag(histChart_, LV_OBJ_FLAG_SCROLLABLE);
   lv_chart_set_type(histChart_, LV_CHART_TYPE_LINE);
   lv_chart_set_div_line_count(histChart_, 4, 6);
@@ -1225,8 +1252,8 @@ void KnausUi::buildHistory(lv_obj_t* page) {
   histEmptyLbl_ = mkLabel(left, "Noch keine Verlaufsdaten (SD/Logging)", 40, 260, MUTED, &uiFont16);
   showHistory(0);  // echte Daten laden (beim Boot ggf. leer, Refresh beim Seitenaufruf)
   lv_obj_t* right = panelT(page, 572, 8, 262, 503, "Auswertung");
-  histPeriodBtn_[0] = mkAction(right, "Heute", 16, 42, 109, 42, nullptr, onHistPeriod, this);
-  histPeriodBtn_[1] = mkAction(right, "7 Tage", 136, 42, 109, 42, nullptr, onHistPeriod, this);
+  histPeriodBtn_[0] = mkAction(right, "Heute", 16, 42, 109, 48, nullptr, onHistPeriod, this);
+  histPeriodBtn_[1] = mkAction(right, "7 Tage", 136, 42, 109, 48, nullptr, onHistPeriod, this);
   lv_obj_set_user_data(histPeriodBtn_[0], (void*)(intptr_t)1);
   lv_obj_set_user_data(histPeriodBtn_[1], (void*)(intptr_t)7);
   const char* names[7] = {"Innen 1 min/max", deviceAwningLabel() ? "Vorzelt min/max" : "Innen 2 min/max",
@@ -1268,9 +1295,10 @@ void KnausUi::buildSettings(lv_obj_t* page) {
   lv_obj_set_pos(brightnessSlider_, 16, 84); lv_obj_set_size(brightnessSlider_, 610, 14);
   lv_slider_set_range(brightnessSlider_, 6, 100);
   lv_slider_set_value(brightnessSlider_, brightnessPct_, LV_ANIM_OFF);
-  lv_obj_set_style_bg_color(brightnessSlider_, lv_color_hex(0x0a1622), LV_PART_MAIN);
-  lv_obj_set_style_bg_color(brightnessSlider_, lv_color_hex(CYAN), LV_PART_INDICATOR);
-  lv_obj_set_style_bg_color(brightnessSlider_, lv_color_hex(CYAN), LV_PART_KNOB);
+  lv_obj_set_style_bg_color(brightnessSlider_, lv_color_hex(PANEL2), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(brightnessSlider_, lv_color_hex(BLUE), LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(brightnessSlider_, lv_color_hex(0xffffff), LV_PART_KNOB);
+  lv_obj_set_style_pad_all(brightnessSlider_, 10, LV_PART_KNOB);   // groesserer Griff, leichter zu treffen
   lv_obj_add_event_cb(brightnessSlider_, onBrightness, LV_EVENT_VALUE_CHANGED, this);
   lv_obj_add_event_cb(brightnessSlider_, onBrightness, LV_EVENT_RELEASED, this);
   // Automatisch abdunkeln: feste Zeiten oder Sonnenstand
@@ -1283,9 +1311,9 @@ void KnausUi::buildSettings(lv_obj_t* page) {
   autoDimSwitch_ = mkSwitch(a, 574, 134, autoDimOn_);
   lv_obj_add_flag(autoDimSwitch_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(autoDimSwitch_, onToggleAutoDim, LV_EVENT_CLICKED, this);
-  dimModeBtn_[0] = mkAction(a, "Feste Zeiten", 16, 182, 200, 40, nullptr, onDimMode, this);
+  dimModeBtn_[0] = mkAction(a, "Feste Zeiten", 16, 178, 200, 48, nullptr, onDimMode, this);
   lv_obj_set_user_data(dimModeBtn_[0], (void*)(intptr_t)0);
-  dimModeBtn_[1] = mkAction(a, "Sonnenstand", 226, 182, 200, 40, nullptr, onDimMode, this);
+  dimModeBtn_[1] = mkAction(a, "Sonnenstand", 226, 178, 200, 48, nullptr, onDimMode, this);
   lv_obj_set_user_data(dimModeBtn_[1], (void*)(intptr_t)1);
   // 30-Minuten-Raster fuer Start/Ende (48 Eintraege).
   static char timeOpts[48 * 7] = "";
@@ -1350,35 +1378,35 @@ void KnausUi::buildSettings(lv_obj_t* page) {
   }
   mkLabel(sc, "BLE Ger\xC3\xA4te", 16, 322, TXT, &uiFont16);
   mkLabel(sc, "Sensor-Hub koppeln", 16, 344, MUTED, &uiFont14);
-  mkAction(sc, "Geraete suchen", 466, 320, 162, 46, nullptr, onScanBle, this);
+  mkAction(sc, "Geraete suchen", 466, 320, 162, 48, nullptr, onScanBle, this);
   // BMS und Victron haengen am Sensor-ESP, nicht am Display - die Suche laeuft
   // dort. Bisher gab es das nur in der Weboberflaeche.
   mkLabel(sc, "Batterie und Solar", 16, 388, TXT, &uiFont16);
   mkLabel(sc, "JBD-BMS und Victron dem Sensor zuordnen", 16, 410, MUTED, &uiFont14);
-  mkAction(sc, "BMS suchen", 392, 386, 112, 46, nullptr, onPeriphBms, this);
-  mkAction(sc, "Victron", 516, 386, 112, 46, nullptr, onPeriphVictron, this);
+  mkAction(sc, "BMS suchen", 392, 386, 112, 48, nullptr, onPeriphBms, this);
+  mkAction(sc, "Victron", 516, 386, 112, 48, nullptr, onPeriphVictron, this);
   // Fuehler und Waage: die DS18B20 sehen gleich aus, die Zuordnung haengt an
   // der ROM-Adresse. Gleiche Zeilenform wie darueber, eine Reihe tiefer.
   mkLabel(sc, "F\xC3\xBChler und Waage", 16, 450, TXT, &uiFont16);
   mkLabel(sc, "DS18B20 zuordnen, Gas einrichten", 16, 472, MUTED, &uiFont14);
-  mkAction(sc, "Temperatur", 392, 448, 112, 46, nullptr, onRomOpen, this);
-  mkAction(sc, "Gas", 516, 448, 112, 46, nullptr, onGasOpen, this);
+  mkAction(sc, "Temperatur", 392, 448, 112, 48, nullptr, onRomOpen, this);
+  mkAction(sc, "Gas", 516, 448, 112, 48, nullptr, onGasOpen, this);
 
   // ---------- Kategorie 2: WLAN ----------
   lv_obj_t* w = setCat_[2];
   mkLabel(w, "Eigener WLAN Access Point", 16, 56, TXT, &uiFont16);
   mkLabel(w, "SSID + Passwort \xC3\xA4nderbar", 16, 78, MUTED, &uiFont14);
-  mkAction(w, "\xC3\x84ndern", 466, 54, 162, 46, nullptr, onApOpen, this);
+  mkAction(w, "\xC3\x84ndern", 466, 54, 162, 48, nullptr, onApOpen, this);
   mkLabel(w, "Externes WLAN", 16, 130, TXT, &uiFont16);
   mkLabel(w, "Mit Camping-WiFi verbinden", 16, 152, MUTED, &uiFont14);
-  mkAction(w, "Netz waehlen", 466, 128, 162, 46, nullptr, onWifiOpen, this);
-  mkAction(w, "Trennen", 466, 184, 162, 46, nullptr, onWifiDisconnect, this);
+  mkAction(w, "Netz waehlen", 466, 128, 162, 48, nullptr, onWifiOpen, this);
+  mkAction(w, "Trennen", 466, 184, 162, 48, nullptr, onWifiDisconnect, this);
   mkLabel(w, "Sicherheit", 16, 260, TXT, &uiFont16);
   mkLabel(w, deviceWebPasswordSet()
              ? "Konfigurationsseite im Browser ist passwortgesch\xC3\xBCtzt"
              : "Ohne Passwort ist die Web-Konfiguration gesperrt",
           16, 282, deviceWebPasswordSet() ? MUTED : AMBER, &uiFont14);
-  mkAction(w, "Passwort", 466, 258, 162, 46, nullptr, onSecurityOpen, this);
+  mkAction(w, "Passwort", 466, 258, 162, 48, nullptr, onSecurityOpen, this);
 
   // ---------- Kategorie 3: Energie ----------
   lv_obj_t* e = setCat_[3];
@@ -1390,11 +1418,16 @@ void KnausUi::buildSettings(lv_obj_t* page) {
   for (int i = 0; i < 3; ++i) {
     vBtn_[i] = mkAction(e, vl[i], 16 + i * 172, 108, 164, 48, nullptr, onVictronSel, this);
     lv_obj_set_user_data(vBtn_[i], (void*)(intptr_t)i);
-    lv_obj_set_style_bg_color(vBtn_[i], lv_color_hex(i == victronSel_ ? 0x315664 : 0x34434c), 0);
+    lv_obj_set_style_bg_color(vBtn_[i], lv_color_hex(i == victronSel_ ? SELECTED : PANEL2), 0);
   }
   mkLabel(e, "Landstrom (Shelly)", 16, 184, TXT, &uiFont16);
   mkLabel(e, "Steckdose im AP-Netz automatisch finden", 16, 206, MUTED, &uiFont14);
   mkAction(e, "Shelly automatisch suchen", 16, 234, 508, 48, nullptr, onShellyDetect, this);
+  mkLabel(e, "Strompreis", 16, 306, TXT, &uiFont16);
+  mkLabel(e, "Preis pro kWh f\xC3\xBCr die Landstromkosten", 16, 328, MUTED, &uiFont14);
+  priceCurLbl_ = mkLabel(e, "-- EUR/kWh", 400, 306, TXT, &uiFont16);
+  lv_obj_set_width(priceCurLbl_, 124); lv_obj_set_style_text_align(priceCurLbl_, LV_TEXT_ALIGN_RIGHT, 0);
+  mkAction(e, "Strompreis \xC3\xA4ndern", 16, 356, 508, 48, nullptr, onPriceOpen, this);
 
   // ---------- Kategorie 4: System (echte Diagnose) ----------
   lv_obj_t* sy = setCat_[4];
@@ -1412,19 +1445,19 @@ void KnausUi::buildSettings(lv_obj_t* page) {
   sysUptime_ = mkLabel(sy, "--", 190, 222, TXT, &uiFont16);
   mkLabel(sy, "WLAN", 16, 256, MUTED, &uiFont16);
   sysWifi_ = mkLabel(sy, "--", 190, 256, TXT, &uiFont16);
-  mkAction(sy, "Assistent erneut starten", 16, 306, 340, 46, nullptr, onWizRestart, this);
+  mkAction(sy, "Assistent erneut starten", 16, 306, 340, 48, nullptr, onWizRestart, this);
   mkLabel(sy, "L\xC3\xB6scht keine bestehenden Einstellungen", 16, 356, MUTED, &uiFont14);
   // Rot abgesetzt: unwiderruflich, und die Rueckfrage kommt trotzdem noch.
   // Abstand zum Assistenten-Knopf bewusst gross, und JEDE Beschriftung steht
   // unter ihrem eigenen Knopf - sonst las sich "loescht keine bestehenden
   // Einstellungen" wie eine Zusage fuer das Zuruecksetzen.
   {
-    lv_obj_t* fr = mkAction(sy, "Werkseinstellungen", 16, 396, 340, 46, nullptr, onFactoryReset, this);
-    lv_obj_set_style_bg_color(fr, lv_color_hex(0x5a1c1c), 0);
-    lv_obj_set_style_bg_color(fr, lv_color_hex(0x7a2828), LV_STATE_PRESSED);
-    lv_obj_set_style_border_color(fr, lv_color_hex(0x8a3a3a), 0);
+    lv_obj_t* fr = mkAction(sy, "Werkseinstellungen", 16, 396, 340, 48, nullptr, onFactoryReset, this);
+    lv_obj_set_style_bg_color(fr, lv_color_hex(DANGER), 0);
+    lv_obj_set_style_bg_color(fr, lv_color_hex(DANGERP), LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(fr, lv_color_hex(REDC), 0);
   }
-  mkLabel(sy, "L\xC3\xB6scht ALLES auf beiden Ger\xC3\xA4ten", 16, 446, 0xd08a8a, &uiFont14);
+  mkLabel(sy, "L\xC3\xB6scht ALLES auf beiden Ger\xC3\xA4ten", 16, 446, REDC, &uiFont14);
 
   // Rechte Spalte: SD-Karte, Sensor-ESP, Firmware.
   mkLabel(sy, "SD-Karte", 392, 48, CYAN, &uiFont18);
@@ -1455,7 +1488,7 @@ void KnausUi::showSettingsCat(int cat) {
     if (setCat_[i]) (i == cat) ? lv_obj_remove_flag(setCat_[i], LV_OBJ_FLAG_HIDDEN)
                                : lv_obj_add_flag(setCat_[i], LV_OBJ_FLAG_HIDDEN);
     if (setCatBtn_[i])
-      lv_obj_set_style_bg_color(setCatBtn_[i], lv_color_hex(i == cat ? 0x315664 : 0x34434c), 0);
+      lv_obj_set_style_bg_color(setCatBtn_[i], lv_color_hex(i == cat ? SELECTED : PANEL2), 0);
   }
   // Vollflaechig neu zeichnen: verhindert Geister-/Strichartefakte, wenn die
   // grossen, deckungsgleichen Kategorie-Panels umgeschaltet werden (Direct-Mode,
@@ -1556,7 +1589,7 @@ void KnausUi::showPage(Page page) {
       else lv_obj_add_flag(navMarkers_[i], LV_OBJ_FLAG_HIDDEN);
     }
     if (navBtns_[i]) {
-      lv_obj_set_style_bg_color(navBtns_[i], lv_color_hex(0x29434a), 0);
+      lv_obj_set_style_bg_color(navBtns_[i], lv_color_hex(PRESSED), 0);
       lv_obj_set_style_bg_opa(navBtns_[i], act ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
   }
@@ -1653,7 +1686,7 @@ void KnausUi::onAwnLabel(lv_event_t* e) {
   if (self)
     for (int i = 0; i < 2; ++i)
       if (self->awnBtn_[i] && lv_obj_is_valid(self->awnBtn_[i]))
-        lv_obj_set_style_bg_color(self->awnBtn_[i], lv_color_hex(i == v ? SELECTED : 0x34434c), 0);
+        lv_obj_set_style_bg_color(self->awnBtn_[i], lv_color_hex(i == v ? SELECTED : PANEL2), 0);
   showToast("Beschriftung gespeichert - Display startet neu");
   deviceRequestRestart(1800);
 }
@@ -1667,10 +1700,10 @@ void KnausUi::openRomModal() {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
-  lv_obj_t* panel = mkBox(modal_, 172, 90, 680, 420, PANEL, 16, LINE);
+  lv_obj_t* panel = mkBox(modal_, 172, 90, 680, 420, PANEL, 22, LINE);
   lv_obj_add_flag(panel, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(panel, "Temperaturf\xC3\xBChler zuordnen", 24, 18, TXT, &uiFont20);
-  mkAction(panel, "X", 622, 14, 44, 38, nullptr, onCloseModal, this);
+  mkAction(panel, "X", 618, 9, 48, 48, nullptr, onCloseModal, this);
   bleStatus_ = mkLabel(panel, "Einen F\xC3\xBChler in die Hand nehmen - der steigende Wert ist es.",
                        24, 56, CYAN, &uiFont14);
   // Wie heisst der zweite Fuehler in der Oberflaeche: "Innen 2" oder "Vorzelt"? Gilt nach dem Neustart.
@@ -1679,12 +1712,12 @@ void KnausUi::openRomModal() {
     const int gewaehlt = deviceAwningLabel();
     static const char* const kName[2] = {"Innen 2", "Vorzelt"};
     for (int i = 0; i < 2; ++i) {
-      awnBtn_[i] = mkAction(panel, kName[i], 240 + i * 150, 84, 140, 40, nullptr, onAwnLabel, this);
+      awnBtn_[i] = mkAction(panel, kName[i], 240 + i * 150, 80, 140, 48, nullptr, onAwnLabel, this);
       lv_obj_set_user_data(awnBtn_[i], (void*)(intptr_t)i);
       if (i == gewaehlt) lv_obj_set_style_bg_color(awnBtn_[i], lv_color_hex(SELECTED), 0);
     }
   }
-  bleList_ = mkBox(panel, 24, 134, 632, 266, 0x081522, 10, LINE);
+  bleList_ = mkBox(panel, 24, 134, 632, 266, WELL, 10, LINE);
   lv_obj_set_flex_flow(bleList_, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_all(bleList_, 6, 0);
   lv_obj_set_style_pad_row(bleList_, 6, 0);
@@ -1790,23 +1823,23 @@ void KnausUi::openPeripheralModal(uint8_t rolle) {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
-  lv_obj_t* panel = mkBox(modal_, 172, 80, 680, 440, PANEL, 16, LINE);
+  lv_obj_t* panel = mkBox(modal_, 172, 80, 680, 440, PANEL, 22, LINE);
   lv_obj_add_flag(panel, LV_OBJ_FLAG_CLICKABLE);
   const bool gasSensor = rolle == BLE_DEV_MOPEKA || rolle == BLE_DEV_SENSO4S;
   mkLabel(panel, gasSensor ? "Gassensor zuordnen" : bms ? "JBD-BMS zuordnen" : "Victron zuordnen", 24, 18, TXT, &uiFont20);
-  mkAction(panel, "X", 622, 14, 44, 38, nullptr, onCloseModal, this);
+  mkAction(panel, "X", 618, 9, 48, 48, nullptr, onCloseModal, this);
   bleStatus_ = mkLabel(panel, "Der Sensor sucht ... (etwa 8 Sekunden)", 24, 56, CYAN, &uiFont14);
-  bleList_ = mkBox(panel, 24, 84, 632, 272, 0x081522, 10, LINE);
+  bleList_ = mkBox(panel, 24, 84, 632, 272, WELL, 10, LINE);
   lv_obj_set_flex_flow(bleList_, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_all(bleList_, 6, 0);
   lv_obj_set_style_pad_row(bleList_, 6, 0);
-  mkAction(panel, "Zuordnung l\xC3\xB6schen", 24, 372, 250, 46, nullptr, onPeriphClear, this);
+  mkAction(panel, "Zuordnung l\xC3\xB6schen", 24, 372, 250, 48, nullptr, onPeriphClear, this);
   readerSensor_ = readerDisplay_ = nullptr;
   if (gasSensor) {
     // Wer die Funk-Gassensoren mithoert: die Sensorbox (Vorgabe) oder das Display. Wo der
     // Empfang besser ist, haengt vom Einbauort ab - deshalb waehlbar.
-    readerSensor_ = mkAction(panel, "Sensorbox liest", 290, 372, 178, 46, nullptr, onReaderSensor, this);
-    readerDisplay_ = mkAction(panel, "Display liest", 476, 372, 178, 46, nullptr, onReaderDisplay, this);
+    readerSensor_ = mkAction(panel, "Sensorbox liest", 290, 372, 178, 48, nullptr, onReaderSensor, this);
+    readerDisplay_ = mkAction(panel, "Display liest", 476, 372, 178, 48, nullptr, onReaderDisplay, this);
     const bool dsp = deviceGasReader() == 1;
     lv_obj_set_style_bg_color(readerSensor_, lv_color_hex(dsp ? PANEL2 : SELECTED), 0);
     lv_obj_set_style_bg_color(readerDisplay_, lv_color_hex(dsp ? SELECTED : PANEL2), 0);
@@ -1869,7 +1902,7 @@ void KnausUi::pollPeripheralModal() {
     lv_obj_t* row = lv_button_create(bleList_);
     lv_obj_set_width(row, lv_pct(100)); lv_obj_set_height(row, 58);
     lv_obj_set_style_bg_color(row, lv_color_hex(aktiv ? SELECTED : PANEL2), 0);
-    lv_obj_set_style_bg_color(row, lv_color_hex(0x435762), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(row, lv_color_hex(PRESSED), LV_STATE_PRESSED);
     lv_obj_set_style_border_width(row, 0, 0); lv_obj_set_style_radius(row, 8, 0);
     lv_obj_set_style_pad_all(row, 0, 0);
     lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
@@ -1903,7 +1936,7 @@ void KnausUi::openPeripheralVerify(const char* mac) {
   modal_ = mkModal(screen);
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_t* panel = mkBox(modal_, 172, 110, 680, 380, PANEL, 16, LINE);
+  lv_obj_t* panel = mkBox(modal_, 172, 110, 680, 380, PANEL, 22, LINE);
   lv_obj_add_flag(panel, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(panel, rolle == 3 ? "Ist das dein Gassensor?" : bms ? "Ist das deine Batterie?" : "Ist das dein Victron?", 24, 18, TXT, &uiFont20);
   mkLabel(panel, mac, 24, 54, MUTED, &uiFont14);
@@ -1984,12 +2017,12 @@ void KnausUi::openBleModal() {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);  // Tap ausserhalb schliesst
-  lv_obj_t* panel = mkBox(modal_, 232, 110, 560, 380, PANEL, 16, LINE);
+  lv_obj_t* panel = mkBox(modal_, 232, 110, 560, 380, PANEL, 22, LINE);
   lv_obj_add_flag(panel, LV_OBJ_FLAG_CLICKABLE);  // Klicks im Panel nicht schliessen
   mkLabel(panel, "BLE-Ger\xC3\xA4te suchen", 24, 18, TXT, &uiFont20);
-  mkAction(panel, "X", 502, 14, 44, 38, nullptr, onCloseModal, this);
+  mkAction(panel, "X", 498, 9, 48, 48, nullptr, onCloseModal, this);
   bleStatus_ = mkLabel(panel, "Suche nach Sensoren ...", 24, 56, CYAN, &uiFont16);
-  bleList_ = mkBox(panel, 24, 88, 512, 272, 0x081522, 10, LINE);
+  bleList_ = mkBox(panel, 24, 88, 512, 272, WELL, 10, LINE);
   lv_obj_set_flex_flow(bleList_, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_all(bleList_, 6, 0);
   lv_obj_set_style_pad_row(bleList_, 6, 0);
@@ -2009,7 +2042,7 @@ void KnausUi::pollBleModal() {
     lv_obj_t* row = lv_button_create(bleList_);
     lv_obj_set_width(row, lv_pct(100)); lv_obj_set_height(row, 56);
     lv_obj_set_style_bg_color(row, lv_color_hex(found[i].active ? SELECTED : PANEL2), 0);
-    lv_obj_set_style_bg_color(row, lv_color_hex(0x435762), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(row, lv_color_hex(PRESSED), LV_STATE_PRESSED);
     lv_obj_set_style_border_width(row, 0, 0); lv_obj_set_style_radius(row, 8, 0);
     lv_obj_set_style_pad_all(row, 0, 0);
     lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
@@ -2120,7 +2153,7 @@ void KnausUi::showDimMode() {
   for (lv_obj_t* o : dimSunObj_) if (o) { if (dimSun_) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN); }
   for (int i = 0; i < 2; ++i)
     if (dimModeBtn_[i]) lv_obj_set_style_bg_color(dimModeBtn_[i],
-        lv_color_hex(((i == 1) == dimSun_) ? SELECTED : 0x34434c), 0);
+        lv_color_hex(((i == 1) == dimSun_) ? SELECTED : PANEL2), 0);
   setDimHint(dimSun_ ? "Dimmt nach Sonnenstand auf die Nacht-Helligkeit"
                      : "Dimmt im Zeitfenster auf die Nacht-Helligkeit");
 }
@@ -2245,10 +2278,10 @@ void KnausUi::openGasModal() {
   // Bedienteil in 212 gepresst war und zwischen Schritt 4 und den Tasten
   // 16 Pixel blieben. Jetzt 280 oben, 288 unten - bei vier Tastenreihen sind
   // das immer noch 72 Pixel je Reihe, bequem fuer den Finger.
-  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 280, PANEL, 16, LINE);
+  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 280, PANEL, 22, LINE);
   lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(p, "Gas: Waage", 24, 14, TXT, &uiFont20);
-  mkAction(p, "X", 884, 12, 44, 38, nullptr, onCloseModal, this);
+  mkAction(p, "X", 880, 7, 48, 48, nullptr, onCloseModal, this);
   addGasSourceRow(p);
   mkLabel(p, "1. Waage leer (ohne Flasche)", 24, 64, MUTED, &uiFont14);
   mkAction(p, "Waage leer kalibrieren", 24, 88, 260, 56, nullptr, onGasTare, this);
@@ -2376,10 +2409,10 @@ void KnausUi::updateGasTile(const Telemetry& t) {
 // Drei Knoepfe oben im Dialog; der gewaehlte ist hervorgehoben.
 void KnausUi::addGasSourceRow(lv_obj_t* p) {
   const uint8_t q = deviceGasSource();
-  lv_obj_t* b0 = mkAction(p, "Aus", 300, 8, 100, 40, nullptr, onGasSrcOff, this);
-  lv_obj_t* b1 = mkAction(p, "Waage", 408, 8, 110, 40, nullptr, onGasSrcHx, this);
-  lv_obj_t* b2 = mkAction(p, "Mopeka", 526, 8, 110, 40, nullptr, onGasSrcMop, this);
-  lv_obj_t* b3 = mkAction(p, "Senso4s", 644, 8, 120, 40, nullptr, onGasSrcSen, this);
+  lv_obj_t* b0 = mkAction(p, "Aus", 300, 4, 100, 48, nullptr, onGasSrcOff, this);
+  lv_obj_t* b1 = mkAction(p, "Waage", 408, 4, 110, 48, nullptr, onGasSrcHx, this);
+  lv_obj_t* b2 = mkAction(p, "Mopeka", 526, 4, 110, 48, nullptr, onGasSrcMop, this);
+  lv_obj_t* b3 = mkAction(p, "Senso4s", 644, 4, 120, 48, nullptr, onGasSrcSen, this);
   lv_obj_t* sel = q == GAS_SRC_OFF ? b0 : q == GAS_SRC_HX711 ? b1 : q == GAS_SRC_MOPEKA ? b2 : b3;
   lv_obj_set_style_bg_color(sel, lv_color_hex(SELECTED), 0);
 }
@@ -2491,10 +2524,10 @@ void KnausUi::openGasDetail() {
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
   // Rechts neben der Navigation (die endet bei x = 190), damit sie nicht verdeckt wird.
-  lv_obj_t* panel = mkBox(modal_, 277, 70, 660, 460, PANEL, 16, LINE);
+  lv_obj_t* panel = mkBox(modal_, 277, 70, 660, 460, PANEL, 22, LINE);
   lv_obj_add_flag(panel, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(panel, "Gas", 24, 18, TXT, &uiFont20);
-  mkAction(panel, "X", 600, 14, 44, 38, nullptr, onCloseModal, this);
+  mkAction(panel, "X", 596, 9, 48, 48, nullptr, onCloseModal, this);
   gasDetailLbl_ = mkLabel(panel, "", 24, 64, TXT, &uiFont18);
   lv_label_set_long_mode(gasDetailLbl_, LV_LABEL_LONG_MODE_WRAP);
   lv_obj_set_width(gasDetailLbl_, 612);
@@ -2668,10 +2701,10 @@ void KnausUi::openMopekaModal() {
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
   const bool senso = deviceGasSource() == GAS_SRC_SENSO4S;   // Senso4s: Prozentwert kommt vom Sensor
-  lv_obj_t* p = mkBox(modal_, 40, 8, 944, 312, PANEL, 16, LINE);
+  lv_obj_t* p = mkBox(modal_, 40, 8, 944, 312, PANEL, 22, LINE);
   lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(p, senso ? "Gas: Senso4s" : "Gas: Mopeka", 24, 14, TXT, &uiFont20);
-  mkAction(p, "X", 884, 12, 44, 38, nullptr, onCloseModal, this);
+  mkAction(p, "X", 880, 7, 48, 48, nullptr, onCloseModal, this);
   addGasSourceRow(p);
 
   auto feld = [&](int32_t x, int32_t y, int32_t w, const char* platzhalter, uint8_t maxLen) {
@@ -3003,10 +3036,10 @@ void KnausUi::openWaterCalModal() {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
-  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 250, PANEL, 16, LINE);
+  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 250, PANEL, 22, LINE);
   lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(p, "Wasser-Kalibrierung", 24, 14, TXT, &uiFont20);
-  mkAction(p, "X", 884, 12, 44, 38, nullptr, onCloseModal, this);
+  mkAction(p, "X", 880, 7, 48, 48, nullptr, onCloseModal, this);
 
   // 1) Tankvolumen (einziges Tippfeld)
   mkLabel(p, "1. Tankvolumen (Liter)", 24, 58, MUTED, &uiFont14);
@@ -3067,10 +3100,10 @@ void KnausUi::openLevelCalModal() {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
-  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 250, PANEL, 16, LINE);
+  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 250, PANEL, 22, LINE);
   lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(p, "Fahrzeugma\xC3\x9F" "e", 24, 14, TXT, &uiFont20);
-  mkAction(p, "X", 884, 12, 44, 38, nullptr, onCloseModal, this);
+  mkAction(p, "X", 880, 7, 48, 48, nullptr, onCloseModal, this);
 
   mkLabel(p, "Fahrzeugbreite (mm)", 24, 58, MUTED, &uiFont14);
   lvlWidthTA_ = lv_textarea_create(p);
@@ -3095,6 +3128,53 @@ void KnausUi::openLevelCalModal() {
   lv_keyboard_set_mode(kb_, LV_KEYBOARD_MODE_NUMBER);
   lv_obj_set_size(kb_, 944, 300); lv_obj_align(kb_, LV_ALIGN_BOTTOM_MID, 0, -8);
   lv_keyboard_set_textarea(kb_, lvlWidthTA_);
+}
+
+
+// ---- Strompreis (Einstellungen > Energie) ----
+void KnausUi::onPriceOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openPriceModal(); }
+
+void KnausUi::onPriceSave(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  char v[16]; snprintf(v, sizeof(v), "%s", s->priceTA_ ? lv_textarea_get_text(s->priceTA_) : "");
+  for (char* p = v; *p; ++p) if (*p == ',') *p = '.';
+  const float price = atof(v);
+  if (price <= 0 || price > 10 || !deviceSetEnergyPrice(price)) {
+    showToast("Strompreis 0,01 - 10,00 EUR/kWh");
+    return;
+  }
+  showToast("Strompreis gespeichert");
+  s->closeModal();
+}
+
+void KnausUi::openPriceModal() {
+  closeModal();
+  bleList_ = nullptr; bleScanning_ = false; wifiScanning_ = false;
+  lv_obj_t* screen = lv_screen_active();
+  modal_ = mkModal(screen);
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 190, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Strompreis", 24, 14, TXT, &uiFont20);
+  mkAction(p, "X", 880, 7, 48, 48, nullptr, onCloseModal, this);
+  mkLabel(p, "Strompreis (EUR/kWh)", 24, 62, MUTED, &uiFont14);
+  priceTA_ = lv_textarea_create(p);
+  lv_textarea_set_one_line(priceTA_, true);
+  lv_textarea_set_accepted_chars(priceTA_, "0123456789.,");
+  lv_textarea_set_max_length(priceTA_, 5);
+  char pr[12]; snprintf(pr, sizeof(pr), "%.2f", (double)last_.energyPricePerKwh); comma(pr);
+  lv_textarea_set_text(priceTA_, pr);
+  lv_obj_set_pos(priceTA_, 24, 88); lv_obj_set_size(priceTA_, 220, 54);
+  lv_obj_set_style_text_font(priceTA_, &uiFont20, 0);
+  lv_obj_add_event_cb(priceTA_, onKbFocus, LV_EVENT_FOCUSED, this);
+  mkLabel(p, "Erlaubt sind 0,01 bis 10,00", 270, 106, MUTED, &uiFont14);
+  mkAction(p, "Speichern", 700, 118, 200, 54, nullptr, onPriceSave, this);
+  kb_ = lv_keyboard_create(modal_);
+  lv_keyboard_set_mode(kb_, LV_KEYBOARD_MODE_NUMBER);
+  lv_obj_set_size(kb_, 944, 300); lv_obj_align(kb_, LV_ALIGN_BOTTOM_MID, 0, -8);
+  lv_keyboard_set_textarea(kb_, priceTA_);
 }
 
 // ---- Urlaubsmodus (Landstromkosten seit Reisebeginn) ----
@@ -3144,12 +3224,12 @@ void KnausUi::openWifiModal() {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
-  lv_obj_t* panel = mkBox(modal_, 232, 90, 560, 420, PANEL, 16, LINE);
+  lv_obj_t* panel = mkBox(modal_, 232, 90, 560, 420, PANEL, 22, LINE);
   lv_obj_add_flag(panel, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(panel, "WLAN-Netz w\xC3\xA4hlen", 24, 16, TXT, &uiFont20);
-  mkAction(panel, "X", 502, 14, 44, 38, nullptr, onCloseModal, this);
+  mkAction(panel, "X", 498, 9, 48, 48, nullptr, onCloseModal, this);
   bleStatus_ = mkLabel(panel, "Suche nach Netzen ...", 24, 56, CYAN, &uiFont16);
-  bleList_ = mkBox(panel, 24, 88, 512, 312, 0x081522, 10, LINE);
+  bleList_ = mkBox(panel, 24, 88, 512, 312, WELL, 10, LINE);
   lv_obj_set_flex_flow(bleList_, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_all(bleList_, 6, 0); lv_obj_set_style_pad_row(bleList_, 6, 0);
   wifiScanRetry_ = 0;
@@ -3180,7 +3260,7 @@ void KnausUi::pollWifiScan() {
     lv_obj_t* row = lv_button_create(bleList_);
     lv_obj_set_width(row, lv_pct(100)); lv_obj_set_height(row, 48);
     lv_obj_set_style_bg_color(row, lv_color_hex(PANEL2), 0);
-    lv_obj_set_style_bg_color(row, lv_color_hex(0x435762), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(row, lv_color_hex(PRESSED), LV_STATE_PRESSED);
     lv_obj_set_style_border_width(row, 0, 0); lv_obj_set_style_radius(row, 8, 0);
     lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
     mkLabel(row, WiFi.SSID(i).c_str(), 12, 14, TXT, &uiFont16);
@@ -3201,11 +3281,11 @@ void KnausUi::onWifiPick(lv_event_t* e) {  // SSID gewaehlt -> Passwort-Eingabe
   lv_obj_set_style_bg_opa(self->modal_, LV_OPA_60, 0);
   lv_obj_add_flag(self->modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(self->modal_, onCloseModal, LV_EVENT_CLICKED, self);
-  lv_obj_t* p = mkBox(self->modal_, 40, 16, 944, 212, PANEL, 16, LINE);
+  lv_obj_t* p = mkBox(self->modal_, 40, 16, 944, 212, PANEL, 22, LINE);
   lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
   char t[64]; snprintf(t, sizeof(t), tr("Verbinden mit %s"), self->wifiSsid_);
   mkLabel(p, t, 24, 14, TXT, &uiFont20);
-  mkAction(p, "X", 884, 12, 44, 38, nullptr, onCloseModal, self);
+  mkAction(p, "X", 880, 7, 48, 48, nullptr, onCloseModal, self);
   mkLabel(p, "WLAN-Passwort", 24, 62, MUTED, &uiFont14);
   self->wifiTA_ = lv_textarea_create(p);
   lv_textarea_set_one_line(self->wifiTA_, true);
@@ -3324,10 +3404,10 @@ void KnausUi::openSecurityModal() {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
-  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 224, PANEL, 16, LINE);
+  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 224, PANEL, 22, LINE);
   lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(p, "Einstellungen sch\xC3\xBCtzen", 24, 14, TXT, &uiFont20);
-  mkAction(p, "X", 884, 12, 44, 38, nullptr, onCloseModal, this);
+  mkAction(p, "X", 880, 7, 48, 48, nullptr, onCloseModal, this);
 
   const bool aktiv = deviceWebPasswordSet();
   secStateLbl_ = mkLabel(p, aktiv ? "Zurzeit: gesch\xC3\xBCtzt (Benutzer: admin)"
@@ -3371,10 +3451,10 @@ void KnausUi::openApModal() {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
-  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 212, PANEL, 16, LINE);
+  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 212, PANEL, 22, LINE);
   lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(p, "WLAN Access Point \xC3\xA4ndern", 24, 14, TXT, &uiFont20);
-  mkAction(p, "X", 884, 12, 44, 38, nullptr, onCloseModal, this);
+  mkAction(p, "X", 880, 7, 48, 48, nullptr, onCloseModal, this);
   mkLabel(p, "SSID", 24, 60, MUTED, &uiFont14);
   apSsidTA_ = lv_textarea_create(p);
   lv_textarea_set_one_line(apSsidTA_, true);
@@ -3486,7 +3566,7 @@ void KnausUi::feuchteWarnung(const Telemetry& t) {
     lv_obj_set_style_max_height(feuchteTat_, 52, 0);   // nie ueber den Rand
   }
   lv_obj_set_style_bg_color(feuchteBanner_, lv_color_hex(grund), 0);
-  lv_obj_set_style_border_color(feuchteBanner_, lv_color_hex(akut ? 0xff6874 : 0xffb647), 0);
+  lv_obj_set_style_border_color(feuchteBanner_, lv_color_hex(akut ? REDC : AMBER), 0);
 
   char z1[16], z2[16];
   char kopf[128];
@@ -3541,10 +3621,10 @@ void KnausUi::openLernModal() {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
-  lv_obj_t* p = mkBox(modal_, 132, 54, 760, 492, PANEL, 16, LINE);
+  lv_obj_t* p = mkBox(modal_, 132, 54, 760, 492, PANEL, 22, LINE);
   lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(p, "Einbaulage einlernen", 24, 16, TXT, &uiFont20);
-  mkAction(p, "X", 700, 14, 44, 38, nullptr, onCloseModal, this);
+  mkAction(p, "X", 696, 9, 48, 48, nullptr, onCloseModal, this);
 
   lv_obj_t* hin = mkLabel(p, "Erst ruhende Referenz aufnehmen, dann Vorderteil leicht anheben "
                              "oder die Sensorachse zur Deichsel w\xC3\xA4" "hlen.", 24, 56, MUTED, &uiFont14);
@@ -3885,8 +3965,8 @@ void KnausUi::update(const Telemetry& t) {
       if (!cur || strcmp(cur, w) != 0) lv_label_set_text(wedgeText_, w);
       lv_obj_set_style_text_color(wedgeText_, lv_color_hex(cRoll), 0);
     }
-    if (wheelBack_) lv_obj_set_style_bg_color(wheelBack_, lv_color_hex(needWedge && wLeft ? cRoll : 0x33424f), 0);
-    if (wheelFront_) lv_obj_set_style_bg_color(wheelFront_, lv_color_hex(needWedge && !wLeft ? cRoll : 0x33424f), 0);
+    if (wheelBack_) lv_obj_set_style_bg_color(wheelBack_, lv_color_hex(needWedge && wLeft ? cRoll : PRESSED), 0);
+    if (wheelFront_) lv_obj_set_style_bg_color(wheelFront_, lv_color_hex(needWedge && !wLeft ? cRoll : PRESSED), 0);
     // Deichsel-/Laengsausgleich: positiver Sensorwert = Deichsel steht zu hoch.
     const bool needJockey = haveLvl && fabsf(t.pitchMm) > 5;
     if (lvlPitchText_) {
@@ -3988,6 +4068,10 @@ void KnausUi::update(const Telemetry& t) {
   // Urlaubsmodus: Energie seit Reisebeginn wird jetzt zentral gefuehrt.
   if (urlaubCost_) setNum(urlaubCost_, "%.2f EUR", t.shoreKwhTrip * t.energyPricePerKwh, "-- EUR");
   setNum(urlaubPrice_, "%.2f", t.energyPricePerKwh, "--");
+  if (priceCurLbl_) {
+    char pb[24]; snprintf(pb, sizeof(pb), "%.2f EUR/kWh", (double)t.energyPricePerKwh); comma(pb);
+    lv_label_set_text(priceCurLbl_, pb);
+  }
   if (urlaubStart_) {
     char d[40];
     if (t.tripStartEpoch > 1700000000) {
@@ -4129,7 +4213,7 @@ void KnausUi::buildOtaOverlay(lv_obj_t* screen) {
   otaBarW_ = bw - 48;
   mkLabel(otaOv_, "SMART CARAVAN", ox, 24, CYAN, &uiFont16);
   mkLabel(otaOv_, "Funkupdate", ox, 44, TXT, &uiFont24);
-  lv_obj_t* panel = mkBox(otaOv_, ox, 100, bw, ph, PANEL, 16, LINE);
+  lv_obj_t* panel = mkBox(otaOv_, ox, 100, bw, ph, PANEL, 22, LINE);
   otaHead_ = mkLabel(panel, "", 24, 24, TXT, &uiFont24);
   otaSub_ = mkLabel(panel, "", 24, 72, MUTED, &uiFont16);
   lv_obj_set_width(otaSub_, bw - 48);
@@ -4252,7 +4336,7 @@ void KnausUi::buildWizard(lv_obj_t* screen) {
   wizStepLbl_ = mkLabel(wiz_, "", ox, 82, MUTED, &uiFont16);
   wizProgress_ = mkBar(wiz_, ox, 108, bw, 8, CYAN);
 
-  wizBody_ = mkBox(wiz_, ox, 128, bw, g_hochkant ? 780 : 380, PANEL, 16, LINE);
+  wizBody_ = mkBox(wiz_, ox, 128, bw, g_hochkant ? 780 : 380, PANEL, 22, LINE);
 
   if (g_hochkant) {
     wizBack_ = mkAction(wiz_, "Zur\xC3\xBC" "ck", 20, 940, 150, 56, nullptr, onWizBack, this);
@@ -4326,9 +4410,10 @@ void KnausUi::wizShowStep(int step) {
       lv_obj_set_pos(wizBrightSlider_, 28, 62); lv_obj_set_size(wizBrightSlider_, 620, 16);
       lv_slider_set_range(wizBrightSlider_, 6, 100);
       lv_slider_set_value(wizBrightSlider_, deviceLoadBrightness(), LV_ANIM_OFF);
-      lv_obj_set_style_bg_color(wizBrightSlider_, lv_color_hex(0x0a1622), LV_PART_MAIN);
-      lv_obj_set_style_bg_color(wizBrightSlider_, lv_color_hex(CYAN), LV_PART_INDICATOR);
-      lv_obj_set_style_bg_color(wizBrightSlider_, lv_color_hex(CYAN), LV_PART_KNOB);
+      lv_obj_set_style_bg_color(wizBrightSlider_, lv_color_hex(PANEL2), LV_PART_MAIN);
+      lv_obj_set_style_bg_color(wizBrightSlider_, lv_color_hex(BLUE), LV_PART_INDICATOR);
+      lv_obj_set_style_bg_color(wizBrightSlider_, lv_color_hex(0xffffff), LV_PART_KNOB);
+      lv_obj_set_style_pad_all(wizBrightSlider_, 10, LV_PART_KNOB);
       lv_obj_add_event_cb(wizBrightSlider_, onWizBright, LV_EVENT_VALUE_CHANGED, this);
       mkLabel(b, "Sprache", 28, 112, TXT, &uiFont18);
       addLangRow(b, 28, 142, 620, 1);
@@ -4442,7 +4527,19 @@ void KnausUi::wizShowStep(int step) {
       mkLabel(b, "Danach eben ausrichten und die aktuelle Position als Nullpunkt setzen:", 28, 168, MUTED, &uiFont14);
       mkAction(b, "Aktuelle Position als Referenz", 28, 196, 320, 56, nullptr, onZeroLevel, nullptr);
       break;
-    case 10: {  // Landstrom / Strompreis
+    case 10: {  // Temperaturfuehler zuordnen
+      lv_label_set_text(wizTitle_, "Temperaturf\xC3\xBChler");
+      mkLabel(b, "Ordne hier die Temperaturf\xC3\xBChler (DS18B20) zu.", 28, 20, MUTED, &uiFont14);
+      mkLabel(b, "Ein F\xC3\xBChler wird erkannt, indem du ihn anfasst: sein Wert steigt.", 28, 42, MUTED, &uiFont14);
+      wizLive_ = mkLabel(b, "...", 28, 84, TXT, &uiFont16);
+      lv_label_set_long_mode(wizLive_, LV_LABEL_LONG_MODE_WRAP);
+      lv_obj_set_width(wizLive_, g_hochkant ? 500 : 860);
+      mkAction(b, "F\xC3\xBChler zuordnen", 28, 188, 320, 56, nullptr, onRomOpen, this);
+      mkLabel(b, "\"\xC3\x9C" "berspringen\" ist m\xC3\xB6glich.", 28, 258, MUTED, &uiFont14);
+      deviceRequestRomList();
+      break;
+    }
+    case 11: {  // Landstrom / Strompreis
       lv_label_set_text(wizTitle_, "Landstrom / Strompreis");
       mkLabel(b, "Strompreis (EUR/kWh)", 28, 24, TXT, &uiFont18);
       wizPriceTA_ = lv_textarea_create(b);
@@ -4459,7 +4556,7 @@ void KnausUi::wizShowStep(int step) {
       lv_keyboard_set_textarea(kb, wizPriceTA_);
       break;
     }
-    case 11:  // Abschluss / Zusammenfassung
+    case 12:  // Abschluss / Zusammenfassung
       lv_label_set_text(wizTitle_, "Abschluss");
       mkLabel(b, "\xC3\x9C" "bersicht der aktiven Komponenten:", 28, 20, TXT, &uiFont18);
       wizLive_ = mkLabel(b, "...", 28, 58, TXT, &uiFont16);
@@ -4545,7 +4642,7 @@ bool KnausUi::wizCommitStep(int step) {
       sensorOn_[3] = moduleEnabled(wizModules_, Module::Gas);
       applySensorVisibility();
       return true;
-    case 10: {  // Strompreis validieren + speichern
+    case 11: {  // Strompreis validieren + speichern
       if (!wizPriceTA_) return true;
       char v[16]; snprintf(v, sizeof(v), "%s", lv_textarea_get_text(wizPriceTA_));
       for (char* p = v; *p; ++p) if (*p == ',') *p = '.';
@@ -4594,7 +4691,15 @@ void KnausUi::wizRefreshLive() {
     else
       snprintf(t, sizeof(t), tr("Sensor: %s (%s)"), modStateName(m.state), m.message);
     comma(t);
-  } else if (wizStep_ == 11) {  // Zusammenfassung
+  } else if (wizStep_ == 10) {  // Temperaturfuehler
+    DeviceRomSensor rs[8];
+    const size_t n = deviceRomResults(rs, 8);
+    bool aussen = false, vorzelt = false;
+    for (size_t i = 0; i < n; ++i) { aussen = aussen || rs[i].istAussen; vorzelt = vorzelt || rs[i].istVorzelt; }
+    snprintf(t, sizeof(t), tr("F\xC3\xBChler gefunden: %d\n%s: %s\n%s: %s"), (int)n,
+             tr("Au\xC3\x9F" "en"), aussen ? tr("zugeordnet") : tr("nicht zugeordnet"),
+             deviceAwningLabel() ? tr("Vorzelt") : tr("Innen 2"), vorzelt ? tr("zugeordnet") : tr("nicht zugeordnet"));
+  } else if (wizStep_ == 12) {  // Zusammenfassung
     int n = 0;
     n += snprintf(t + n, sizeof(t) - n, tr("Gesamtstatus: %s\n"), severityName(r.overall));
     for (int i = 0; i < 9 && n < (int)sizeof(t) - 40; ++i) {
@@ -4654,11 +4759,11 @@ void KnausUi::onWizRestart(lv_event_t* e) {
 
 static uint32_t severityColor(Severity s) {
   switch (s) {
-    case Severity::Ok:       return 0x54df83;  // GREEN
-    case Severity::Warning:  return 0xffb647;  // AMBER
+    case Severity::Ok:       return GREEN;  // GREEN
+    case Severity::Warning:  return AMBER;  // AMBER
     case Severity::Error:
-    case Severity::Critical: return 0xff6874;  // REDC
-    default:                 return 0x8fa4b6;  // MUTED (Info)
+    case Severity::Critical: return REDC;  // REDC
+    default:                 return MUTED;  // MUTED (Info)
   }
 }
 
@@ -4674,10 +4779,10 @@ void KnausUi::openStatusModal() {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
-  lv_obj_t* p = mkBox(modal_, 112, 40, 800, 520, PANEL, 16, LINE);
+  lv_obj_t* p = mkBox(modal_, 112, 40, 800, 520, PANEL, 22, LINE);
   lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(p, "Systemstatus", 24, 16, TXT, &uiFont20);
-  mkAction(p, "X", 742, 12, 44, 38, nullptr, onCloseModal, this);
+  mkAction(p, "X", 738, 7, 48, 48, nullptr, onCloseModal, this);
   statusLinkLbl_ = mkLabel(p, "", 24, 52, MUTED, &uiFont16);
   for (int i = 0; i < kModuleCount; ++i) {
     const int y = 88 + i * 32;
@@ -4685,7 +4790,7 @@ void KnausUi::openStatusModal() {
     statusRowState_[i] = mkLabel(p, "", 300, y, MUTED, &uiFont16);
     statusRowMsg_[i] = mkLabel(p, "", 440, y, MUTED, &uiFont14);
   }
-  lv_obj_t* db = mkBox(p, 24, 392, 752, 112, 0x081522, 10, LINE);
+  lv_obj_t* db = mkBox(p, 24, 392, 752, 112, WELL, 10, LINE);
   statusDiagLbl_ = mkLabel(db, "", 12, 10, MUTED, &uiFont14);
   lv_label_set_long_mode(statusDiagLbl_, LV_LABEL_LONG_MODE_WRAP);
   lv_obj_set_width(statusDiagLbl_, 728);
@@ -4711,7 +4816,7 @@ void KnausUi::refreshStatusModal() {
 
   for (int i = 0; i < kModuleCount; ++i) {
     const ModuleStatus& m = r.modules[i];
-    uint32_t c = (m.state == ModState::Disabled) ? 0x5a6b78 : severityColor(m.severity);
+    uint32_t c = (m.state == ModState::Disabled) ? DIM : severityColor(m.severity);
     if (statusRowState_[i]) {
       const char* s = modStateName(m.state);
       const char* cur = lv_label_get_text(statusRowState_[i]);

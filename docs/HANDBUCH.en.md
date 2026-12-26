@@ -100,7 +100,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.18.0"]
-    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 1.50.0"]
+    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 1.55.0"]
     SD[("microSD<br/>measurement log")]
     BROWSER["Phone / laptop<br/>web interface"]
 
@@ -196,7 +196,7 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 |---|---|---|---|
 | BNO055 **or** BNO08x orientation sensor | sensor ESP | I²C, `0x28`/`0x29` or `0x4A`/`0x4B` | implemented; the chip is detected automatically at start |
 | BME280 **or** BMP280 climate sensor | sensor ESP | I²C, `0x76` or `0x77` | implemented; the chip is detected automatically at start. A BMP280 has **no humidity sensor** |
-| DS18B20 (2 units) | sensor ESP | OneWire, GPIO 27 | implemented; outside/awning assignment **on the display**, stored in the sensor's memory |
+| DS18B20 (2 units) | sensor ESP | OneWire, GPIO 27 | implemented, **tried on the device**; outside/awning assignment **on the display**, stored in the sensor's memory |
 | A02YYUW ultrasonic | sensor ESP | UART2, 9600 baud | implemented and in use on the device; the level is **not always detected correctly**, switching to a laser sensor is being considered |
 | JBD BMS | sensor ESP | BLE (client) | implemented |
 | Victron solar (Instant Readout) | sensor ESP | BLE (passive listening) | implemented, **not yet tried on the device** |
@@ -237,9 +237,9 @@ mounting orientation and zero point. Lists of wireless networks and devices show
 bars, like on a phone. Further settings such as nominal battery capacity and the reserve for the
 remaining runtime are in the web configuration.
 
-On first start, and after a reset, an **eleven-step setup wizard** guides through basic settings
-(brightness, **language**), Wi-Fi, modules, BLE pairing, BMS, Victron, tank, level and electricity
-price. The step reached is saved, so a power cut does not reset it. The wizard and all dialogs
+On first start, and after a reset, an **twelve-step setup wizard** guides through basic settings
+(brightness, **language**), Wi-Fi, modules, BLE pairing, BMS, Victron, tank, level, temperature
+probes and electricity price. The step reached is saved, so a power cut does not reset it. The wizard and all dialogs
 are also usable in portrait.
 
 **Languages.** The whole display and the web interface are available in **German, English and Dutch**.
@@ -549,15 +549,16 @@ One after another in the wizard:
   orientation on the "Leveling" page. If both directions then point exactly the wrong way, tap
   "Reverse both" in the teaching dialog. Then place the vehicle level
   and tap "Current position as zero point".
-- **Shore power**: let it search for the Shelly automatically and enter the electricity price.
+- **Temperature probes**: the two DS18B20 look alike. Which one is "outside" and which is "awning" depends on the
+  ROM address, *not* on the order on the bus: that can change on restart and would swap the probes. "Assign probes"
+  opens the dialog with the live reading next to each address: take one probe in your hand, the rising value is the
+  one. The assignment is stored in the sensor's memory and survives restarts. The same dialog is available later under
+  Settings → Sensors.
+- **Shore power**: let it search for the Shelly automatically and enter the electricity price. You can change the price
+  later under **Settings → Energy → Change electricity price** without repeating the wizard.
 
-Not in the wizard but under **Settings → Sensors**:
+Only under **Settings → Sensors** (not in the wizard):
 
-- **Assign temperature sensors**: the two DS18B20 look alike. Which one is "outside" and
-  which is "awning" depends on the ROM address, *not* on the order on the bus: that
-  can change on restart and would swap the sensors. The dialog shows the live reading next to
-  each address: take one sensor in your hand, the rising value is the one. The assignment is
-  stored in the sensor's memory and survives restarts.
 - **Set up the Mopeka**: under Settings → Sensors → Gas choose the source *Mopeka*,
   tap "Choose sensor" and confirm the Mopeka from the list, enter bottle size or
   fill weight, then tap "Set as EMPTY now" with an empty bottle and "Set as FULL now" with a full one.
@@ -913,6 +914,9 @@ The versions of the last days (details in the [Cockpit README](../display-esp-ne
 
 | Version | Content |
 |---|---|
+| Cockpit 1.55.0 | web interface in the new look: light and dark (follows the phone), glass header bar, round switches, buttons at least 48 pixels, press feedback; applies to configuration, level and login |
+| Cockpit 1.54.0 | interface in the new look (calm greys, clear accent colours, generous rounding, fine borders, press feedback); all buttons at least 48 pixels tall; wizard with its own "Temperature probes" step; electricity price can also be changed under Settings → Energy |
+| Cockpit 1.53.1 | the web interface sets the page's language attribute to match the chosen language |
 | Cockpit 1.50.0 | the second temperature probe is called either "Inside 2" (default) or "Awning": choose it in the "Assign temperature probes" window on the display and in the web configuration (Display section); applies after a restart |
 | Cockpit 1.49.0 | the access point's Wi-Fi password is random per device instead of a fixed `change-me`; shown in the wizard and the AP dialog |
 | Cockpit 1.48.0, sensor 1.18.0 | BLE pairing without a fixed passkey ("Just Works", protocol 11); new displays pair only after the BOOT button on the sensor |

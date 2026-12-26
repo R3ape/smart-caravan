@@ -1,11 +1,11 @@
 ### Neu
-- **Verhaltenskodex, Barrierefreiheits-Erklärung, Fehler- und Pull-Request-Vorlage** sowie Hinweise zum Mitmachen und zur Sicherheit liegen jetzt in der Repo (`CODE_OF_CONDUCT.md`, `ACCESSIBILITY.md`, `CONTRIBUTING.md`, `SECURITY.md`). Sicherheitslücken lassen sich privat melden.
-
-### Behoben
-- **Weboberfläche: Seitensprache.** Die Seite meldete ihre Sprache immer als Deutsch, auch wenn Englisch oder Niederländisch gewählt war. Screenreader lasen dadurch fremdsprachige Texte falsch vor. Jetzt stimmt die Sprache im Seitenkopf mit der gewählten Sprache überein.
+- **Weboberfläche im neuen Look.** Die Seiten Einstellungen, Wasserwaage und Anmeldung passen jetzt zum Display: ruhige Flächen, klare Farben, große Rundungen und feine Ränder. Es gibt einen **Dunkelmodus**, der automatisch der Einstellung des Handys folgt. Die Kopfleiste ist leicht durchscheinend, Schalter sind rund und grün, wenn sie an sind, Knöpfe und Eingabefelder sind mindestens 48 Pixel hoch und geben beim Antippen sofort nach.
+- **Display mit neuer Optik:** größere Knöpfe, ein eigener Schritt für die Temperaturfühler im Einrichtungsassistenten, Strompreis auch unter Einstellungen → Energie änderbar.
 
 ### Hinweis
-- Die Sensor-Firmware bleibt bei 1.20.0, nur das Cockpit (Display) ist neu. Alles aus Version 1.53.0 (Lesegerät für Mopeka und Senso4s, Flaschenprofile) ist weiter enthalten.
+- Die Sensor-Firmware bleibt bei 1.20.0, nur das Cockpit (Display) ist neu.
+- Die neue Optik ist noch nicht lange am Gerät beobachtet. Auffälligkeiten wie abgeschnittene Texte oder überlappende Knöpfe bitte als Fehler melden, am besten mit Foto.
+- Wer ein Gerät aus diesem Release neu flasht, muss Display und Sensor einmal neu koppeln.
 
 ### Noch nicht erprobt
 - **Senso4s** mit einem echten Sensor, ebenso das Mithören des Senso4s am Display.

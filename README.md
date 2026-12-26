@@ -24,8 +24,8 @@ Temperatur und die Neigung beim Aufstellen. Ohne Cloud, ohne Internet, ohne Kont
 - **Verlauf:** Die Werte werden auf einer microSD-Karte gespeichert, so siehst du den Tagesverlauf.
 - **Auch am Handy:** Das Display baut ein eigenes WLAN auf. Damit rufst du die Werte im Browser ab und richtest
   alles ein.
-- **Bequem:** Hoch- oder Querformat, Deutsch, Englisch und Niederländisch, nachts dimmt das Display passend zum
-  Sonnenstand. Neue Versionen lassen sich ohne Kabel einspielen.
+- **Bequem:** Hoch- oder Querformat, Deutsch, Englisch und Niederländisch, Oberfläche im neuen Look (am Handy auch
+  im Dunkelmodus), nachts dimmt das Display passend zum Sonnenstand. Neue Versionen lassen sich ohne Kabel einspielen.
 
 ## So ist es aufgebaut
 
@@ -109,7 +109,8 @@ durch alles Weitere:
 - **Handy verbinden:** Am Handy das WLAN `CaravanCockpit` wählen. Das Passwort zeigt das Display im Schritt „WLAN“.
   Dann im Browser `http://192.168.4.1` öffnen.
 - **Passwort für die Einstellungen setzen,** damit nicht jeder im WLAN etwas ändern kann.
-- **Fühler einrichten:** Der Assistent fragt, welche Fühler angeschlossen sind.
+- **Fühler einrichten:** Der Assistent fragt, welche Fühler angeschlossen sind, und lässt dich die Temperaturfühler
+  (Außen, Innen 2 oder Vorzelt) zuordnen. Den Strompreis kannst du später unter Einstellungen → Energie ändern.
 
 ### 4. Neue Versionen
 

@@ -101,7 +101,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.18.0"]
-    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.50.0"]
+    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.55.0"]
     SD[("microSD<br/>Messwertprotokoll")]
     BROWSER["Handy / Notebook<br/>Weboberfläche"]
 
@@ -196,7 +196,7 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 |---|---|---|---|
 | BNO055 **oder** BNO08x Lagesensor | Sensor-ESP | I²C, `0x28`/`0x29` bzw. `0x4A`/`0x4B` | implementiert; der Baustein wird beim Start selbst erkannt |
 | BME280 **oder** BMP280 Klimasensor | Sensor-ESP | I²C, `0x76` oder `0x77` | implementiert; der Baustein wird beim Start selbst erkannt. Ein BMP280 hat **keinen Feuchtefühler** |
-| DS18B20 (2 Stück) | Sensor-ESP | OneWire, GPIO 27 | implementiert; Zuordnung Außen/zweiter Fühler **am Display**, im Sensorspeicher abgelegt; der zweite Fühler heißt wahlweise „Innen 2“ oder „Vorzelt“ |
+| DS18B20 (2 Stück) | Sensor-ESP | OneWire, GPIO 27 | implementiert, **am Gerät erprobt**; Zuordnung Außen/zweiter Fühler **am Display**, im Sensorspeicher abgelegt; der zweite Fühler heißt wahlweise „Innen 2“ oder „Vorzelt“ |
 | A02YYUW Ultraschall | Sensor-ESP | UART2, 9600 Bd | implementiert und am Gerät in Betrieb; der Füllstand wird **nicht immer richtig erkannt**, ein Umbau auf einen Lasersensor wird erwogen |
 | JBD-BMS | Sensor-ESP | BLE (Client) | implementiert |
 | Victron Solar (Instant Readout) | Sensor-ESP | BLE (passiv mitlesend) | implementiert, **noch nicht am Gerät erprobt** |
@@ -237,9 +237,9 @@ Einbaulage und Nullpunkt. Listen mit Funknetzen und Geräten zeigen den Empfang 
 Balken wie am Handy. Weitere Einstellungen wie Batterie-Nennkapazität und Reserve für die
 Restlaufzeit stehen in der Webkonfiguration.
 
-Beim ersten Start — und nach einem Zurücksetzen — führt ein **elfstufiger
+Beim ersten Start — und nach einem Zurücksetzen — führt ein **zwölfstufiger
 Einrichtungsassistent** durch Grundeinstellungen (Helligkeit, **Sprache**), WLAN, Module, BLE-Kopplung, BMS, Victron,
-Tank, Wasserwaage und Strompreis. Der erreichte Schritt wird gespeichert, ein Stromausfall
+Tank, Wasserwaage, Temperaturfühler und Strompreis. Der erreichte Schritt wird gespeichert, ein Stromausfall
 setzt also nicht zurück. Der Assistent und alle Dialoge sind auch im Hochkantformat nutzbar.
 
 **Sprachen.** Die gesamte Anzeige und die Weboberfläche gibt es auf **Deutsch, English und Nederlands**. Gewählt wird im
@@ -553,15 +553,16 @@ Nacheinander im Assistenten:
   die Einbaulage einlernen. Zeigen beide Richtungen danach genau umgekehrt, im
   Einlern-Dialog „Beide umkehren“ antippen. Anschließend Fahrzeug waagerecht
   stellen und „Aktuelle Position als Nullpunkt“ antippen.
-- **Landstrom** — Shelly automatisch suchen lassen und den Strompreis eintragen.
+- **Temperaturfühler** — die beiden DS18B20 sehen gleich aus. Welcher „außen“ und welcher „Vorzelt“ ist, hängt an der
+  ROM-Adresse, *nicht* an der Reihenfolge am Bus: die kann sich beim Wiederanlauf ändern und würde die Fühler
+  vertauschen. „Fühler zuordnen“ öffnet den Dialog mit dem laufenden Messwert zu jeder Adresse — einen Fühler in die
+  Hand nehmen, der steigende Wert ist es. Die Zuordnung liegt im Sensorspeicher und übersteht Neustarts. Dieselbe Seite
+  gibt es später unter Einstellungen → Sensoren.
+- **Landstrom** — Shelly automatisch suchen lassen und den Strompreis eintragen. Den Preis kann man später unter
+  **Einstellungen → Energie → Strompreis ändern** anpassen, ohne den Assistenten zu wiederholen.
 
-Nicht im Assistenten, sondern unter **Einstellungen → Sensoren**:
+Nur unter **Einstellungen → Sensoren** (nicht im Assistenten):
 
-- **Temperaturfühler zuordnen** — die beiden DS18B20 sehen gleich aus. Welcher „außen" und
-  welcher „Vorzelt" ist, hängt an der ROM-Adresse, *nicht* an der Reihenfolge am Bus: die
-  kann sich beim Wiederanlauf ändern und würde die Fühler vertauschen. Der Dialog zeigt zu
-  jeder Adresse den laufenden Messwert — einen Fühler in die Hand nehmen, der steigende Wert
-  ist es. Die Zuordnung liegt im Sensorspeicher und übersteht Neustarts.
 - **Mopeka einrichten** — unter Einstellungen → Sensoren → Gas die Quelle *Mopeka* wählen,
   „Sensor wählen“ antippen und den Mopeka aus der Liste bestätigen, Flaschengröße oder
   Füllgewicht eintragen, dann bei leerer Flasche „Jetzt als LEER“ und bei voller „Jetzt als
@@ -920,6 +921,9 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](../display-esp-next/
 
 | Version | Inhalt |
 |---|---|
+| Cockpit 1.55.0 | Weboberfläche im neuen Look: hell und dunkel (folgt dem Handy), Glas-Kopfleiste, runde Schalter, Knöpfe mindestens 48 Pixel, Druckfeedback; gilt für Konfiguration, Wasserwaage und Anmeldung |
+| Cockpit 1.54.0 | Oberfläche im neuen Look (ruhige Grautöne, klare Akzentfarben, großzügige Rundungen, feine Ränder, Druckfeedback); alle Knöpfe mindestens 48 Pixel hoch; Assistent mit eigenem Schritt „Temperaturfühler“; Strompreis auch unter Einstellungen → Energie änderbar |
+| Cockpit 1.53.1 | Die Weboberfläche setzt das Sprachattribut der Seite passend zur gewählten Sprache |
 | Cockpit 1.50.0 | Der zweite Temperaturfühler heißt wahlweise „Innen 2“ (Standard) oder „Vorzelt“: Auswahl im Fenster „Temperaturfühler zuordnen“ am Display und in der Web-Konfiguration (Bereich Display); gilt nach dem Neustart |
 | Cockpit 1.49.0 | WLAN-Passwort des Access Points pro Gerät zufällig statt festem `change-me`; Anzeige im Assistenten und im AP-Dialog |
 | Cockpit 1.48.0, Sensor 1.18.0 | BLE-Kopplung ohne festen Passkey („Just Works“, Protokoll 11); neue Displays koppeln nur nach BOOT-Taste am Sensor |

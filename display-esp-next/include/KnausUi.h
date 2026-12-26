@@ -305,6 +305,8 @@ class KnausUi {
   // Urlaubsmodus: kumulierte Landstromkosten seit Reisebeginn (Baseline in NVS).
   lv_obj_t* urlaubCost_ = nullptr;
   lv_obj_t* urlaubPrice_ = nullptr;
+  lv_obj_t* priceTA_ = nullptr;        // Eingabefeld im Strompreis-Dialog
+  lv_obj_t* priceCurLbl_ = nullptr;    // aktueller Preis in den Einstellungen
   lv_obj_t* urlaubStart_ = nullptr;
   lv_obj_t* urlaubState_ = nullptr;
   lv_obj_t* eShoreDayKwh_ = nullptr;
@@ -315,7 +317,7 @@ class KnausUi {
   // Schritt persistiert (deviceSetSetupStep), sodass ein Stromausfall den
   // Assistenten an derselben Stelle fortsetzen kann. setupCompleted wird erst
   // ganz am Ende gesetzt.
-  static constexpr int kWizSteps = 11;   // 1=Willkommen ... 11=Abschluss
+  static constexpr int kWizSteps = 12;   // 1=Willkommen ... 10=Temperaturfuehler, 11=Strompreis, 12=Abschluss
   lv_obj_t* wiz_ = nullptr;
   lv_obj_t* wizTitle_ = nullptr;
   lv_obj_t* wizStepLbl_ = nullptr;
@@ -480,6 +482,9 @@ class KnausUi {
   void openLevelCalModal();                       // Fahrzeugmasse eingeben
   static void onLevelCalOpen(lv_event_t* e);
   static void onLevelCalSave(lv_event_t* e);
+  void openPriceModal();                          // Strompreis aendern (Einstellungen)
+  static void onPriceOpen(lv_event_t* e);
+  static void onPriceSave(lv_event_t* e);
   static void onResetTrip(lv_event_t* e);         // Urlaubsmodus: Kosten zuruecksetzen
   static void onStopTrip(lv_event_t* e);
   static void onShellyDetect(lv_event_t* e);      // Shelly im AP-Subnetz suchen

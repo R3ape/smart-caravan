@@ -5,7 +5,7 @@
 // Nutzt dieselben gesicherten API-Endpunkte wie die Bestands-Firmware.
 static const char CONFIG_WEB_PAGE[] PROGMEM = R"CFGPAGE(<!doctype html>
 <html lang="de"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="utf-8"><meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Smart Caravan Konfiguration</title>
 <script src="/i18n.js"></script>
 <style>
@@ -47,6 +47,30 @@ b.val{color:var(--cyan)}
 .hist-tools{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}.hist-tools .btn{margin:0;flex:1;min-width:90px}.hist-tools .selected{background:var(--cyan);border-color:var(--cyan);color:#fff}
 .hist-plot{width:100%;height:210px;display:block;background:#f1f6f1;border:1px solid var(--line);border-radius:12px}.hist-legend{color:var(--muted);font-size:12px;margin-top:8px}
 @media(max-width:760px){.wrap{grid-template-columns:1fr}.card:first-child{grid-column:auto}.top{padding-left:18px;padding-right:18px}}
+/* neuer Look */
+:root{color-scheme:light dark;--bg:#f2f2f7;--panel:#fff;--surface:#fff;--panel2:#f2f2f7;--field:#f2f2f7;--line:rgba(60,60,67,.14);--txt:#1c1c1e;--ink:#1c1c1e;--muted:#6c6c70;--cyan:#007aff;--blue:#007aff;--tint:#007aff;--green:#248a3d;--amber:#c93400;--red:#d70015;--soft:rgba(52,199,89,.16);--on:#34c759;--off:#e5e5ea;--glass:rgba(242,242,247,.78)}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1012;--panel:#1c1c1e;--surface:#1c1c1e;--panel2:#2c2c2e;--field:#2c2c2e;--line:rgba(255,255,255,.12);--txt:#f5f5f7;--ink:#f5f5f7;--muted:#9a9aa1;--cyan:#0a84ff;--blue:#0a84ff;--tint:#0a84ff;--green:#30d158;--amber:#ff9f0a;--red:#ff453a;--soft:rgba(48,209,88,.18);--on:#30d158;--off:#39393d;--glass:rgba(28,28,30,.72)}}
+input[type=checkbox]{-webkit-appearance:none;appearance:none;width:51px;height:31px;border-radius:16px;background:var(--off);position:relative;flex:none;cursor:pointer;transition:background .2s;margin:0;border:0}
+input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+input[type=checkbox]:checked{background:var(--on)}input[type=checkbox]:checked::after{transform:translateX(20px)}
+input[type=checkbox]:focus-visible,.btn:focus-visible,a:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+.top{background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);color:var(--txt);border-bottom:1px solid var(--line);padding-bottom:10px}
+.top h1{font-size:20px;letter-spacing:-.02em;margin-bottom:8px}.top nav{display:flex;gap:6px;flex-wrap:wrap}
+.top a{color:var(--muted);min-height:48px;display:inline-flex;align-items:center;padding:0 16px;border-radius:12px;transition:background .15s,transform .15s}
+.top a.active{background:var(--tint);color:#fff}.top a:active{transform:scale(.97)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px}.card>summary{min-height:52px}
+input[type=text],input[type=password],input[type=number],select{background:var(--field);border:1px solid var(--line);border-radius:12px;min-height:48px;color:var(--txt)}
+input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,select:focus{outline:2px solid var(--tint);outline-offset:1px}
+input[type=range]{accent-color:var(--tint);min-height:32px}
+.btn{border-radius:12px;min-height:48px;background:var(--panel2);color:var(--txt);transition:transform .12s,filter .12s}
+.btn:active{transform:scale(.97);filter:brightness(.92)}.btn.cyan{background:var(--tint);border-color:var(--tint);color:#fff}.btn.sm{min-height:48px}
+.hist-tools .selected{background:var(--tint);border-color:var(--tint);color:#fff}
+.item{border-radius:12px;background:var(--panel2)}
+.pill.on{background:var(--soft);color:var(--green)}.pill.off{background:rgba(255,69,58,.16);color:var(--red)}
+.hist-plot{background:var(--field);border-radius:14px}b.val{color:var(--tint)}
+.sw input,.mods input{width:51px;height:31px}.mods label,.sw{min-height:48px}
+@media(max-width:430px){.top a,.nav a{padding:0 9px;font-size:12px}.top nav,.nav{gap:2px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head>
 <body>
 <div class="top"><h1>Smart Caravan · Web-Konsole</h1><nav aria-label="Bereiche"><a href="/waage">Wasserwaage</a><a href="#historyCard">Verlauf</a><a class="active" href="/konfig">Einstellungen &amp; Geräte</a></nav></div>
@@ -420,11 +444,11 @@ function renderHistory(){var d=histData,svg=$("histPlot");clear(svg);
  $("histIn").textContent=histRange(d.inside_min,d.inside_max," °C");$("histIn2").textContent=histRange(d.awning_min,d.awning_max," °C");
  $("histOut").textContent=histRange(d.outside_min,d.outside_max," °C");$("histBat").textContent=histRange(d.battery_min,d.battery_max," %");
  $("histEnergy").textContent=histNum(d.solar_kwh,2," kWh")+" / "+histNum(d.shore_kwh,2," kWh");$("histWater").textContent=histNum(d.water_delta,0," L");
- var keys=histSeries==="temperature"?["inside","awning"]:[histSeries],colors=["#a76626","#3474a0"],values=[];
+ var keys=histSeries==="temperature"?["inside","awning"]:[histSeries],colors=["#ff9f0a","#0a84ff"],values=[];
  keys.forEach(function(k){(d[k]||[]).forEach(function(v){if(typeof v==="number"&&isFinite(v))values.push(v)})});
  if(!values.length){$("histLegend").textContent=histSeries==="battery"?"Noch keine Batteriedaten im Protokoll":"Keine Messwerte für diese Auswahl";return}
  var lo=Math.min.apply(null,values),hi=Math.max.apply(null,values);if(hi<=lo){lo-=1;hi+=1}else{var pad=(hi-lo)*.12;lo-=pad;hi+=pad}
- [0,1,2,3,4].forEach(function(i){svg.appendChild(histSvg("line",{x1:34,y1:16+i*44,x2:588,y2:16+i*44,stroke:"#d9e5da"}))});
+ [0,1,2,3,4].forEach(function(i){svg.appendChild(histSvg("line",{x1:34,y1:16+i*44,x2:588,y2:16+i*44,stroke:"rgba(128,128,128,.28)"}))});
  keys.forEach(function(k,s){var a=d[k]||[],part=[];function flush(){if(part.length>1)svg.appendChild(histSvg("polyline",{points:part.join(" "),fill:"none",stroke:colors[s],"stroke-width":3,"stroke-linecap":"round","stroke-linejoin":"round"}));part=[]}
  a.forEach(function(v,i){if(typeof v!=="number"||!isFinite(v)){flush();return}part.push((34+i*554/Math.max(1,a.length-1)).toFixed(1)+","+(192-(v-lo)*176/(hi-lo)).toFixed(1))});flush()});
  $("histLegend").textContent=(histSeries==="temperature"?"Innen 1 (ocker) · Innen 2 (blau)":"Wertebereich: "+histNum(lo,1,"")+" bis "+histNum(hi,1,""))+" · "+(histDays===1?"24 Stunden":"7 Tage")+" · "+d.samples+" Messungen"}
@@ -511,17 +535,21 @@ setInterval(loadTel,2500);setInterval(loadSys,8000);
 // Anmeldeseite: erscheint statt des Browser-Passwortdialogs (der im Captive-Portal-Fenster
 // fehlt). Schickt das Passwort an /api/login und laedt danach die Konfiguration.
 static const char LOGIN_PAGE[] PROGMEM = R"LOGINPAGE(<!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="de"><head><meta charset="utf-8"><meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Smart Caravan Anmeldung</title>
 <script src="/i18n.js"></script>
 <style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#edf2ed;color:#19312b;
-font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
-.box{width:min(92vw,360px);background:#fbfcf9;border:1px solid #d9e5da;border-radius:18px;padding:22px}
-h1{margin:0 0 4px;font-size:20px}p{margin:0 0 14px;color:#64766d;font-size:14px}
-input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #d9e5da;font-size:16px;margin-bottom:12px}
-button{width:100%;padding:13px;border:0;border-radius:10px;background:#176a50;color:#fff;font-size:16px;font-weight:700}
-#m{min-height:20px;color:#b74d42;font-size:14px;margin-top:10px}
+:root{color-scheme:light dark;--bg:#f2f2f7;--panel:#fff;--surface:#fff;--panel2:#f2f2f7;--field:#f2f2f7;--line:rgba(60,60,67,.14);--txt:#1c1c1e;--ink:#1c1c1e;--muted:#6c6c70;--cyan:#007aff;--blue:#007aff;--tint:#007aff;--green:#248a3d;--amber:#c93400;--red:#d70015;--soft:rgba(52,199,89,.16);--on:#34c759;--off:#e5e5ea;--glass:rgba(242,242,247,.78)}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1012;--panel:#1c1c1e;--surface:#1c1c1e;--panel2:#2c2c2e;--field:#2c2c2e;--line:rgba(255,255,255,.12);--txt:#f5f5f7;--ink:#f5f5f7;--muted:#9a9aa1;--cyan:#0a84ff;--blue:#0a84ff;--tint:#0a84ff;--green:#30d158;--amber:#ff9f0a;--red:#ff453a;--soft:rgba(48,209,88,.18);--on:#30d158;--off:#39393d;--glass:rgba(28,28,30,.72)}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,Arial,sans-serif}
+.box{width:min(92vw,360px);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px}
+h1{margin:0 0 4px;font-size:22px;letter-spacing:-.02em}p{margin:0 0 16px;color:var(--muted);font-size:14px}
+input{width:100%;min-height:48px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--txt);font-size:16px;margin-bottom:12px}
+input:focus{outline:2px solid var(--tint);outline-offset:1px}
+button{width:100%;min-height:48px;padding:13px;border:0;border-radius:12px;background:var(--tint);color:#fff;font-size:16px;font-weight:700;transition:transform .12s,filter .12s}
+button:active{transform:scale(.97);filter:brightness(.92)}button:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+#m{min-height:20px;color:var(--red);font-size:14px;margin-top:10px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><div class="box">
 <h1>Smart Caravan</h1><p>Einstellungen - bitte anmelden</p>
 <input id="pw" type="password" placeholder="Passwort" autocomplete="current-password" autofocus>

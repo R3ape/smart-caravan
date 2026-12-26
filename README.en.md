@@ -24,8 +24,8 @@ when you set it up. No cloud, no internet, no account.
 - **History:** the values are saved on a microSD card, so you can see the course of the day.
 - **On your phone too:** the display creates its own Wi-Fi. Use it to read the values in a browser and to set
   everything up.
-- **Convenient:** portrait or landscape, German, English and Dutch, the display dims at night to match the sun's
-  position. New versions can be installed without a cable.
+- **Convenient:** portrait or landscape, German, English and Dutch, a new look (dark mode on the phone too), the
+  display dims at night to match the sun's position. New versions can be installed without a cable.
 
 ## How it is built
 
@@ -107,7 +107,8 @@ Power both devices. The display shows the boot image and then the **setup wizard
 - **Connect your phone:** on the phone choose the Wi-Fi `CaravanCockpit`. The display shows the password in the
   "Wi-Fi" step. Then open `http://192.168.4.1` in the browser.
 - **Set a password for the settings,** so that not everyone on the Wi-Fi can change something.
-- **Set up the sensors:** the wizard asks which sensors are connected.
+- **Set up the sensors:** the wizard asks which sensors are connected and lets you assign the temperature probes
+  (outside, inside 2 or awning). You can change the electricity price later under Settings → Energy.
 
 ### 4. New versions
 
