@@ -15,5 +15,4 @@ Erste Fassung der App. Sie zeigt die Weboberfläche des Displays, ohne dass du d
 - Die `.scu`-Datei muss vorher auf dem Handy liegen, im Caravan-WLAN gibt es kein Internet.
 
 ### Noch nicht erprobt
-- Einstellungen und Funkupdate innerhalb der App.
 - Die iPhone-Fassung: nur Quelltext, noch nie gebaut.

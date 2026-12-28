@@ -129,7 +129,7 @@ des Displays und zeigt dieselbe Oberfläche, mit Einstellungen und Funkupdate.
 
 | Handy | Stand |
 |---|---|
-| Android (ab 10) | WLAN aus einer Liste wählen, danach verbindet sich die App beim Öffnen von selbst. Auswahl und Verbindung sind **am Handy erprobt**; Einstellungen und Funkupdate in der App **noch nicht** |
+| Android (ab 10) | WLAN aus einer Liste wählen, danach verbindet sich die App beim Öffnen von selbst. Verbindung, Einstellungen und Funkupdate sind **am Handy erprobt** |
 | iPhone (ab iOS 17) | **Noch nicht gebaut und nicht getestet.** Nur Quelltext; automatisches Verbinden braucht ein bezahltes Apple-Entwicklerkonto |
 
 Die App gibt es noch nicht fertig zum Herunterladen, du baust sie selbst: [Anleitung](app/README.md).
