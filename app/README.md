@@ -12,6 +12,19 @@ in Reichweite (dafür fragt Android nach dem Standort; die App liest keinen).
 Auf dem iPhone wird der Name eingetippt, weil iOS Apps keine WLAN-Suche erlaubt. Das Einstellungs-Passwort (`admin`) fragt sie erst, wenn die
 Seite es verlangt, und merkt es sich auf Wunsch.
 
+## Update-Meldungen (Android)
+
+Die App fragt einmal am Tag die
+[Releases](https://github.com/R3ape/smart-caravan/releases) ab und vergleicht sie
+mit ihrer eigenen Version und mit den Versionen, die Display und Sensor zuletzt
+gemeldet haben (dafür muss sie einmal verbunden gewesen sein). Ist etwas
+veraltet, erscheint eine Benachrichtigung; antippen und *Herunterladen* legt die
+Dateien unter „Downloads“ ab. Eine neue App lässt sich von dort direkt
+installieren. Von Hand geht das über den Knopf **Updates**.
+
+Geprüft wird nur mit Internet, also nicht im reinen Caravan-WLAN. Den genauen
+Zeitpunkt bestimmt Android. Installiert wird nichts von selbst.
+
 ## Android (ab Android 10)
 
 Einmalig die Werkzeuge installieren (rund 500 MB, Googles SDK-Lizenz wird dabei
@@ -29,7 +42,9 @@ Bauen:
 app/android/build.sh
 ```
 
-`app/android/build/CaravanCockpit.apk` aufs Handy kopieren und antippen (dabei
+Fertig herunterladen: in den
+[Releases](https://github.com/R3ape/smart-caravan/releases) unter „Handy-App“.
+Wer selbst baut: `app/android/build/CaravanCockpit.apk` aufs Handy kopieren und antippen (dabei
 „Installation aus dieser Quelle zulassen“). Beim ersten Verbinden fragt Android,
 ob die App dem WLAN beitreten darf.
 

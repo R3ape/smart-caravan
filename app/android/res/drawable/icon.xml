@@ -1,13 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#1F2428" android:pathData="M0,0h108v108H0z" />
-    <!-- Wohnwagen -->
-    <path android:fillColor="#7FE0C2"
-        android:pathData="M22,44c0,-7 5,-12 12,-12h34c11,0 18,9 18,20v18H22z" />
-    <path android:fillColor="#1F2428" android:pathData="M31,41h18v12H31z M58,41h13v28H58z" />
-    <path android:fillColor="#7FE0C2" android:pathData="M86,66h10v4H86z" />
-    <path android:fillColor="#1F2428" android:pathData="M42,70m-10,0a10,10 0,1 0,20 0a10,10 0,1 0,-20 0" />
-    <path android:fillColor="#FFFFFF" android:pathData="M42,70m-7,0a7,7 0,1 0,14 0a7,7 0,1 0,-14 0" />
-</vector>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/icon_bg" />
+    <foreground android:drawable="@drawable/icon_fg" />
+    <monochrome android:drawable="@drawable/icon_fg" />
+</adaptive-icon>

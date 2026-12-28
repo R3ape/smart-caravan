@@ -2,14 +2,12 @@ package de.smartcaravan.cockpit;
 
 import android.app.Activity;
 import android.Manifest;
-import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.graphics.Insets;
 import android.location.LocationManager;
 import android.net.ConnectivityManager;
@@ -25,12 +23,13 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
-import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.HttpAuthHandler;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -38,14 +37,14 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebViewDatabase;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
+import android.widget.Switch;
 import android.widget.LinearLayout;
-import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -61,6 +60,7 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_SSID = "CaravanCockpit";
     private static final int PICK_FILE = 1;
     private static final int ASK_LOCATION = 2;
+    private static final int ASK_NOTIFY = 3;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable retry = this::connect;
@@ -72,11 +72,16 @@ public class MainActivity extends Activity {
     private Network bound;
     private int attempt;          // verwirft Antworten ueberholter Verbindungsversuche
     private boolean pageLoaded;
-    private AlertDialog picker;
+    private Sheet picker;
 
     private WebView web;
     private LinearLayout overlay;
+    private TextView statusTitle;
     private TextView status;
+    private ProgressBar busy;
+    private TextView retryButton;
+    private LinearLayout bar;
+    private View updateDot;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -86,11 +91,23 @@ public class MainActivity extends Activity {
         // Ein laufendes Funkupdate darf nicht am Bildschirm-Timeout haengen.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(buildLayout());
+        Updates.schedule(this);
+        if (getIntent().getBooleanExtra(Updates.EXTRA_DOWNLOAD, false)) {
+            getIntent().removeExtra(Updates.EXTRA_DOWNLOAD);
+            checkUpdates(true);
+        }
         if (prefs.contains("ssid")) connect();
         else {
-            showStatus("Noch kein Caravan-WLAN ausgewählt.\nTippe oben auf „WLAN“.");
+            showStatus("Willkommen", "Wähle das WLAN deines Caravan-Displays.", false);
             showSetup();
         }
+    }
+
+    /** Antippen der Benachrichtigung, waehrend die App schon laeuft. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent.getBooleanExtra(Updates.EXTRA_DOWNLOAD, false)) checkUpdates(true);
     }
 
     @Override
@@ -110,68 +127,115 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- Aufbau
 
     private View buildLayout() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(31, 36, 40));
+        LinearLayout root = Ui.column(this);
+        root.setBackgroundColor(getColor(R.color.bg));
         root.setOnApplyWindowInsetsListener(this::applyInsets);
-
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.END);
-        bar.addView(button("Neu laden", v -> {
-            if (bound == null) connect();
-            else web.reload();
-        }));
-        bar.addView(button("WLAN", v -> showSetup()));
-        root.addView(bar);
 
         FrameLayout stack = new FrameLayout(this);
         web = new WebView(this);
+        web.setBackgroundColor(getColor(R.color.bg));
         setupWeb();
         stack.addView(web);
-
-        overlay = new LinearLayout(this);
-        overlay.setOrientation(LinearLayout.VERTICAL);
-        overlay.setGravity(Gravity.CENTER);
-        overlay.setPadding(dp(32), dp(32), dp(32), dp(32));
-        overlay.setBackgroundColor(Color.rgb(31, 36, 40));
-        status = new TextView(this);
-        status.setTextColor(Color.WHITE);
-        status.setTextSize(18);
-        status.setGravity(Gravity.CENTER);
-        overlay.addView(status);
-        overlay.addView(button("Erneut verbinden", v -> connect()));
-        overlay.addView(button("WLAN-Einstellungen des Handys",
-                v -> startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS))));
-        stack.addView(overlay);
-
+        stack.addView(buildStatus());
         root.addView(stack, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+
+        View line = new View(this);
+        line.setBackgroundColor(getColor(R.color.line));
+        bar = new LinearLayout(this);
+        bar.setBackgroundColor(getColor(R.color.surface));
+        bar.addView(barItem(R.drawable.ic_reload, "Neu laden", () -> {
+            if (bound == null) connect();
+            else web.reload();
+        }));
+        bar.addView(barItem(R.drawable.ic_update, "Updates", () -> checkUpdates(true)));
+        bar.addView(barItem(R.drawable.ic_wifi, "WLAN", this::showSetup));
+        LinearLayout bottom = Ui.column(this);
+        bottom.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+        bottom.addView(bar);
+        root.addView(bottom);
         return root;
+    }
+
+    /** Werkzeugleiste unten, in Daumenreichweite: Symbol mit Beschriftung. */
+    private View barItem(int icon, String label, Runnable action) {
+        LinearLayout item = Ui.column(this);
+        item.setGravity(Gravity.CENTER);
+        item.setMinimumHeight(dp(64));
+        item.setBackground(Ui.pressable(this, 0, 16));
+        FrameLayout symbol = new FrameLayout(this);
+        ImageView image = new ImageView(this);
+        image.setImageResource(icon);
+        image.setColorFilter(getColor(R.color.tint_text));
+        symbol.addView(image, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        if (icon == R.drawable.ic_update) {
+            updateDot = new View(this);
+            updateDot.setBackground(Ui.round(this, 0xFFFF453A, 5));
+            symbol.addView(updateDot, new FrameLayout.LayoutParams(dp(9), dp(9), Gravity.TOP | Gravity.END));
+            updateDot.setVisibility(Updates.prefs(this).getBoolean("available", false)
+                    ? View.VISIBLE : View.GONE);
+        }
+        item.addView(symbol, new LinearLayout.LayoutParams(dp(32), dp(28)));
+        item.addView(Ui.text(this, label, 12, R.color.muted, true));
+        item.setContentDescription(label);
+        item.setFocusable(true);
+        item.setOnClickListener(v -> action.run());
+        item.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        return item;
+    }
+
+    private View buildStatus() {
+        overlay = Ui.column(this);
+        overlay.setGravity(Gravity.CENTER);
+        overlay.setPadding(dp(32), dp(24), dp(32), dp(24));
+        overlay.setBackgroundColor(getColor(R.color.bg));
+
+        ImageView symbol = new ImageView(this);
+        symbol.setImageResource(R.drawable.ic_wifi);
+        symbol.setColorFilter(getColor(R.color.tint_text));
+        symbol.setPadding(dp(24), dp(24), dp(24), dp(24));
+        symbol.setBackground(Ui.round(this, getColor(R.color.soft), 48));
+        overlay.addView(symbol, new LinearLayout.LayoutParams(dp(96), dp(96)));
+
+        statusTitle = Ui.text(this, "", 24, R.color.text, true);
+        statusTitle.setGravity(Gravity.CENTER);
+        statusTitle.setAccessibilityHeading(true);
+        overlay.addView(statusTitle, Ui.wide(this, 24));
+        status = Ui.text(this, "", 16, R.color.muted, false);
+        status.setGravity(Gravity.CENTER);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        overlay.addView(status, Ui.wide(this, 8));
+
+        busy = new ProgressBar(this);
+        overlay.addView(busy, new LinearLayout.LayoutParams(dp(40), dp(72)));
+
+        retryButton = Ui.button(this, "Erneut verbinden", true, v -> connect());
+        overlay.addView(retryButton, Ui.wide(this, 32));
+        overlay.addView(Ui.button(this, "Anderes WLAN wählen", false, v -> showSetup()), Ui.wide(this, 8));
+        overlay.addView(Ui.button(this, "WLAN-Einstellungen des Handys", false,
+                v -> startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS))), Ui.wide(this, 0));
+        return overlay;
     }
 
     @SuppressWarnings("deprecation")
     private WindowInsets applyInsets(View view, WindowInsets insets) {
+        boolean keyboard = false;
         if (Build.VERSION.SDK_INT >= 30) {
             Insets i = insets.getInsets(WindowInsets.Type.systemBars()
                     | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             view.setPadding(i.left, i.top, i.right, i.bottom);
+            keyboard = insets.isVisible(WindowInsets.Type.ime());
         } else {
             view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
         }
+        // Bei offener Tastatur braucht die Seite den Platz.
+        ((View) bar.getParent()).setVisibility(keyboard ? View.GONE : View.VISIBLE);
         return insets;
     }
 
-    private Button button(String text, View.OnClickListener action) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setAllCaps(false);
-        b.setOnClickListener(action);
-        return b;
-    }
-
     private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        return Ui.dp(this, value);
     }
 
     // --------------------------------------------------------------- WebView
@@ -189,6 +253,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageLoaded = true;
+                readInstalled();
             }
 
             @Override
@@ -196,7 +261,7 @@ public class MainActivity extends Activity {
                                         WebResourceError error) {
                 if (request.isForMainFrame()) {
                     pageLoaded = false;
-                    showStatus("Die Seite ist nicht erreichbar.\n" + error.getDescription());
+                    showStatus("Seite nicht erreichbar", String.valueOf(error.getDescription()), false);
                 }
             }
 
@@ -221,6 +286,43 @@ public class MainActivity extends Activity {
                 startActivityForResult(pick, PICK_FILE);
                 return true;
             }
+
+            @Override
+            public boolean onJsAlert(WebView view, String url, String text, JsResult result) {
+                Sheet sheet = new Sheet(MainActivity.this, "Hinweis", text);
+                sheet.dialog.setOnCancelListener(d -> result.cancel());
+                sheet.primary("OK", () -> {
+                    result.confirm();
+                    sheet.dismiss();
+                }).show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String text, JsResult result) {
+                Sheet sheet = new Sheet(MainActivity.this, "Bitte bestätigen", text);
+                sheet.dialog.setOnCancelListener(d -> result.cancel());
+                sheet.primary("Fortfahren", () -> {
+                    result.confirm();
+                    sheet.dismiss();
+                }).cancel("Abbrechen").show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsPrompt(WebView view, String url, String text, String initial,
+                                      JsPromptResult result) {
+                Sheet sheet = new Sheet(MainActivity.this, "Eingabe", null);
+                boolean secret = text.startsWith("Passwort");
+                EditText input = sheet.field(text, initial == null ? "" : initial, secret);
+                if (secret) sheet.showPassword(input);
+                sheet.dialog.setOnCancelListener(d -> result.cancel());
+                sheet.primary("OK", () -> {
+                    result.confirm(input.getText().toString());
+                    sheet.dismiss();
+                }).cancel("Abbrechen").show();
+                return true;
+            }
         });
     }
 
@@ -241,49 +343,27 @@ public class MainActivity extends Activity {
             handler.proceed(saved[0], saved[1]);
             return;
         }
-        LinearLayout box = form();
-        EditText user = field(box, "Benutzername", "admin", InputType.TYPE_CLASS_TEXT);
-        EditText pass = field(box, "Passwort (am Display gesetzt)", "",
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        CheckBox keep = new CheckBox(this);
-        keep.setText("Auf diesem Handy merken");
-        box.addView(keep);
-        new AlertDialog.Builder(this)
-                .setTitle("Einstellungen entsperren")
-                .setView(box)
-                .setCancelable(false)
-                .setPositiveButton("Anmelden", (d, w) -> {
-                    String u = user.getText().toString();
-                    String p = pass.getText().toString();
-                    if (keep.isChecked()) db.setHttpAuthUsernamePassword(host, realm, u, p);
-                    handler.proceed(u, p);
-                })
-                .setNegativeButton("Abbrechen", (d, w) -> {
-                    handler.cancel();
-                    web.loadUrl(START);
-                })
-                .show();
+        Sheet sheet = new Sheet(this, "Einstellungen entsperren",
+                "Melde dich mit dem Passwort an, das am Display gesetzt wurde.");
+        EditText user = sheet.field("Benutzername", "admin", false);
+        EditText pass = sheet.field("Passwort", "", true);
+        sheet.showPassword(pass);
+        Switch keep = sheet.toggle("Auf diesem Handy merken");
+        sheet.dialog.setCancelable(false);
+        sheet.primary("Anmelden", () -> {
+            String u = user.getText().toString();
+            String p = pass.getText().toString();
+            if (keep.isChecked()) db.setHttpAuthUsernamePassword(host, realm, u, p);
+            handler.proceed(u, p);
+            sheet.dismiss();
+        }).secondary("Abbrechen", () -> {
+            handler.cancel();
+            sheet.dismiss();
+            web.loadUrl(START);
+        }).show();
     }
 
     // ------------------------------------------------------------------ WLAN
-
-    private LinearLayout form() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(24), dp(8), dp(24), 0);
-        return box;
-    }
-
-    private EditText field(LinearLayout box, String label, String value, int type) {
-        TextView title = new TextView(this);
-        title.setText(label);
-        box.addView(title);
-        EditText input = new EditText(this);
-        input.setInputType(type);
-        input.setText(value);
-        box.addView(input);
-        return input;
-    }
 
     /** Android gibt die Liste der Netze nur mit Standortberechtigung heraus. */
     private void showSetup() {
@@ -311,23 +391,20 @@ public class MainActivity extends Activity {
     private void showPicker() {
         if (picker != null) picker.dismiss();
         WifiManager wifi = getApplicationContext().getSystemService(WifiManager.class);
-        List<String> names = new ArrayList<>();
-        ArrayAdapter<String> rows = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
-
-        LinearLayout box = form();
-        TextView hint = new TextView(this);
-        box.addView(hint);
+        Sheet sheet = new Sheet(this, "Caravan-WLAN", null);
+        picker = sheet;
+        TextView hint = Ui.text(this, "", 15, R.color.muted, false);
+        sheet.body.addView(hint, Ui.wide(this, 8));
         if (!wifi.isWifiEnabled()) {
-            box.addView(button("WLAN einschalten",
-                    v -> startActivity(new Intent(Settings.Panel.ACTION_WIFI))));
+            sheet.body.addView(Ui.button(this, "WLAN einschalten", false,
+                    v -> startActivity(new Intent(Settings.Panel.ACTION_WIFI))), Ui.wide(this, 4));
         }
         if (!getSystemService(LocationManager.class).isLocationEnabled()) {
-            box.addView(button("Standort einschalten", v -> startActivity(
-                    new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))));
+            sheet.body.addView(Ui.button(this, "Standort einschalten", false, v -> startActivity(
+                    new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))), Ui.wide(this, 4));
         }
-        ListView list = new ListView(this);
-        list.setAdapter(rows);
-        box.addView(list);
+        LinearLayout list = Ui.column(this);
+        sheet.body.addView(list, Ui.wide(this, 8));
 
         Runnable fill = () -> {
             String saved = prefs.getString("ssid", null);
@@ -338,18 +415,21 @@ public class MainActivity extends Activity {
                 Integer old = found.get(r.SSID);
                 if (old == null || r.level > old) found.put(r.SSID, r.level);
             }
-            names.clear();
-            names.addAll(found.keySet());
+            List<String> names = new ArrayList<>(found.keySet());
             names.sort((x, y) -> x.equals(saved) ? -1 : y.equals(saved) ? 1
                     : found.get(y) - found.get(x));
-            rows.clear();
+            list.removeAllViews();
             for (String name : names) {
                 int bars = WifiManager.calculateSignalLevel(found.get(name), 4) + 1;
-                rows.add((name.equals(saved) ? "✓ " : "") + name + "   " + "●●●●".substring(4 - bars));
+                sheet.row(list, name, name.equals(saved) ? "Gespeichert" : null, signal(bars), () -> {
+                    sheet.dismiss();
+                    askNetwork(name);
+                }).setContentDescription(name + ", Signal " + bars + " von 4"
+                        + (name.equals(saved) ? ", gespeichert" : ""));
             }
             hint.setText(names.isEmpty()
-                    ? "Suche … WLAN und Standort müssen eingeschaltet sein."
-                    : "Tippe auf das WLAN des Caravan-Displays.");
+                    ? "Suche läuft. WLAN und Standort müssen eingeschaltet sein."
+                    : "Tippe auf das WLAN deines Displays.");
         };
 
         BroadcastReceiver receiver = new BroadcastReceiver() {
@@ -361,69 +441,63 @@ public class MainActivity extends Activity {
         IntentFilter filter = new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(receiver, filter);
+        sheet.dialog.setOnDismissListener(d -> unregisterReceiver(receiver));
 
-        picker = new AlertDialog.Builder(this)
-                .setTitle("Caravan-WLAN wählen")
-                .setView(box)
-                .setPositiveButton("Neu suchen", null)
-                .setNeutralButton("Name eintippen", (d, w) -> askNetwork(null))
-                .setNegativeButton("Abbrechen", null)
-                .create();
-        picker.setOnDismissListener(d -> unregisterReceiver(receiver));
-        picker.show();
-        // Eigener Klick-Handler, damit "Neu suchen" den Dialog nicht schliesst.
-        picker.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+        sheet.primary("Neu suchen", () -> {
             wifi.startScan();   // Android begrenzt das auf vier Suchen in zwei Minuten
             fill.run();
-        });
-        list.setOnItemClickListener((parent, view, position, id) -> {
-            String name = names.get(position);
-            picker.dismiss();
-            askNetwork(name);
-        });
+        }).secondary("Name eintippen", () -> {
+            sheet.dismiss();
+            askNetwork(null);
+        }).cancel("Abbrechen");
         fill.run();
         wifi.startScan();
+        sheet.show();
+    }
+
+    /** Vier Balken wie am Display. */
+    private View signal(int bars) {
+        LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.BOTTOM);
+        for (int i = 1; i <= 4; i++) {
+            View bar = new View(this);
+            bar.setBackground(Ui.round(this, getColor(i <= bars ? R.color.text : R.color.line), 2));
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(4), dp(4 + 4 * i));
+            size.leftMargin = dp(3);
+            box.addView(bar, size);
+        }
+        return box;
     }
 
     /** Fragt das Passwort ab; ohne Vorgabe auch den Namen. */
     private void askNetwork(String chosen) {
-        LinearLayout box = form();
         String saved = prefs.getString("ssid", DEFAULT_SSID);
-        EditText ssid = chosen != null ? null
-                : field(box, "WLAN-Name des Displays", saved, InputType.TYPE_CLASS_TEXT);
-        EditText pass = field(box, "WLAN-Passwort",
-                chosen == null || chosen.equals(saved) ? prefs.getString("pass", "") : "",
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        CheckBox show = new CheckBox(this);
-        show.setText("Passwort anzeigen");
-        show.setOnCheckedChangeListener((v, on) -> pass.setInputType(InputType.TYPE_CLASS_TEXT
-                | (on ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                      : InputType.TYPE_TEXT_VARIATION_PASSWORD)));
-        box.addView(show);
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(chosen != null ? chosen : "Caravan-WLAN")
-                .setView(box)
-                .setPositiveButton("Speichern und verbinden", null)
-                .setNegativeButton("Abbrechen", null)
-                .show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+        Sheet sheet = new Sheet(this, chosen != null ? chosen : "Caravan-WLAN", null);
+        EditText ssid = chosen != null ? null : sheet.field("WLAN-Name des Displays", saved, false);
+        EditText pass = sheet.field("WLAN-Passwort",
+                chosen == null || chosen.equals(saved) ? prefs.getString("pass", "") : "", true);
+        sheet.showPassword(pass);
+        sheet.primary("Speichern und verbinden", () -> {
             String name = chosen != null ? chosen : ssid.getText().toString().trim();
             String secret = pass.getText().toString();
             if (name.isEmpty()) ssid.setError("Bitte ausfüllen");
             else if (secret.length() < 8 || secret.length() > 63) pass.setError("8 bis 63 Zeichen");
             else {
                 prefs.edit().putString("ssid", name).putString("pass", secret).apply();
-                dialog.dismiss();
+                sheet.dismiss();
                 // Direkt anfordern: sonst gewaenne ein noch verbundenes altes Netz.
                 release();
                 pageLoaded = false;
                 request(attempt);
             }
-        });
+        }).cancel("Abbrechen").show();
     }
 
-    private void showStatus(String text) {
+    private void showStatus(String title, String text, boolean working) {
+        statusTitle.setText(title);
         status.setText(text);
+        busy.setVisibility(working ? View.VISIBLE : View.GONE);
+        retryButton.setVisibility(!working && prefs.contains("ssid") ? View.VISIBLE : View.GONE);
         overlay.setVisibility(View.VISIBLE);
     }
 
@@ -447,7 +521,7 @@ public class MainActivity extends Activity {
             return;
         }
         final int current = attempt;
-        showStatus("Suche das Caravan-Display …");
+        showStatus("Suche dein Display", "Einen Moment …", true);
         new Thread(() -> {
             Network found = null;
             for (Network n : cm.getAllNetworks()) {
@@ -483,7 +557,7 @@ public class MainActivity extends Activity {
 
     private void request(int current) {
         String ssid = prefs.getString("ssid", DEFAULT_SSID);
-        showStatus("Verbinde mit „" + ssid + "“ …\nBeim ersten Mal fragt Android um Erlaubnis.");
+        showStatus("Verbinde", "Mit „" + ssid + "“. Beim ersten Mal fragt Android um Erlaubnis.", true);
         NetworkRequest wanted = new NetworkRequest.Builder()
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                 .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -512,8 +586,8 @@ public class MainActivity extends Activity {
                 ui.post(() -> {
                     if (current != attempt) return;
                     callback = null;   // nach onUnavailable bereits abgemeldet
-                    showStatus("Keine Verbindung.\nIst das Display eingeschaltet und das "
-                            + "WLAN-Passwort richtig?");
+                    showStatus("Keine Verbindung",
+                            "Ist das Display eingeschaltet und das WLAN-Passwort richtig?", false);
                 });
             }
         };
@@ -528,6 +602,139 @@ public class MainActivity extends Activity {
         if (pageLoaded) web.reload();
         else web.loadUrl(START);
         if (callback == null) watch(network);
+        askNotifications();
+    }
+
+    // --------------------------------------------------------------- Updates
+
+    private void askNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && !Updates.prefs(this).getBoolean("asked", false)) {
+            Updates.prefs(this).edit().putBoolean("asked", true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFY);
+        }
+    }
+
+    /** Welche Versionen laufen auf Display und Sensor? /api/system braucht keine Anmeldung. */
+    private void readInstalled() {
+        final Network network = bound;
+        if (network == null) return;
+        final Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) network.openConnection(
+                        new URL("http://" + HOST + "/api/system"));
+                c.setConnectTimeout(3000);
+                c.setReadTimeout(5000);
+                Updates.rememberInstalled(app, Updates.read(c));
+            } catch (Exception e) {
+                // Beim naechsten Seitenaufruf erneut.
+            }
+        }).start();
+    }
+
+    /** Von Hand oder aus der Benachrichtigung: pruefen und das Laden anbieten. */
+    private void checkUpdates(boolean report) {
+        final Context app = getApplicationContext();
+        if (report) toast("Suche nach Updates …");
+        new Thread(() -> {
+            try {
+                List<Updates.Package> found = Updates.check(app);
+                Updates.prefs(app).edit().putBoolean("available", !found.isEmpty()).apply();
+                ui.post(() -> offer(found));
+            } catch (Exception e) {
+                ui.post(() -> message("Updates", String.valueOf(e.getMessage())));
+            }
+        }).start();
+    }
+
+    private void offer(List<Updates.Package> found) {
+        if (isFinishing() || isDestroyed()) return;
+        updateDot.setVisibility(found.isEmpty() ? View.GONE : View.VISIBLE);
+        String app = "App " + Updates.appVersion(this);
+        boolean appOutdated = false;
+        for (Updates.Package item : found) appOutdated |= item.device.equals("app");
+        if (found.isEmpty()) {
+            boolean known = Updates.prefs(this).contains("display");
+            message("Updates", app + " ist aktuell.\n\n" + (known
+                    ? "Display und Sensor sind auf dem neuesten Stand."
+                    : "Die Versionen deiner Geräte sind noch nicht bekannt. Verbinde dich einmal "
+                    + "mit dem Display und prüfe dann erneut."));
+            return;
+        }
+        StringBuilder text = new StringBuilder("Neu verfügbar:\n");
+        for (Updates.Package item : found) text.append("• ").append(item.label()).append('\n');
+        if (!appOutdated) text.append('\n').append(app).append(" ist aktuell.\n");
+        text.append("\nDie Dateien werden unter „Downloads“ gespeichert.");
+        Sheet sheet = new Sheet(this, "Caravan-Update", text.toString());
+        sheet.primary("Herunterladen", () -> {
+            sheet.dismiss();
+            download(found);
+        }).cancel("Später").show();
+    }
+
+    private void download(List<Updates.Package> found) {
+        final Context app = getApplicationContext();
+        toast("Lade herunter …");
+        new Thread(() -> {
+            try {
+                StringBuilder firmware = new StringBuilder();
+                Uri apk = null;
+                for (Updates.Package item : found) {
+                    Uri saved = Updates.download(app, item);
+                    if (item.device.equals("app")) apk = saved;
+                    else firmware.append(item.file).append('\n');
+                }
+                final Uri installer = apk;
+                ui.post(() -> downloaded(firmware.toString(), installer));
+            } catch (Exception e) {
+                ui.post(() -> message("Laden fehlgeschlagen", String.valueOf(e.getMessage())));
+            }
+        }).start();
+    }
+
+    private void downloaded(String firmware, Uri apk) {
+        if (isFinishing() || isDestroyed()) return;
+        StringBuilder text = new StringBuilder();
+        if (!firmware.isEmpty()) {
+            text.append(firmware).append("\nFirmware: am Display das Funkupdate freigeben, dann in "
+                    + "den Einstellungen die Datei auswählen.");
+        }
+        if (apk != null) {
+            if (text.length() > 0) text.append("\n\n");
+            text.append("App: Auf „Installieren“ tippen. Beim ersten Mal fragt Android, ob diese "
+                    + "App andere installieren darf.");
+        }
+        Sheet sheet = new Sheet(this, "Gespeichert unter „Downloads“", text.toString());
+        if (apk == null) {
+            sheet.primary("OK", sheet::dismiss);
+        } else {
+            sheet.primary("Installieren", () -> {
+                sheet.dismiss();
+                install(apk);
+            }).cancel("Später");
+        }
+        sheet.show();
+    }
+
+    /** Android prueft selbst, dass die neue APK mit demselben Schluessel signiert ist. */
+    private void install(Uri apk) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(apk, Updates.APK_TYPE)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        } catch (RuntimeException e) {
+            message("Installieren nicht möglich", "Öffne die APK selbst unter „Downloads“.");
+        }
+    }
+
+    private void message(String title, String text) {
+        if (isFinishing() || isDestroyed()) return;
+        Sheet sheet = new Sheet(this, title, text);
+        sheet.primary("OK", sheet::dismiss).show();
+    }
+
+    private void toast(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
     }
 
     /** Ueberwacht ein WLAN, mit dem das Handy bereits selbst verbunden war. */
@@ -550,7 +757,7 @@ public class MainActivity extends Activity {
     /** Zum Beispiel beim Neustart des Displays nach einem Update. */
     private void lost() {
         release();
-        showStatus("Verbindung verloren. Neuer Versuch in wenigen Sekunden …");
+        showStatus("Verbindung verloren", "Neuer Versuch in wenigen Sekunden.", true);
         ui.postDelayed(retry, 8000);
     }
 }

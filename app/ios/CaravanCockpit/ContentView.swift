@@ -9,20 +9,19 @@ struct ContentView: View {
         NavigationStack {
             ZStack {
                 WebView(webView: model.webView)
-                    .ignoresSafeArea(edges: .bottom)
                 if let text = model.status {
                     statusView(text)
                 }
             }
-            .navigationTitle("Caravan Cockpit")
-            .navigationBarTitleDisplayMode(.inline)
+            // Die Weboberflaeche bringt ihre eigene Kopfzeile mit.
+            .toolbar(.hidden, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Zurück") { model.webView.goBack() }
-                }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button("Neu laden") { model.reload() }
-                    Button("WLAN") { model.showSetup = true }
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Button("Zurück", systemImage: "chevron.backward") { model.webView.goBack() }
+                    Spacer()
+                    Button("Neu laden", systemImage: "arrow.clockwise") { model.reload() }
+                    Spacer()
+                    Button("WLAN", systemImage: "wifi") { model.showSetup = true }
                 }
             }
         }
@@ -39,13 +38,20 @@ struct ContentView: View {
     }
 
     private func statusView(_ text: String) -> some View {
-        VStack(spacing: 20) {
-            Text(text).multilineTextAlignment(.center)
-            Button("Erneut verbinden") { model.connect() }
-                .buttonStyle(.borderedProminent)
+        ContentUnavailableView {
+            Label(model.busy ? "Verbinde" : "Nicht verbunden", systemImage: model.busy ? "wifi" : "wifi.slash")
+        } description: {
+            Text(text)
+        } actions: {
+            if model.busy {
+                ProgressView()
+            } else {
+                Button("Erneut verbinden") { model.connect() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                Button("Anderes WLAN wählen") { model.showSetup = true }
+            }
         }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground))
     }
 }

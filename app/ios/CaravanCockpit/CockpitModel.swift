@@ -14,6 +14,7 @@ final class CockpitModel: NSObject, ObservableObject {
 
     let webView: WKWebView
     private var connecting = false
+    var busy: Bool { connecting }
 
     var ssid: String { UserDefaults.standard.string(forKey: "ssid") ?? "CaravanCockpit" }
     var password: String { Keychain.read("wlan") ?? "" }

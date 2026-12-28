@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0F1012</color>
+    <color name="surface">#1C1C1E</color>
+    <color name="field">#2C2C2E</color>
+    <color name="text">#F5F5F7</color>
+    <color name="muted">#9A9AA1</color>
+    <color name="tint">#0A6CD6</color>
+    <color name="tint_text">#409CFF</color>
+    <color name="line">#1FFFFFFF</color>
+    <color name="soft">#2E0A84FF</color>
+</resources>

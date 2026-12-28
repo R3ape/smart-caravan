@@ -10,16 +10,16 @@ TOOLS="$SDK/build-tools/35.0.0"
 JAR="$SDK/platforms/android-35/android.jar"
 [ -f "$JAR" ] && [ -x "$TOOLS/aapt2" ] || { echo "Android-SDK fehlt, siehe ../README.md" >&2; exit 1; }
 
-VERSION="1.1.0"
+VERSION="1.3.0"
 rm -rf build && mkdir -p build/classes build/dex
 
 "$TOOLS/aapt2" compile --dir res -o build/res.zip
 "$TOOLS/aapt2" link -I "$JAR" --manifest AndroidManifest.xml \
   --min-sdk-version 29 --target-sdk-version 35 \
-  --version-code 2 --version-name "$VERSION" \
-  -o build/unsigned.apk build/res.zip
+  --version-code 4 --version-name "$VERSION" \
+  --java build/gen -o build/unsigned.apk build/res.zip
 
-javac --release 11 -classpath "$JAR" -d build/classes $(find src -name '*.java')
+javac --release 11 -classpath "$JAR" -d build/classes $(find src build/gen -name '*.java')
 "$TOOLS/d8" --min-api 29 --lib "$JAR" --output build/dex $(find build/classes -name '*.class')
 (cd build/dex && zip -q ../unsigned.apk classes.dex)
 "$TOOLS/zipalign" -f 4 build/unsigned.apk build/aligned.apk
@@ -32,4 +32,7 @@ fi
 "$TOOLS/apksigner" sign --ks debug.keystore --ks-pass pass:android \
   --out build/CaravanCockpit.apk build/aligned.apk
 
-echo "Fertig: $PWD/build/CaravanCockpit.apk"
+# Unter diesem Namen erkennt die App neue Fassungen in den Releases.
+cp build/CaravanCockpit.apk "build/CaravanCockpit-$VERSION.apk"
+
+echo "Fertig: $PWD/build/CaravanCockpit-$VERSION.apk"

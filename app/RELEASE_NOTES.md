@@ -1,5 +1,22 @@
 # Caravan Cockpit – Handy-App
 
+## 1.3.0 (Android)
+
+**Installieren:** `CaravanCockpit-1.3.0.apk` aufs Handy laden, antippen und die Installation aus dieser
+Quelle zulassen. Wer schon eine selbst gebaute Fassung mit anderem Schlüssel hat, deinstalliert sie vorher.
+
+### Neu
+- **Neues Design** passend zur Weboberfläche, hell und dunkel: Werkzeugleiste unten, Karten statt alter
+  Dialoge, neuer Verbindungsbildschirm und neues App-Symbol.
+- **Die App meldet auch ihre eigenen Updates** und bietet die neue APK direkt zur Installation an. Über den
+  Knopf „Updates“ siehst du, ob sie aktuell ist.
+- **Update-Meldungen.** Die App prüft täglich, ob es neuere Firmware für Display oder Sensor gibt, und meldet
+  das mit einer Benachrichtigung. Antippen lädt die `.scu`-Datei unter „Downloads“. Auch von Hand über den
+  Knopf „Updates“.
+
+### Noch nicht erprobt
+- Update-Meldungen, Download und Installation aus der App heraus.
+
 ## 1.1.0 (Android)
 
 Erste Fassung der App. Sie zeigt die Weboberfläche des Displays, ohne dass du den Browser öffnen musst.
