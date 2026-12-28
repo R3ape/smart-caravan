@@ -95,7 +95,8 @@ Das geht direkt im Browser, ohne Programme zu installieren:
 
 1. Öffne den **[Web-Flasher](https://r3ape.github.io/smart-caravan/)** in **Chrome oder Edge** am Computer.
 2. Stecke **nur die Sensor-Box** per USB an, klicke beim Sensor auf **„Install“**, wähle den Anschluss und warte.
-3. Ziehe sie ab, stecke das **Display** an und klicke dort auf **„Install“**.
+3. Ziehe sie ab, stecke das **Display** an und klicke dort auf **„Install“**. **Bei einem neuen Display** hältst du dabei die
+   **BOOT**-Taste beim Einstecken gedrückt und lässt sie erst los, wenn der Fortschrittsbalken läuft.
 4. Bei einem gebrauchten Gerät wähle im Dialog **„Löschen“**, damit keine alten Einstellungen bleiben.
 
 Klappt die Verbindung nicht, halte beim Einstecken die **BOOT**-Taste des Geräts gedrückt.
@@ -122,7 +123,7 @@ einfachsten spielst du sie wieder mit dem Web-Flasher ein. Ohne Kabel geht es ü
 
 | Problem | Lösung |
 |---|---|
-| Web-Flasher zeigt keinen Anschluss | Anderes **Datenkabel** probieren, beim Einstecken **BOOT** gedrückt halten, Chrome oder Edge nehmen |
+| Web-Flasher zeigt keinen Anschluss | Anderes **Datenkabel** probieren, beim Einstecken **BOOT** gedrückt halten, Chrome oder Edge nehmen. Ein **neues Display** meldet sich am Computer erst, wenn **BOOT** beim Einstecken gedrückt ist; am Anschluss „USB“ anstecken, nicht an dem für den Strom |
 | Sensor: „Failed to initialize“ im Web-Flasher | **BOOT** gedrückt halten, kurz **EN** antippen und loslassen, **BOOT** weiter halten, dann „Connect“ klicken, den Anschluss wählen und „Install“ bestätigen. **BOOT** erst loslassen, wenn der Fortschrittsbalken läuft |
 | Display findet die Sensor-Box nicht | Hat sie Strom? Nicht weiter als etwa 10 Meter entfernt? Ist sie schon mit einem anderen Display gekoppelt, an der Sensor-Box die **BOOT**-Taste drücken (öffnet die Kopplung für 5 Minuten) |
 | WLAN-Passwort vergessen | Im Display unter Setup → WLAN nachsehen, oder neu aufspielen mit „Löschen“ |

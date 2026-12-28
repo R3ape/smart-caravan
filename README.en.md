@@ -94,7 +94,8 @@ This works directly in the browser, without installing any programs:
 
 1. Open the **[web flasher](https://r3ape.github.io/smart-caravan/)** in **Chrome or Edge** on a computer.
 2. Connect **only the sensor box** over USB, click **"Install"** at the sensor, choose the port and wait.
-3. Unplug it, connect the **display** and click **"Install"** there.
+3. Unplug it, connect the **display** and click **"Install"** there. **With a new display**, hold the **BOOT** button while
+   plugging it in and release it only when the progress bar is running.
 4. For a used device choose **"Erase"** in the dialog, so no old settings are left.
 
 If it does not connect, hold the device's **BOOT** button while plugging it in.
@@ -120,7 +121,7 @@ display accepts only packages signed by the project's author.
 
 | Problem | Solution |
 |---|---|
-| The web flasher shows no port | Try another **data cable**, hold **BOOT** while plugging in, use Chrome or Edge |
+| The web flasher shows no port | Try another **data cable**, hold **BOOT** while plugging in, use Chrome or Edge. A **new display** only shows up on the computer when **BOOT** is held while plugging in; use the connector marked "USB", not the one for power |
 | Sensor: "Failed to initialize" in the web flasher | Hold **BOOT**, tap **EN** briefly and release it, keep holding **BOOT**, then click "Connect", pick the port and confirm "Install". Release **BOOT** only when the progress bar is running |
 | The display does not find the sensor box | Does it have power? Not further than about 10 metres away? If it is already paired with another display, press the **BOOT** button on the sensor box (opens pairing for 5 minutes) |
 | Forgot the Wi-Fi password | Look it up on the display under Setup → Wi-Fi, or install again with "Erase" |
