@@ -33,3 +33,8 @@ release/
 # Zusammengestellter Web-Flasher (scripts/build_site.py)
 /site/
 /_npm/
+
+# Handy-App: Bauausgaben und Signierschluessel
+app/android/build/
+app/android/debug.keystore
+xcuserdata/

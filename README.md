@@ -122,6 +122,18 @@ Neue Versionen stehen auf der Seite der [Releases](https://github.com/R3ape/smar
 einfachsten spielst du sie wieder mit dem Web-Flasher ein. Ohne Kabel geht es über das **Funkupdate**
 (Setup → System → „Funkupdate freigeben“), dort nimmt das Display nur Pakete an, die der Projektautor signiert hat.
 
+## Handy-App
+
+Statt im Browser kannst du die Weboberfläche auch in einer kleinen App öffnen. Sie verbindet sich mit dem WLAN
+des Displays und zeigt dieselbe Oberfläche, mit Einstellungen und Funkupdate.
+
+| Handy | Stand |
+|---|---|
+| Android (ab 10) | WLAN aus einer Liste wählen, danach verbindet sich die App beim Öffnen von selbst. Auswahl und Verbindung sind **am Handy erprobt**; Einstellungen und Funkupdate in der App **noch nicht** |
+| iPhone (ab iOS 17) | **Noch nicht gebaut und nicht getestet.** Nur Quelltext; automatisches Verbinden braucht ein bezahltes Apple-Entwicklerkonto |
+
+Die App gibt es noch nicht fertig zum Herunterladen, du baust sie selbst: [Anleitung](app/README.md).
+
 ## Etwas funktioniert nicht?
 
 | Problem | Lösung |

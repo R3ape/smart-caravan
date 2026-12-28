@@ -120,6 +120,18 @@ New versions are on the [releases](https://github.com/R3ape/smart-caravan/releas
 them again with the web flasher. Without a cable use the **wireless update** (Setup → System → "Release wireless update"); the
 display accepts only packages signed by the project's author.
 
+## Phone app
+
+Instead of the browser you can open the web interface in a small app. It connects to the display's Wi-Fi and shows
+the same interface, including settings and wireless update. The app's own screens are in German.
+
+| Phone | Status |
+|---|---|
+| Android (10 or later) | Pick the Wi-Fi from a list; afterwards the app connects by itself when opened. Selection and connection are **tried on a phone**; settings and wireless update inside the app are **not yet** |
+| iPhone (iOS 17 or later) | **Not built and not tested yet.** Source code only; connecting automatically needs a paid Apple developer account |
+
+There is no ready-made download yet, you build it yourself: [instructions (German)](app/README.md).
+
 ## Something does not work?
 
 | Problem | Solution |
