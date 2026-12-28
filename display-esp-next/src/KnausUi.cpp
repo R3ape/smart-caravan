@@ -745,20 +745,25 @@ void KnausUi::portraitHistory(lv_obj_t* page) {
 
 void KnausUi::portraitSettings(lv_obj_t* page) {
   scrollSenkrecht(page);
+  const float f = 568.0F / 644.0F;
+  lv_obj_set_parent(setHub_, page);
+  setBox(setHub_, 16, 0, 568, 503);
+  squeezeX(setHub_, f);
   for (int i = 0; i < kSetCats; ++i) {
-    lv_obj_set_parent(setCatBtn_[i], page);
-    setBox(setCatBtn_[i], 16 + i * 115, 0, 108, 44);
     lv_obj_set_parent(setCat_[i], page);
-    setBox(setCat_[i], 16, 52, 568, i == 4 ? 890 : 832);
-    if (i < 4) squeezeX(setCat_[i], 568.0F / 644.0F);
+    if (i != kSetGeraet) {
+      setBox(setCat_[i], 16, 0, 568, 503);
+      squeezeX(setCat_[i], f);
+    }
   }
-  // System: die rechte Spalte (SD, Sensor-ESP, Firmware) rutscht unter die linke.
-  lv_obj_t* sy = setCat_[4];
+  // Geraet und Diagnose: die rechte Spalte (SD, Sensor-ESP, Firmware) rutscht unter die linke.
+  lv_obj_t* sy = setCat_[kSetGeraet];
+  setBox(sy, 16, 0, 568, 660);
   const uint32_t n = lv_obj_get_child_count(sy);
   for (uint32_t i = 0; i < n; ++i) {
     lv_obj_t* c = lv_obj_get_child(sy, i);
     const int32_t x = lv_obj_get_style_x(c, LV_PART_MAIN);
-    if (x >= 380) setBox(c, x - 376, lv_obj_get_style_y(c, LV_PART_MAIN) + 445);
+    if (x >= 380) setBox(c, x - 376, lv_obj_get_style_y(c, LV_PART_MAIN) + 262);
   }
 }
 
@@ -834,6 +839,9 @@ void KnausUi::buildHomePortrait(lv_obj_t* page) {
   };
   temperatur(x1, "Innen 1", &hsInside_, &coInside_);
   coInsideRh_ = mkLabel(hsInside_, "", 0, 68, MUTED, &uiFont14);
+  coHoehe_ = mkLabel(klima, "", KB - 44 - 8 - 190, 27, MUTED, &uiFont14);
+  lv_obj_set_width(coHoehe_, 190);
+  lv_obj_set_style_text_align(coHoehe_, LV_TEXT_ALIGN_RIGHT, 0);
   temperatur(x2, deviceAwningLabel() ? "Vorzelt" : "Innen 2", &hsAwning_, &coAwning_);
   temperatur(x3, "Au\xC3\x9F" "en", &hsOutside_, &coOutside_);
 
@@ -933,6 +941,9 @@ void KnausUi::buildHome(lv_obj_t* page) {
   };
   temperature(20, "Innen 1", &hsInside_, &coInside_);
   coInsideRh_ = mkLabel(hsInside_, "", 0, 70, MUTED, &uiFont14);
+  coHoehe_ = mkLabel(climate, "", 214, 27, MUTED, &uiFont14);
+  lv_obj_set_width(coHoehe_, 124);
+  lv_obj_set_style_text_align(coHoehe_, LV_TEXT_ALIGN_RIGHT, 0);
   temperature(145, deviceAwningLabel() ? "Vorzelt" : "Innen 2", &hsAwning_, &coAwning_);
   temperature(270, "Au\xC3\x9F" "en", &hsOutside_, &coOutside_);
 
@@ -1271,19 +1282,29 @@ void KnausUi::buildHistory(lv_obj_t* page) {
 }
 
 void KnausUi::buildSettings(lv_obj_t* page) {
-  // Aufgeraeumt in Untermenues: links die Kategorie-Leiste, rechts der jeweils
-  // sichtbare Inhaltscontainer. So bleibt jede Kategorie uebersichtlich und es
-  // ist Platz fuer das Auto-Abdunkel-Zeitfenster.
-  static const char* cats[kSetCats] = {"Anzeige", "Sensoren", "WLAN", "Energie", "System"};
-  lv_obj_t* side = panelT(page, 12, 8, 166, 503, "Bereiche");
+  // Aufgeraeumt wie auf dem Handy: eine Einstiegsliste, jede Zeile oeffnet eine
+  // Unterseite mit hoechstens fuenf Eintraegen; "< Zurueck" fuehrt zur Liste.
+  static const char* titles[kSetCats] = {"Helligkeit und Abdunkeln", "Sprache und Ausrichtung", "Sensoren",
+                                         "Zubeh\xC3\xB6r und Zuordnung", "WLAN", "Energie",
+                                         "Ger\xC3\xA4t und Diagnose", "Wartung"};
+  setHub_ = panelT(page, 101, 8, 644, 503, nullptr);
   for (int i = 0; i < kSetCats; ++i) {
-    setCatBtn_[i] = mkAction(side, cats[i], 12, 52 + i * 62, 142, 52, nullptr, onSettingsCat, this);
-    lv_obj_set_user_data(setCatBtn_[i], (void*)(intptr_t)i);
+    lv_obj_t* row = mkBox(setHub_, 12, 8 + i * 61, 620, 54, PANEL2, 14, LINE);
+    pressFeedback(row);
+    lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_user_data(row, (void*)(intptr_t)i);
+    lv_obj_add_event_cb(row, onSettingsCat, LV_EVENT_CLICKED, this);
+    mkLabel(row, titles[i], 18, 14, TXT, &uiFont18);
+    hubSt_[i] = mkLabel(row, "", 270, 18, MUTED, &uiFont14);
+    lv_obj_set_width(hubSt_[i], 290);
+    lv_obj_set_style_text_align(hubSt_[i], LV_TEXT_ALIGN_RIGHT, 0);
+    mkIcon(row, &icon_chevron, 620 - 40, 15, MUTED, 192);
   }
-  // Fuenf deckungsgleiche Inhalts-Panels; showSettingsCat blendet eines ein.
-  static const char* titles[kSetCats] = {"Anzeige & Helligkeit", "Sensoren",
-                                         "WLAN", "Energie", "System"};
-  for (int i = 0; i < kSetCats; ++i) setCat_[i] = panelT(page, 190, 8, 644, 503, titles[i]);
+  for (int i = 0; i < kSetCats; ++i) {
+    setCat_[i] = panelT(page, 101, 8, 644, 503, nullptr);
+    mkAction(setCat_[i], "< Zur\xC3\xBC" "ck", 10, 6, 150, 48, nullptr, onSettingsBack, this);
+    mkLabel(setCat_[i], titles[i], 178, 19, TXT, &uiFont18);
+  }
 
   // ---------- Kategorie 0: Anzeige & Helligkeit ----------
   lv_obj_t* a = setCat_[0];
@@ -1348,22 +1369,17 @@ void KnausUi::buildSettings(lv_obj_t* page) {
   dimNightDrop_ = mkDrop(a, 466, dy, 146, "10%\n20%\n30%\n40%\n50%\n60%",
                          (dimNightPct_ / 10) - 1, onAutoDimTime, this);
   showDimMode();
-  // Demo-Daten
-  mkLabel(a, "Demo-Daten", 16, 316, TXT, &uiFont16);
-  mkLabel(a, "Testwerte (BMS bleibt echt)", 16, 338, MUTED, &uiFont14);
-  demoSwitch_ = mkSwitch(a, 574, 318, demoOn_);
-  lv_obj_add_flag(demoSwitch_, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(demoSwitch_, onToggleDemo, LV_EVENT_CLICKED, this);
-  // Ausrichtung (Quer / Hochkant)
-  mkLabel(a, "Ausrichtung", 16, 392, TXT, &uiFont16);
-  mkLabel(a, "Wirkt nach dem Neustart des Displays", 16, 414, MUTED, &uiFont14);
-  addOrientRow(a, 16, 442, 612);
-  mkLabel(a, "Sprache", 16, 500, TXT, &uiFont16);
-  mkLabel(a, "Wirkt nach dem Neustart des Displays.", 16, 522, MUTED, &uiFont14);
-  addLangRow(a, 16, 550, 612, 0);
+  // ---------- Unterseite 1: Sprache und Ausrichtung ----------
+  lv_obj_t* sp = setCat_[1];
+  mkLabel(sp, "Ausrichtung", 16, 64, TXT, &uiFont16);
+  mkLabel(sp, "Wirkt nach dem Neustart des Displays", 16, 86, MUTED, &uiFont14);
+  addOrientRow(sp, 16, 114, 612);
+  mkLabel(sp, "Sprache", 16, 190, TXT, &uiFont16);
+  mkLabel(sp, "Wirkt nach dem Neustart des Displays.", 16, 212, MUTED, &uiFont14);
+  addLangRow(sp, 16, 240, 612, 0);
 
-  // ---------- Kategorie 1: Sensoren ----------
-  lv_obj_t* sc = setCat_[1];
+  // ---------- Unterseite 2: Sensoren ----------
+  lv_obj_t* sc = setCat_[2];
   static const char* snm[4] = {"Innen / BME280", "Au\xC3\x9F" "en / DS18B20", "Vorzelt / DS18B20", "Gas"};
   static const char* ssb[4] = {"I2C / Sensor ESP", "OneWire / Sensor ESP", "OneWire / Sensor ESP", "Waage, Mopeka oder Senso4s"};
   static const Module kSensorMod[4] = {Module::Inside, Module::Outside, Module::Awning, Module::Gas};
@@ -1384,24 +1400,25 @@ void KnausUi::buildSettings(lv_obj_t* page) {
   innenSub_ = mkLabel(sc, "", 16, 286, MUTED, &uiFont14);
   mkAction(sc, "Einstellen", 466, 262, 162, 48, nullptr, onInnenOpen, this);
   refreshInnenSub();
-  mkLabel(sc, "BLE Ger\xC3\xA4te", 16, 324, TXT, &uiFont16);
-  mkLabel(sc, "Sensor-Hub koppeln", 16, 346, MUTED, &uiFont14);
-  mkAction(sc, "Geraete suchen", 466, 322, 162, 48, nullptr, onScanBle, this);
-  // BMS und Victron haengen am Sensor-ESP, nicht am Display - die Suche laeuft
-  // dort. Bisher gab es das nur in der Weboberflaeche.
-  mkLabel(sc, "Batterie und Solar", 16, 384, TXT, &uiFont16);
-  mkLabel(sc, "JBD-BMS und Victron dem Sensor zuordnen", 16, 406, MUTED, &uiFont14);
-  mkAction(sc, "BMS suchen", 392, 382, 112, 48, nullptr, onPeriphBms, this);
-  mkAction(sc, "Victron", 516, 382, 112, 48, nullptr, onPeriphVictron, this);
-  // Fuehler und Waage: die DS18B20 sehen gleich aus, die Zuordnung haengt an
-  // der ROM-Adresse. Gleiche Zeilenform wie darueber, eine Reihe tiefer.
-  mkLabel(sc, "F\xC3\xBChler und Waage", 16, 444, TXT, &uiFont16);
-  mkLabel(sc, "DS18B20 zuordnen, Gas einrichten", 16, 466, MUTED, &uiFont14);
-  mkAction(sc, "Temperatur", 392, 442, 112, 48, nullptr, onRomOpen, this);
-  mkAction(sc, "Gas", 516, 442, 112, 48, nullptr, onGasOpen, this);
 
-  // ---------- Kategorie 2: WLAN ----------
-  lv_obj_t* w = setCat_[2];
+  // ---------- Unterseite 3: Zubehoer und Zuordnung ----------
+  lv_obj_t* zu = setCat_[3];
+  mkLabel(zu, "BLE Ger\xC3\xA4te", 16, 64, TXT, &uiFont16);
+  mkLabel(zu, "Sensor-Hub koppeln", 16, 86, MUTED, &uiFont14);
+  mkAction(zu, "Geraete suchen", 466, 62, 162, 48, nullptr, onScanBle, this);
+  // BMS und Victron haengen am Sensor-ESP, nicht am Display - die Suche laeuft dort.
+  mkLabel(zu, "Batterie und Solar", 16, 144, TXT, &uiFont16);
+  mkLabel(zu, "JBD-BMS und Victron dem Sensor zuordnen", 16, 166, MUTED, &uiFont14);
+  mkAction(zu, "BMS suchen", 392, 142, 112, 48, nullptr, onPeriphBms, this);
+  mkAction(zu, "Victron", 516, 142, 112, 48, nullptr, onPeriphVictron, this);
+  // Fuehler und Waage: die DS18B20 sehen gleich aus, die Zuordnung haengt an der ROM-Adresse.
+  mkLabel(zu, "F\xC3\xBChler und Waage", 16, 224, TXT, &uiFont16);
+  mkLabel(zu, "DS18B20 zuordnen, Gas einrichten", 16, 246, MUTED, &uiFont14);
+  mkAction(zu, "Temperatur", 392, 222, 112, 48, nullptr, onRomOpen, this);
+  mkAction(zu, "Gas", 516, 222, 112, 48, nullptr, onGasOpen, this);
+
+  // ---------- Unterseite 4: WLAN ----------
+  lv_obj_t* w = setCat_[4];
   mkLabel(w, "Eigener WLAN Access Point", 16, 56, TXT, &uiFont16);
   mkLabel(w, "SSID + Passwort \xC3\xA4nderbar", 16, 78, MUTED, &uiFont14);
   mkAction(w, "\xC3\x84ndern", 466, 54, 162, 48, nullptr, onApOpen, this);
@@ -1416,8 +1433,8 @@ void KnausUi::buildSettings(lv_obj_t* page) {
           16, 282, deviceWebPasswordSet() ? MUTED : AMBER, &uiFont14);
   mkAction(w, "Passwort", 466, 258, 162, 48, nullptr, onSecurityOpen, this);
 
-  // ---------- Kategorie 3: Energie ----------
-  lv_obj_t* e = setCat_[3];
+  // ---------- Unterseite 5: Energie ----------
+  lv_obj_t* e = setCat_[5];
   mkLabel(e, "Victron Priorit\xC3\xA4t", 16, 56, TXT, &uiFont16);
   mkLabel(e, "Quelle f\xC3\xBC" "r Solar-/Batteriewerte", 16, 78, MUTED, &uiFont14);
   static const char* vl[3] = {"Auto", "VE.Direct", "BLE"};
@@ -1437,70 +1454,85 @@ void KnausUi::buildSettings(lv_obj_t* page) {
   lv_obj_set_width(priceCurLbl_, 124); lv_obj_set_style_text_align(priceCurLbl_, LV_TEXT_ALIGN_RIGHT, 0);
   mkAction(e, "Strompreis \xC3\xA4ndern", 16, 356, 508, 48, nullptr, onPriceOpen, this);
 
-  // ---------- Kategorie 4: System (echte Diagnose) ----------
-  lv_obj_t* sy = setCat_[4];
+  // ---------- Unterseite 6: Geraet und Diagnose (nur Anzeige) ----------
+  lv_obj_t* sy = setCat_[kSetGeraet];
   // Linke Spalte: Display-ESP. Werte werden in refreshSystemInfo() gefuellt.
-  mkLabel(sy, "Display-ESP", 16, 48, CYAN, &uiFont18);
-  mkLabel(sy, "Temperatur", 16, 86, MUTED, &uiFont16);
-  sysTemp_ = mkLabel(sy, "--", 190, 86, TXT, &uiFont16);
-  mkLabel(sy, "CPU-Takt", 16, 120, MUTED, &uiFont16);
-  sysCpu_ = mkLabel(sy, "--", 190, 120, TXT, &uiFont16);
-  mkLabel(sy, "RAM frei", 16, 154, MUTED, &uiFont16);
-  sysRam_ = mkLabel(sy, "--", 190, 154, TXT, &uiFont16);
-  mkLabel(sy, "PSRAM frei", 16, 188, MUTED, &uiFont16);
-  sysPsram_ = mkLabel(sy, "--", 190, 188, TXT, &uiFont16);
-  mkLabel(sy, "Laufzeit", 16, 222, MUTED, &uiFont16);
-  sysUptime_ = mkLabel(sy, "--", 190, 222, TXT, &uiFont16);
-  mkLabel(sy, "WLAN", 16, 256, MUTED, &uiFont16);
-  sysWifi_ = mkLabel(sy, "--", 190, 256, TXT, &uiFont16);
-  mkAction(sy, "Assistent erneut starten", 16, 306, 340, 48, nullptr, onWizRestart, this);
-  mkLabel(sy, "L\xC3\xB6scht keine bestehenden Einstellungen", 16, 356, MUTED, &uiFont14);
+  mkLabel(sy, "Display-ESP", 16, 56, CYAN, &uiFont18);
+  mkLabel(sy, "Temperatur", 16, 94, MUTED, &uiFont16);
+  sysTemp_ = mkLabel(sy, "--", 190, 94, TXT, &uiFont16);
+  mkLabel(sy, "CPU-Takt", 16, 128, MUTED, &uiFont16);
+  sysCpu_ = mkLabel(sy, "--", 190, 128, TXT, &uiFont16);
+  mkLabel(sy, "RAM frei", 16, 162, MUTED, &uiFont16);
+  sysRam_ = mkLabel(sy, "--", 190, 162, TXT, &uiFont16);
+  mkLabel(sy, "PSRAM frei", 16, 196, MUTED, &uiFont16);
+  sysPsram_ = mkLabel(sy, "--", 190, 196, TXT, &uiFont16);
+  mkLabel(sy, "Laufzeit", 16, 230, MUTED, &uiFont16);
+  sysUptime_ = mkLabel(sy, "--", 190, 230, TXT, &uiFont16);
+  mkLabel(sy, "WLAN", 16, 264, MUTED, &uiFont16);
+  sysWifi_ = mkLabel(sy, "--", 190, 264, TXT, &uiFont16);
+  // Rechte Spalte: SD-Karte, Sensor-ESP, Firmware.
+  mkLabel(sy, "SD-Karte", 392, 56, CYAN, &uiFont18);
+  mkLabel(sy, "Speicher", 392, 92, MUTED, &uiFont16);
+  sysSd_ = mkLabel(sy, "--", 520, 92, TXT, &uiFont16);
+  mkLabel(sy, "Sensor-ESP", 392, 138, CYAN, &uiFont18);
+  mkLabel(sy, "Status", 392, 172, MUTED, &uiFont16);
+  sysSensorState_ = mkLabel(sy, "--", 520, 172, TXT, &uiFont16);
+  mkLabel(sy, "RAM frei", 392, 204, MUTED, &uiFont16);
+  sysSensorRam_ = mkLabel(sy, "--", 520, 204, TXT, &uiFont16);
+  mkLabel(sy, "Firmware", 392, 236, MUTED, &uiFont16);
+  sysSensorFw_ = mkLabel(sy, "--", 520, 236, TXT, &uiFont16);
+  mkLabel(sy, "Firmware Display", 392, 290, CYAN, &uiFont18);
+  mkLabel(sy, "Version", 392, 326, MUTED, &uiFont16);
+  sysDispFw_ = mkLabel(sy, "--", 520, 326, TXT, &uiFont16);
+
+  // ---------- Unterseite 7: Wartung ----------
+  lv_obj_t* wa = setCat_[7];
+  mkAction(wa, "Funkupdate 15 Min freigeben", 16, 64, 340, 48, nullptr, onArmOta, this);
+  mkLabel(wa, "Danach in /konfig hochladen", 16, 116, MUTED, &uiFont14);
+  mkAction(wa, "Assistent erneut starten", 16, 148, 340, 48, nullptr, onWizRestart, this);
+  mkLabel(wa, "L\xC3\xB6scht keine bestehenden Einstellungen", 16, 200, MUTED, &uiFont14);
+  mkAction(wa, "SD-Karte neu suchen", 16, 232, 340, 48, nullptr, onSdRescan, this);
+  mkLabel(wa, "Demo-Daten", 16, 308, TXT, &uiFont16);
+  mkLabel(wa, "Testwerte (BMS bleibt echt)", 16, 330, MUTED, &uiFont14);
+  demoSwitch_ = mkSwitch(wa, 574, 310, demoOn_);
+  lv_obj_add_flag(demoSwitch_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(demoSwitch_, onToggleDemo, LV_EVENT_CLICKED, this);
   // Rot abgesetzt: unwiderruflich, und die Rueckfrage kommt trotzdem noch.
   // Abstand zum Assistenten-Knopf bewusst gross, und JEDE Beschriftung steht
   // unter ihrem eigenen Knopf - sonst las sich "loescht keine bestehenden
   // Einstellungen" wie eine Zusage fuer das Zuruecksetzen.
   {
-    lv_obj_t* fr = mkAction(sy, "Werkseinstellungen", 16, 396, 220, 48, nullptr, onFactoryReset, this);
+    lv_obj_t* fr = mkAction(wa, "Werkseinstellungen", 16, 392, 220, 48, nullptr, onFactoryReset, this);
     lv_obj_set_style_bg_color(fr, lv_color_hex(DANGER), 0);
     lv_obj_set_style_bg_color(fr, lv_color_hex(DANGERP), LV_STATE_PRESSED);
     lv_obj_set_style_border_color(fr, lv_color_hex(REDC), 0);
   }
-  mkLabel(sy, "L\xC3\xB6scht ALLES auf beiden Ger\xC3\xA4ten", 16, 446, REDC, &uiFont14);
+  mkLabel(wa, "L\xC3\xB6scht ALLES auf beiden Ger\xC3\xA4ten", 16, 442, REDC, &uiFont14);
 
-  // Rechte Spalte: SD-Karte, Sensor-ESP, Firmware.
-  mkLabel(sy, "SD-Karte", 392, 48, CYAN, &uiFont18);
-  mkLabel(sy, "Speicher", 392, 84, MUTED, &uiFont16);
-  sysSd_ = mkLabel(sy, "--", 520, 84, TXT, &uiFont16);
-  mkAction(sy, "SD-Karte neu suchen", 392, 112, 236, 48, nullptr, onSdRescan, this);
-  mkLabel(sy, "Sensor-ESP", 392, 176, CYAN, &uiFont18);
-  mkLabel(sy, "Status", 392, 210, MUTED, &uiFont16);
-  sysSensorState_ = mkLabel(sy, "--", 520, 210, TXT, &uiFont16);
-  mkLabel(sy, "RAM frei", 392, 242, MUTED, &uiFont16);
-  sysSensorRam_ = mkLabel(sy, "--", 520, 242, TXT, &uiFont16);
-  mkLabel(sy, "Firmware", 392, 274, MUTED, &uiFont16);
-  sysSensorFw_ = mkLabel(sy, "--", 520, 274, TXT, &uiFont16);
-  mkLabel(sy, "Firmware Display", 392, 316, CYAN, &uiFont18);
-  mkLabel(sy, "Version", 392, 352, MUTED, &uiFont16);
-  sysDispFw_ = mkLabel(sy, "--", 520, 352, TXT, &uiFont16);
-  mkAction(sy, "Funkupdate 15 Min freigeben", 392, 396, 236, 48, nullptr, onArmOta, this);
-  mkLabel(sy, "Danach in /konfig hochladen", 392, 450, MUTED, &uiFont14);
-
-  showSettingsCat(0);
+  // Der Inhalt jeder Unterseite beginnt unter dem Kopf mit "< Zurueck" (6 bis 54);
+  // die Koordinaten oben sind ab y = 48 gerechnet, daher alles um 12 nach unten.
+  for (int i = 0; i < kSetCats; ++i) {
+    const uint32_t n = lv_obj_get_child_count(setCat_[i]);
+    for (uint32_t k = 2; k < n; ++k) {            // 0 = Zurueck-Knopf, 1 = Titel
+      lv_obj_t* c = lv_obj_get_child(setCat_[i], k);
+      lv_obj_set_y(c, lv_obj_get_style_y(c, LV_PART_MAIN) + 12);
+    }
+  }
+  showSettingsCat(-1);
   refreshSystemInfo();
 }
 
-// Untermenue-Kategorie einblenden (die anderen ausblenden) + Button hervorheben.
+// Unterseite einblenden (cat >= 0) oder die Einstiegsliste (cat = -1).
 void KnausUi::showSettingsCat(int cat) {
-  if (cat < 0 || cat >= kSetCats) return;
+  if (cat < -1 || cat >= kSetCats) return;
   setCatSel_ = cat;
-  for (int i = 0; i < kSetCats; ++i) {
+  if (setHub_) (cat < 0) ? lv_obj_remove_flag(setHub_, LV_OBJ_FLAG_HIDDEN) : lv_obj_add_flag(setHub_, LV_OBJ_FLAG_HIDDEN);
+  for (int i = 0; i < kSetCats; ++i)
     if (setCat_[i]) (i == cat) ? lv_obj_remove_flag(setCat_[i], LV_OBJ_FLAG_HIDDEN)
                                : lv_obj_add_flag(setCat_[i], LV_OBJ_FLAG_HIDDEN);
-    if (setCatBtn_[i])
-      lv_obj_set_style_bg_color(setCatBtn_[i], lv_color_hex(i == cat ? SELECTED : PANEL2), 0);
-  }
+  if (cat < 0) refreshHubStatus();
   // Vollflaechig neu zeichnen: verhindert Geister-/Strichartefakte, wenn die
-  // grossen, deckungsgleichen Kategorie-Panels umgeschaltet werden (Direct-Mode,
+  // grossen, deckungsgleichen Panels umgeschaltet werden (Direct-Mode,
   // 2 Framebuffer -> ganzen Screen invalidieren, damit beide Puffer aktualisiert).
   lv_obj_invalidate(lv_screen_active());
 }
@@ -1509,7 +1541,40 @@ void KnausUi::onSettingsCat(lv_event_t* e) {
   auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
   const int i = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e)));
   self->showSettingsCat(i);
-  if (i == 4) self->refreshSystemInfo();  // System-Werte sofort beim Oeffnen
+  if (i == kSetGeraet) self->refreshSystemInfo();  // System-Werte sofort beim Oeffnen
+}
+
+void KnausUi::onSettingsBack(lv_event_t* e) {
+  static_cast<KnausUi*>(lv_event_get_user_data(e))->showSettingsCat(-1);
+}
+
+// Zustandstext rechts in jeder Zeile der Einstiegsliste.
+void KnausUi::refreshHubStatus() {
+  if (!hubSt_[0]) return;
+  auto set = [&](int i, const char* t) {
+    if (!hubSt_[i]) return;
+    const char* c = lv_label_get_text(hubSt_[i]);
+    if (!c || strcmp(c, t) != 0) lv_label_set_text(hubSt_[i], t);
+  };
+  char b[96];
+  snprintf(b, sizeof(b), autoDimOn_ ? tr("%d %%, Abdunkeln an") : "%d %%", (int)brightnessPct_);
+  set(0, b);
+  static const char* ori[4] = {"Quer", "Hochkant 90\xC2\xB0", "Quer 180\xC2\xB0", "Hochkant 270\xC2\xB0"};
+  const int o = deviceSavedOrientation();
+  snprintf(b, sizeof(b), "%s, %s", i18nName((uint8_t)deviceLanguage()), tr(ori[(o >= 0 && o < 4) ? o : 0]));
+  set(1, b);
+  int n = deviceInnenModus() != 0 ? 1 : 0;
+  for (int i = 0; i < 4; ++i) if (sensorOn_[i]) ++n;
+  snprintf(b, sizeof(b), tr("%d aktiv"), n);
+  set(2, b);
+  set(3, tr("BLE, BMS, Victron, F\xC3\xBChler, Gas"));
+  set(4, tr("Eigenes Netz, externes Netz, Passwort"));
+  snprintf(b, sizeof(b), "%.2f EUR/kWh", (double)last_.energyPricePerKwh);
+  comma(b);
+  set(5, b);
+  snprintf(b, sizeof(b), "Cockpit %s", FIRMWARE_VERSION);
+  set(6, b);
+  set(7, tr("Update, Assistent, Zur\xC3\xBC" "cksetzen"));
 }
 
 // Echte Diagnose der System-Seite fuellen (nur wenn die Labels existieren).
@@ -1587,6 +1652,7 @@ void KnausUi::showPage(Page page) {
     else lv_obj_remove_flag(pageSubtitle_, LV_OBJ_FLAG_HIDDEN);
   }
   if (page == HISTORY) showHistory(histActive_);  // beim Aufruf frische Verlaufsdaten laden
+  if (page == SETTINGS) showSettingsCat(-1);      // Einstellungen beginnen immer bei der Liste
   for (uint8_t i = 0; i < PAGE_COUNT; ++i) {
     if (pages_[i]) (i == page) ? lv_obj_remove_flag(pages_[i], LV_OBJ_FLAG_HIDDEN)
                                : lv_obj_add_flag(pages_[i], LV_OBJ_FLAG_HIDDEN);
@@ -3540,6 +3606,7 @@ void KnausUi::onHoeheSave(lv_event_t* e) {
   const long m = strtol(v, &ende, 10);
   if (!v[0] || *ende || !deviceSetHoeheM((int)m)) { showToast("H\xC3\xB6he -400 bis 5000 Meter"); return; }
   showToast("H\xC3\xB6he gespeichert");
+  s->hoeheLesenAm_ = 0;
   s->openClimateModal();
 }
 
@@ -3547,6 +3614,7 @@ void KnausUi::onHoeheClear(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
   deviceSetHoeheM(wetter::kHoeheUnbekannt);
   showToast("H\xC3\xB6he gel\xC3\xB6" "scht");
+  s->hoeheLesenAm_ = 0;
   s->openClimateModal();
 }
 
@@ -4123,7 +4191,7 @@ void KnausUi::update(const Telemetry& t) {
     applyAutoDim();
   }
   // System-Diagnose nur auffrischen, wenn die Kategorie sichtbar ist (~2 s).
-  if (active_ == SETTINGS && setCatSel_ == 4 &&
+  if (active_ == SETTINGS && setCatSel_ == kSetGeraet &&
       (lastSysInfoMs_ == 0 || millis() - lastSysInfoMs_ > 2000)) {
     lastSysInfoMs_ = millis();
     refreshSystemInfo();
@@ -4168,6 +4236,14 @@ void KnausUi::update(const Telemetry& t) {
 
   // Callouts (ungueltig/offline -> "—")
   setNum(coInside_, "%.1f \xC2\xB0""C", gate(Module::Inside, t.insideC), "-- \xC2\xB0""C");
+  if (coHoehe_ && (hoeheLesenAm_ == 0 || millis() - hoeheLesenAm_ > 2000)) {   // Hoehe nur gelegentlich aus dem Speicher lesen
+    hoeheLesenAm_ = millis();
+    const int h = deviceHoeheM();
+    char hb[32] = "";
+    if (h != wetter::kHoeheUnbekannt) snprintf(hb, sizeof(hb), tr("H\xC3\xB6he ca. %d m"), h);
+    const char* ch = lv_label_get_text(coHoehe_);
+    if (!ch || strcmp(ch, hb) != 0) lv_label_set_text(coHoehe_, hb);
+  }
   if (coInsideRh_) {   // Luftfeuchte klein darunter; ohne Feuchtefuehler (BMP280) bleibt die Zeile leer
     char rh[24] = "";
     if (std::isfinite(gate(Module::Inside, t.insideC)) && std::isfinite(t.humidity))

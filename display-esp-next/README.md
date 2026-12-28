@@ -10,7 +10,7 @@ Zusammenspiel der Geräte beschreibt das [Handbuch](../docs/HANDBUCH.md), Hardwa
 ## Funktionen
 
 - **Gas-Quelle wählbar (1.42.0):** *Aus*, *Waage* (HX711) oder *Mopeka Pro* (Funk). Gewählt wird
-  unter Einstellungen → Sensoren → Gas; die Wahl bleibt gespeichert. Bei *Aus* verschwindet die
+  unter Einstellungen → Zubehör und Zuordnung → Gas; die Wahl bleibt gespeichert. Bei *Aus* verschwindet die
   Gas-Kachel. Die Kachel zeigt Prozent und Kilogramm; die Unterzeile nennt „Gas – Waage“ oder
   „Gas – Mopeka“ und wird bei niedrigem Füllstand rot, bei schwacher Sensorbatterie gelb.
   Antippen öffnet die Messwerte (Füllhöhe, Temperatur, Batterie, Qualität, Empfang, Alter).
@@ -54,7 +54,7 @@ Zusammenspiel der Geräte beschreibt das [Handbuch](../docs/HANDBUCH.md), Hardwa
   einem Neustart erhalten, der Verlauf selbst nicht). Nachfüllen oder Flaschentausch (Stand steigt um mehr
   als 0,5 kg) beginnt das Fenster neu. Bei *Gas aus* verschwindet die Flasche. Das Gas-Popup liegt neben der
   Navigation. Logik: [`GasVerbrauch.h`](include/GasVerbrauch.h), Hosttest `test_gasverbrauch`.
-- **Ausrichtung Quer / Hochkant (ab 1.43.0, vollständig ab 1.44.0):** Unter Setup → Anzeige & Helligkeit gibt es vier
+- **Ausrichtung Quer / Hochkant (ab 1.43.0, vollständig ab 1.44.0):** Unter Setup → Sprache und Ausrichtung gibt es vier
   Knöpfe: Quer, Hochkant 90°, Quer 180°, Hochkant 270°. Die Wahl gilt nach dem Neustart (der Treiber legt Puffer und
   Auflösung beim Start fest, der Neustart läuft von selbst). Quer bleibt der unveränderte, bewährte Weg.
   Bei Hochkant (600 × 1024) rendert LVGL in einen eigenen Puffer, der Treiber dreht die geänderten Bereiche in
@@ -65,7 +65,7 @@ Zusammenspiel der Geräte beschreibt das [Handbuch](../docs/HANDBUCH.md), Hardwa
 - **Empfangsbalken (1.44.0):** In den Listen der WLAN-Netze, der BLE-Geräte und der Peripherie steht statt der
   dBm-Zahl eine Anzeige mit vier Balken wie am Handy (ab −55 dBm vier, ab −67 drei, ab −78 zwei, ab −88 einer;
   bei einem Balken in Gelb). Auch im Gas-Detail zeigen vier Balken den Empfang, in den übrigen Texten (Systemstatus, Gas-Dialoge) steht statt der dBm-Zahl ein Wort (sehr gut, gut, mittel, schwach, kein Empfang). Die Weboberfläche zeigt dieselben Balken als Zeichen.
-- **Abdunkeln nach Sonnenstand (ab 1.45.0):** Unter Setup → Anzeige & Helligkeit wählt „Automatisch abdunkeln“ zwischen
+- **Abdunkeln nach Sonnenstand (ab 1.45.0):** Unter Setup → Helligkeit und Abdunkeln wählt „Automatisch abdunkeln“ zwischen
   *Feste Zeiten* (Start, Ende) und *Sonnenstand*. Der Sonnenstand wird aus Datum und Ort gerechnet
   ([`Sonnenstand.h`](include/Sonnenstand.h), vereinfachte NOAA-Formeln, ein bis zwei Minuten Abweichung), **ohne Internet**.
   Statt Koordinaten wählst du eine **Gegend** aus einer Liste (ab 1.45.1; 20 Einträge von Norddeutschland bis Südspanien,
@@ -154,7 +154,7 @@ Zusammenspiel der Geräte beschreibt das [Handbuch](../docs/HANDBUCH.md), Hardwa
   „WLAN“) und im Dialog „AP-Name / Passwort ändern“ an. Ein selbst gesetztes Passwort und der Wert aus `Secrets.h` gelten
   unverändert. Die Erzeugung liegt als reine Funktion in `include/ApPassword.h` (Test: `tests/host/test_appassword.cpp`).
 - **Sprachen Deutsch, English, Nederlands (ab 1.47.0):** Gewählt wird im Einrichtungsassistenten (Grundeinstellungen)
-  oder unter Setup → Anzeige & Helligkeit → Sprache sowie in der Weboberfläche (Karte „Display“). Die Wahl gilt nach
+  oder unter Setup → Sprache und Ausrichtung sowie in der Weboberfläche (Karte „Display“). Die Wahl gilt nach
   einem Neustart des Displays, der automatisch folgt. Der deutsche Text im Quelltext ist der Schlüssel; die
   Übersetzungen stehen in `i18n/*.py` und werden von `tools/make_i18n.py` in `src/I18nData.inc` und
   `src/WebI18nData.inc` erzeugt (die erzeugten Dateien sind eingecheckt, der Bau braucht kein Python). Fehlt eine

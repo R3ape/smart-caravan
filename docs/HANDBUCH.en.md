@@ -100,7 +100,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.18.0"]
-    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 1.57.0"]
+    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 1.58.0"]
     SD[("microSD<br/>measurement log")]
     BROWSER["Phone / laptop<br/>web interface"]
 
@@ -270,12 +270,26 @@ is read in single-shot mode every 10 seconds so that it does not heat itself.
 
 **On the display** (Cockpit, LVGL 9.5.0): six pages behind a fixed navigation:
 Overview · Leveling · Water & Gas · Energy · History · Setup. In landscape the navigation is on
-the left, in **portrait** (Setup → Display & brightness → Orientation) at the bottom.
+the left, in **portrait** (Setup → Language and orientation) at the bottom.
 The overview combines battery, water and gas, indoor climate and energy in four cards;
 for gas it shows kilograms in large type and the remaining range in days, calculated from the
 actual consumption of the last 24 hours. Missing values appear as dashes.
 Tapping the indoor climate card opens a **climate overview** with inside 1, inside 2 or awning, outside, humidity,
 dew point, air pressure and the condensation assessment; a button leads on to the history.
+
+The **settings** are organised like on a phone: a list with eight rows, each showing its current state on the
+right, and each opening a sub-page with only a few entries. "< Back" returns to the list; tapping "Setup" again does too.
+
+| Row | Content |
+|---|---|
+| Brightness and dimming | brightness, automatic dimming (fixed times or sun position, see the cockpit README) |
+| Language and orientation | language, landscape or portrait |
+| Sensors | switches for inside, outside, awning and gas; inside at the display |
+| Accessories and assignment | pair BLE devices, find BMS and Victron, assign temperature probes, set up gas |
+| Wi-Fi | own access point, external network, password |
+| Energy | Victron source, find Shelly, electricity price |
+| Device and diagnostics | readings of the display, SD card, sensor ESP and firmware (display only) |
+| Maintenance | allow radio update, restart the wizard, search for the SD card again, demo data, factory reset |
 
 Under Setup you can set, among other things, brightness and automatic night dimming
 (by a fixed time window or by the position of the sun, see the Cockpit README),
@@ -291,7 +305,7 @@ probes and electricity price. The step reached is saved, so a power cut does not
 are also usable in portrait.
 
 **Languages.** The whole display and the web interface are available in **German, English and Dutch**.
-You choose in the wizard, under Setup → Display & brightness → Language, or in the web interface
+You choose in the wizard, under Setup → Language and orientation, or in the web interface
 (card "Display"); the display then restarts by itself. Where a translation is missing, the German
 text stays. The display font only knows umlauts and ß, so the translations get by without ë, é and ï.
 
@@ -601,16 +615,16 @@ One after another in the wizard:
   ROM address, *not* on the order on the bus: that can change on restart and would swap the probes. "Assign probes"
   opens the dialog with the live reading next to each address: take one probe in your hand, the rising value is the
   one. The assignment is stored in the sensor's memory and survives restarts. The same dialog is available later under
-  Settings → Sensors.
+  Settings → Accessories and assignment.
 - **Shore power**: let it search for the Shelly automatically and enter the electricity price. You can change the price
   later under **Settings → Energy → Change electricity price** without repeating the wizard.
 
-Only under **Settings → Sensors** (not in the wizard):
+Only under **Settings → Accessories and assignment** (not in the wizard):
 
-- **Set up the Mopeka**: under Settings → Sensors → Gas choose the source *Mopeka*,
+- **Set up the Mopeka**: under Settings → Accessories and assignment → Gas choose the source *Mopeka*,
   tap "Choose sensor" and confirm the Mopeka from the list, enter bottle size or
   fill weight, then tap "Set as EMPTY now" with an empty bottle and "Set as FULL now" with a full one.
-- **Set up the Senso4s**: under Settings → Sensors → Gas choose the source *Senso4s*,
+- **Set up the Senso4s**: under Settings → Accessories and assignment → Gas choose the source *Senso4s*,
   tap "Choose sensor" and confirm the Senso4s from the list. The sensor sends level, battery and
   status itself in its advertisement (measured anew every 15 minutes); nothing has to be connected for that.
   "Read from sensor" fetches empty weight, gas capacity and usage from it, "Write to sensor" sets them
@@ -817,7 +831,7 @@ applies; otherwise the display generates its own on first start (see below).
 If a card drops out while running, the display tries to mount it again at growing intervals
 (5, 10, 20, 40, 80, 160 s, then every 5 minutes). If there is no card at start, it searches only briefly
 (in the first minute or so) and then stops, so the interface does not stutter. A card inserted later is found with
-**Settings → System → "Search for SD card again"** or after a restart. Everything else keeps running without a card.
+**Settings → Maintenance → "Search for SD card again"** or after a restart. Everything else keeps running without a card.
 
 ## Troubleshooting
 
@@ -964,6 +978,7 @@ The versions of the last days (details in the [Cockpit README](../display-esp-ne
 
 | Version | Content |
 |---|---|
+| Cockpit 1.58.0 | settings reorganised like on a phone (a list with eight rows and sub-pages, "< Back"); approximate altitude at the top right of the indoor climate card |
 | Cockpit 1.57.0 | weather trend from the air pressure in words, altitude above sea level can be set (sea-level pressure), humidity under inside 1 and per sensor in the climate overview, pressure in the data log (column `pressure_hpa`) |
 | Cockpit 1.56.0 | climate overview when tapping the indoor climate card (instead of going straight to the history); more compact sensors page, narrower factory-reset button; second indoor sensor (BME280/BMP280) on the display's I²C connector, selectable: sensor box only, average of both or display sensor only; the chip is detected automatically |
 | Cockpit 1.55.1 | without a microSD card the display used to search every ~12 seconds (freezing the interface for 1 to 2 seconds each time). It now searches only at start and briefly afterwards; new button "Search for SD card again" under Settings → System. If a running card drops out, the interval between attempts grows up to 5 minutes |

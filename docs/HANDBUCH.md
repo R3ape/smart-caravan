@@ -101,7 +101,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.18.0"]
-    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.57.0"]
+    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.58.0"]
     SD[("microSD<br/>Messwertprotokoll")]
     BROWSER["Handy / Notebook<br/>Weboberfläche"]
 
@@ -271,15 +271,29 @@ im Einzelmessbetrieb alle 10 Sekunden gelesen, damit er sich nicht selbst erwär
 
 **Am Display** (Cockpit, LVGL 9.5.0): sechs Seiten über eine feste Navigation —
 Übersicht · Ausrichten · Wasser & Gas · Energie · Verlauf · Setup. Im Querformat steht die
-Navigation links, im **Hochkantformat** (Setup → Anzeige & Helligkeit → Ausrichtung) unten.
+Navigation links, im **Hochkantformat** (Setup → Sprache und Ausrichtung) unten.
 Die Übersicht fasst Batterie, Wasser und Gas, Wohnklima und Energie in vier Karten zusammen;
 bei Gas zeigt sie Kilogramm groß und die Restreichweite in Tagen, berechnet aus dem
 tatsächlichen Verbrauch der letzten 24 Stunden. Fehlende Werte erscheinen als Striche.
 Ein Tipp auf die Wohnklima-Karte öffnet eine **Klima-Übersicht** mit Innen 1, Innen 2 oder Vorzelt, Außen, Luftfeuchte,
 Taupunkt und Luftdruck sowie der Kondensationsbewertung; von dort führt ein Knopf zum Verlauf.
 
-Unter Setup lassen sich unter anderem Helligkeit und automatische Nachtabdunkelung
-(nach festem Zeitfenster oder nach dem Sonnenstand, siehe Cockpit-README),
+Die **Einstellungen** sind wie auf dem Handy aufgebaut: eine Liste mit acht Zeilen, jede mit dem aktuellen Zustand
+rechts, und jede öffnet eine Unterseite mit wenigen Einträgen. „< Zurück“ führt zur Liste; ein erneuter Tipp auf
+„Setup“ ebenfalls.
+
+| Zeile | Inhalt |
+|---|---|
+| Helligkeit und Abdunkeln | Helligkeit, automatisches Abdunkeln (feste Zeiten oder Sonnenstand, siehe Cockpit-README) |
+| Sprache und Ausrichtung | Sprache, Quer- oder Hochkantformat |
+| Sensoren | Schalter für Innen, Außen, Vorzelt und Gas; Innen am Display |
+| Zubehör und Zuordnung | BLE-Geräte koppeln, BMS und Victron suchen, Temperaturfühler zuordnen, Gas einrichten |
+| WLAN | eigener Access Point, externes Netz, Passwort |
+| Energie | Victron-Quelle, Shelly suchen, Strompreis |
+| Gerät und Diagnose | Messwerte von Display, SD-Karte, Sensor-ESP und Firmware (nur Anzeige) |
+| Wartung | Funkupdate freigeben, Assistent erneut starten, SD-Karte neu suchen, Demo-Daten, Werkseinstellungen |
+
+Damit lassen sich unter anderem Helligkeit und automatische Nachtabdunkelung,
 Sensor-Module, BLE-Geräte, WLAN, Victron-Quelle und Shelly einstellen. „Wasser & Gas"
 kalibriert den Tank und richtet die Gasquelle ein; „Ausrichten" bietet Fahrzeugmaße,
 Einbaulage und Nullpunkt. Listen mit Funknetzen und Geräten zeigen den Empfang als vier
@@ -292,7 +306,7 @@ Tank, Wasserwaage, Temperaturfühler und Strompreis. Der erreichte Schritt wird 
 setzt also nicht zurück. Der Assistent und alle Dialoge sind auch im Hochkantformat nutzbar.
 
 **Sprachen.** Die gesamte Anzeige und die Weboberfläche gibt es auf **Deutsch, English und Nederlands**. Gewählt wird im
-Assistenten, unter Setup → Anzeige & Helligkeit → Sprache oder in der Weboberfläche (Karte „Display“); danach startet das
+Assistenten, unter Setup → Sprache und Ausrichtung oder in der Weboberfläche (Karte „Display“); danach startet das
 Display von selbst neu. Wo eine Übersetzung fehlt, bleibt der deutsche Text stehen. Die Schrift der Anzeige kennt nur
 Umlaute und ß, die Übersetzungen kommen deshalb ohne ë, é und ï aus.
 
@@ -606,17 +620,17 @@ Nacheinander im Assistenten:
   ROM-Adresse, *nicht* an der Reihenfolge am Bus: die kann sich beim Wiederanlauf ändern und würde die Fühler
   vertauschen. „Fühler zuordnen“ öffnet den Dialog mit dem laufenden Messwert zu jeder Adresse — einen Fühler in die
   Hand nehmen, der steigende Wert ist es. Die Zuordnung liegt im Sensorspeicher und übersteht Neustarts. Dieselbe Seite
-  gibt es später unter Einstellungen → Sensoren.
+  gibt es später unter Einstellungen → Zubehör und Zuordnung.
 - **Landstrom** — Shelly automatisch suchen lassen und den Strompreis eintragen. Den Preis kann man später unter
   **Einstellungen → Energie → Strompreis ändern** anpassen, ohne den Assistenten zu wiederholen.
 
-Nur unter **Einstellungen → Sensoren** (nicht im Assistenten):
+Nur unter **Einstellungen → Zubehör und Zuordnung** (nicht im Assistenten):
 
-- **Mopeka einrichten** — unter Einstellungen → Sensoren → Gas die Quelle *Mopeka* wählen,
+- **Mopeka einrichten** — unter Einstellungen → Zubehör und Zuordnung → Gas die Quelle *Mopeka* wählen,
   „Sensor wählen“ antippen und den Mopeka aus der Liste bestätigen, Flaschengröße oder
   Füllgewicht eintragen, dann bei leerer Flasche „Jetzt als LEER“ und bei voller „Jetzt als
   VOLL“ antippen.
-- **Senso4s einrichten** — unter Einstellungen → Sensoren → Gas die Quelle *Senso4s* wählen,
+- **Senso4s einrichten** — unter Einstellungen → Zubehör und Zuordnung → Gas die Quelle *Senso4s* wählen,
   „Sensor wählen“ antippen und den Senso4s aus der Liste bestätigen. Füllstand, Batterie und Zustand
   sendet der Sensor selbst im Rundruf (alle 15 Minuten neu gemessen); dafür muss nichts verbunden werden.
   Mit „Vom Sensor lesen“ holt man Leergewicht, Gasmenge und Nutzung aus ihm, mit „Auf Sensor schreiben“
@@ -824,7 +838,7 @@ andernfalls erzeugt das Display beim ersten Start ein eigenes (siehe unten).
 Fällt eine Karte im Betrieb aus, versucht das Display sie in wachsenden Abständen erneut
 einzubinden (5, 10, 20, 40, 80, 160 s, danach alle 5 Minuten). Ist beim Start gar keine Karte da, sucht es
 nur kurz (in der ersten gut einer Minute) und hört dann auf, damit die Oberfläche nicht ruckelt. Eine später
-eingesteckte Karte findet das Display mit **Einstellungen → System → „SD-Karte neu suchen“** oder nach einem Neustart.
+eingesteckte Karte findet das Display mit **Einstellungen → Wartung → „SD-Karte neu suchen“** oder nach einem Neustart.
 Ohne Karte läuft alles andere normal weiter.
 
 ## Fehlerdiagnose
@@ -973,6 +987,7 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](../display-esp-next/
 
 | Version | Inhalt |
 |---|---|
+| Cockpit 1.58.0 | Einstellungen neu geordnet wie auf dem Handy (Einstiegsliste mit acht Zeilen und Unterseiten, „< Zurück“); ungefähre Höhe oben rechts auf der Wohnklima-Karte |
 | Cockpit 1.57.0 | Wettertendenz aus dem Luftdruck in Worten, Höhe über Meer einstellbar (Druck auf Meereshöhe), Luftfeuchte unter Innen 1 und je Sensor in der Klima-Übersicht, Druck im Messwertprotokoll (Spalte `pressure_hpa`) |
 | Cockpit 1.56.0 | Klima-Übersicht beim Tipp auf die Wohnklima-Karte (statt direkt der Verlauf); Sensoren-Seite kompakter, Werkseinstellungen-Knopf schmaler; zweiter Innensensor (BME280/BMP280) am I²C-Anschluss des Displays, wählbar: nur Sensor-Box, Mittelwert beider oder nur Display-Sensor; Baustein wird selbst erkannt |
 | Cockpit 1.55.1 | Ohne microSD-Karte suchte das Display alle ~12 Sekunden (je 1 bis 2 Sekunden Stillstand der Oberfläche). Jetzt sucht es nur beim Start und kurz danach; neuer Knopf „SD-Karte neu suchen“ unter Einstellungen → System. Fällt eine laufende Karte aus, wächst der Abstand der Versuche bis 5 Minuten |

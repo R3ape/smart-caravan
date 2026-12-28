@@ -43,6 +43,8 @@ class KnausUi {
 
   // --- Uebersicht Live-Labels ---
   lv_obj_t* coInside_ = nullptr;
+  lv_obj_t* coHoehe_ = nullptr;      // "Hoehe ca. x m" oben rechts auf der Klima-Karte
+  uint32_t hoeheLesenAm_ = 0;
   lv_obj_t* coInsideRh_ = nullptr;   // Luftfeuchte unter Innen 1 auf der Klima-Karte
   lv_obj_t* climBoxRh_ = nullptr;    // Feuchte je Innensensor in der Klima-Uebersicht
   lv_obj_t* climDispRh_ = nullptr;
@@ -139,13 +141,17 @@ class KnausUi {
   void applyAutoDim();
   void shellyScanTick();         // Ergebnis der Shelly-Hintergrundsuche melden
   bool shellyScanWar_ = false;   // lief beim letzten Takt eine Suche?
-  // Settings-Untermenues: linke Kategorie-Leiste schaltet rechts einen von
-  // mehreren Inhaltscontainern sichtbar (setCat_).
-  static constexpr int kSetCats = 5;   // Anzeige/Sensoren/WLAN/Energie/System
+  // Einstellungen wie auf dem Handy: eine Einstiegsliste (setHub_), jede Zeile oeffnet
+  // eine Unterseite (setCat_). setCatSel_ = -1 zeigt die Liste.
+  static constexpr int kSetCats = 8;   // Helligkeit, Sprache, Sensoren, Zubehoer, WLAN, Energie, Geraet, Wartung
+  static constexpr int kSetGeraet = 6; // Unterseite mit der Systemdiagnose
+  lv_obj_t* setHub_ = nullptr;
   lv_obj_t* setCat_[kSetCats] = {};
-  lv_obj_t* setCatBtn_[kSetCats] = {};
-  int setCatSel_ = 0;
+  lv_obj_t* hubSt_[kSetCats] = {};     // Zustandstext rechts in jeder Zeile
+  int setCatSel_ = -1;
   void showSettingsCat(int cat);
+  void refreshHubStatus();
+  static void onSettingsBack(lv_event_t* e);
   // System-Untermenue: echte Diagnose (Chip-Temp, RAM/PSRAM, SD, Sensor, FW).
   // Werte werden aus update() aufgefrischt, solange die System-Kategorie sichtbar ist.
   lv_obj_t* sysTemp_ = nullptr;
