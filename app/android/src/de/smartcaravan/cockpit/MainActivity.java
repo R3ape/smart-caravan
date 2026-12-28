@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private ProgressBar busy;
     private TextView retryButton;
+    private TextView chooseButton;
     private LinearLayout bar;
     private View updateDot;
 
@@ -176,7 +177,9 @@ public class MainActivity extends Activity {
                     ? View.VISIBLE : View.GONE);
         }
         item.addView(symbol, new LinearLayout.LayoutParams(dp(32), dp(28)));
-        item.addView(Ui.text(this, label, 12, R.color.muted, true));
+        TextView caption = Ui.text(this, label, 12, R.color.muted, true);
+        caption.setGravity(Gravity.CENTER);
+        item.addView(caption);
         item.setContentDescription(label);
         item.setFocusable(true);
         item.setOnClickListener(v -> action.run());
@@ -211,7 +214,8 @@ public class MainActivity extends Activity {
 
         retryButton = Ui.button(this, "Erneut verbinden", true, v -> connect());
         overlay.addView(retryButton, Ui.wide(this, 32));
-        overlay.addView(Ui.button(this, "Anderes WLAN wählen", false, v -> showSetup()), Ui.wide(this, 8));
+        chooseButton = Ui.button(this, "Anderes WLAN wählen", false, v -> showSetup());
+        overlay.addView(chooseButton, Ui.wide(this, 8));
         overlay.addView(Ui.button(this, "WLAN-Einstellungen des Handys", false,
                 v -> startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS))), Ui.wide(this, 0));
         return overlay;
@@ -497,7 +501,12 @@ public class MainActivity extends Activity {
         statusTitle.setText(title);
         status.setText(text);
         busy.setVisibility(working ? View.VISIBLE : View.GONE);
-        retryButton.setVisibility(!working && prefs.contains("ssid") ? View.VISIBLE : View.GONE);
+        boolean known = prefs.contains("ssid");
+        retryButton.setVisibility(!working && known ? View.VISIBLE : View.GONE);
+        // Beim ersten Start ist die Auswahl die Hauptaktion.
+        chooseButton.setText(known ? "Anderes WLAN wählen" : "WLAN wählen");
+        chooseButton.setTextColor(getColor(known ? R.color.tint_text : android.R.color.white));
+        chooseButton.setBackground(Ui.pressable(this, known ? 0 : getColor(R.color.tint), 16));
         overlay.setVisibility(View.VISIBLE);
     }
 

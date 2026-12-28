@@ -1,5 +1,11 @@
 # Caravan Cockpit – Handy-App
 
+## 1.3.1 (Android)
+
+### Behoben
+- Die Beschriftungen der unteren Leiste stehen jetzt mittig unter den Symbolen.
+- Beim ersten Start gibt es einen deutlichen Knopf „WLAN wählen“.
+
 ## 1.3.0 (Android)
 
 **Installieren:** `CaravanCockpit-1.3.0.apk` aufs Handy laden, antippen und die Installation aus dieser
