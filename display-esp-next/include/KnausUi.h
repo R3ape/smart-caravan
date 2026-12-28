@@ -43,6 +43,9 @@ class KnausUi {
 
   // --- Uebersicht Live-Labels ---
   lv_obj_t* coInside_ = nullptr;
+  lv_obj_t* coInsideRh_ = nullptr;   // Luftfeuchte unter Innen 1 auf der Klima-Karte
+  lv_obj_t* climBoxRh_ = nullptr;    // Feuchte je Innensensor in der Klima-Uebersicht
+  lv_obj_t* climDispRh_ = nullptr;
   lv_obj_t* coAwning_ = nullptr;
   lv_obj_t* coOutside_ = nullptr;
   lv_obj_t* coWater_ = nullptr;
@@ -510,6 +513,37 @@ class KnausUi {
   static void onWizBright(lv_event_t* e);
   static void onWizRestart(lv_event_t* e);  // "Assistent erneut starten" (Settings)
   static void onArmOta(lv_event_t* e);
+  static void onSdRescan(lv_event_t* e);
+  // Zweiter Innensensor am Display: Untermenue unter Einstellungen -> Sensoren
+  void openInnenModal();
+  void refreshInnenModal(const Telemetry& t);
+  void refreshInnenSub();
+  static void onInnenOpen(lv_event_t* e);
+  static void onInnenSwitch(lv_event_t* e);
+  static void onInnenVar(lv_event_t* e);
+  bool innenOpen_ = false;
+  lv_obj_t* innenSub_ = nullptr;        // Statuszeile unter "Innen am Display" auf der Sensoren-Seite
+  lv_obj_t* innenSw_ = nullptr;
+  lv_obj_t* innenVarBtn_[2] = {};
+  lv_obj_t* innenStatus_ = nullptr;
+  lv_obj_t* innenNow_ = nullptr;
+  void openClimateModal();
+  void refreshClimateModal(const Telemetry& t);
+  static void onClimateHistory(lv_event_t* e);
+  bool climateOpen_ = false;
+  lv_obj_t* climVal_[7] = {};   // Innen 1, Innen 2/Vorzelt, Aussen, Feuchte, Taupunkt, Druck, Hinweis
+  lv_obj_t* climSrc_ = nullptr; // (unbenutzt, bleibt fuer die Zeile unter den Kacheln)
+  lv_obj_t* climBox_ = nullptr;     // Einzelanzeige Sensor-Box
+  lv_obj_t* climDispName_ = nullptr; // Name des Display-Sensors (mit Bausteintyp)
+  lv_obj_t* climDisp_ = nullptr;    // Einzelanzeige Display-Sensor
+  lv_obj_t* climPressName_ = nullptr;   // "Luftdruck" bzw. "Luftdruck (Meereshoehe)"
+  lv_obj_t* climWetter_ = nullptr;      // Wettertendenz in Worten
+  lv_obj_t* climWetterInfo_ = nullptr;  // Druckaenderung und Druck vor Ort
+  lv_obj_t* hoeheTA_ = nullptr;         // Eingabefeld im Hoehen-Dialog
+  void openHoeheModal();
+  static void onHoeheOpen(lv_event_t* e);
+  static void onHoeheSave(lv_event_t* e);
+  static void onHoeheClear(lv_event_t* e);
 
   // Vollbildanzeige "Funkupdate": ab der Freigabe bis zum Ergebnis
   void buildOtaOverlay(lv_obj_t* screen);

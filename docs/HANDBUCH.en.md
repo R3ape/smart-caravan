@@ -100,7 +100,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.18.0"]
-    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 1.55.0"]
+    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 1.57.0"]
     SD[("microSD<br/>measurement log")]
     BROWSER["Phone / laptop<br/>web interface"]
 
@@ -196,6 +196,7 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 |---|---|---|---|
 | BNO055 **or** BNO08x orientation sensor | sensor ESP | I²C, `0x28`/`0x29` or `0x4A`/`0x4B` | implemented; the chip is detected automatically at start |
 | BME280 **or** BMP280 climate sensor | sensor ESP | I²C, `0x76` or `0x77` | implemented; the chip is detected automatically at start. A BMP280 has **no humidity sensor** |
+| BME280 **or** BMP280 as a second indoor sensor | display | display I²C connector (SDA GPIO 8, SCL GPIO 9), `0x76` or `0x77` | implemented, **not yet tried on the device**; can be switched on and off under Settings → Sensors → "Inside at the display"; the chip is detected automatically, a BMP280 has no humidity sensor |
 | DS18B20 (2 units) | sensor ESP | OneWire, GPIO 27 | implemented, **tried on the device**; outside/awning assignment **on the display**, stored in the sensor's memory |
 | A02YYUW ultrasonic | sensor ESP | UART2, 9600 baud | implemented and in use on the device; the level is **not always detected correctly**, switching to a laser sensor is being considered |
 | JBD BMS | sensor ESP | BLE (client) | implemented |
@@ -212,13 +213,58 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 | Area | Values |
 |---|---|
 | Orientation | pitch and roll in degrees, ramp height in millimetres, vehicle dimensions |
-| Climate | indoor temperature, air pressure, outside temperature, awning temperature; humidity and from it the **dew point** only with a BME280 |
+| Climate | indoor temperature, air pressure, outside temperature, awning temperature; humidity and from it the **dew point** only with a BME280. Inside 1 can come from the sensor box, a sensor on the display or the average of both (see below) |
 | Water | level in litres and percent, measured distance in millimetres |
 | Battery | voltage, state of charge, current, power, temperature, cell voltage min/max/difference, cell count, charge cycles |
 | Solar | power, current, PV voltage, battery voltage, charge state of the controller |
 | Shore power | power, voltage, energy, cost today and since the start of the trip |
 | Gas | percent and kilograms; for the scale the raw value and calibration factor, for the Mopeka fill height, temperature, sensor battery, signal quality, reception and age, for the Senso4s level, sensor battery, status, warnings, reception and age (*only with the module enabled*) |
 | Diagnostics | free memory of both devices, firmware versions, connection drops |
+
+### Weather trend and altitude
+
+From the air pressure the **climate overview** (tap the indoor climate card) shows a weather trend in words:
+"The weather is likely to stay the same", "... improve", "... get worse" or "... get worse quickly".
+This is a **trend, not a forecast**. The display looks at how the pressure changed over the last three hours
+(a best-fit line through readings 10 minutes apart):
+
+| Pressure change in 3 hours | Display |
+|---|---|
+| between −1.5 and +1.5 hPa | stays the same |
+| +1.5 hPa or more | improves |
+| −1.5 hPa or more | gets worse |
+| −4 hPa or more | gets worse quickly (roughly: a change in the weather, wind) |
+
+The first statement appears about **one hour** after start; before that it says readings are still missing.
+The pressure values are in the data log (new column `pressure_hpa`). After a restart the display reloads the last
+hours from it **once the time is known** (Wi-Fi with internet). Without the time the measurement starts over after a restart.
+
+The trend is only meaningful at a **fixed location**. While driving, or when the altitude changes, the pressure changes
+without any weather; if it jumps by more than 6 hPa in 10 minutes, or more than an hour of readings is missing, the
+evaluation starts over.
+
+**Altitude and sea-level pressure:** A weather report gives the pressure converted to sea level, but a sensor measures it
+on site. Under **Climate → Set altitude** enter the altitude of your pitch in metres (from a map or a place name,
+−400 to 5000 m). The overview then shows the air pressure at sea level so you can compare it with the weather report.
+The altitude stays until you change it; enter it again when you move. The trend does not depend on the altitude.
+The sensors measure the absolute pressure only to about ±1 hPa, the change much more precisely.
+
+### Second indoor sensor on the display
+
+A BME280 or BMP280 can be connected to the display's free I²C connector (SDA GPIO 8, SCL GPIO 9). The display detects
+which chip it is. Under **Settings → Sensors → Inside at the display → Set up** you switch the sensor on or off, see whether and which chip was detected, and choose:
+
+| Choice | Inside 1 shows |
+|---|---|
+| Off (default) | only the sensor box's sensor; the display sensor is not read |
+| Average of both | the average; if one drops out, the other counts |
+| Display sensor only | the sensor on the display; if it drops out, "--" is shown (no silent replacement) |
+
+Humidity always belongs to the temperature of **its own** sensor. The dew point is therefore never calculated from
+one sensor's humidity and the other's temperature. If the chosen sensor has no humidity (BMP280), it comes from the
+other one. When you tap the inside tile with two sensors selected, both individual values appear below. Mount the
+display sensor with a little cable **away** from the display, whose waste heat would otherwise push the reading up. It
+is read in single-shot mode every 10 seconds so that it does not heat itself.
 
 ## Display and web interface
 
@@ -228,6 +274,8 @@ the left, in **portrait** (Setup → Display & brightness → Orientation) at th
 The overview combines battery, water and gas, indoor climate and energy in four cards;
 for gas it shows kilograms in large type and the remaining range in days, calculated from the
 actual consumption of the last 24 hours. Missing values appear as dashes.
+Tapping the indoor climate card opens a **climate overview** with inside 1, inside 2 or awning, outside, humidity,
+dew point, air pressure and the condensation assessment; a button leads on to the history.
 
 Under Setup you can set, among other things, brightness and automatic night dimming
 (by a fixed time window or by the position of the sun, see the Cockpit README),
@@ -766,8 +814,10 @@ applies; otherwise the display generates its own on first start (see below).
 | System events | `/logs/system/YYYY-MM-DD.log`, older files are cleaned up |
 | Metrics | `/api/system`: heap, uptime, frame counter, stack headroom, BLE drops |
 
-After a card error the display tries to mount the card again at growing intervals
-(5 s, 10 s, 20 s, 40 s, 80 s, then every 2 minutes) and keeps running without a card.
+If a card drops out while running, the display tries to mount it again at growing intervals
+(5, 10, 20, 40, 80, 160 s, then every 5 minutes). If there is no card at start, it searches only briefly
+(in the first minute or so) and then stops, so the interface does not stutter. A card inserted later is found with
+**Settings → System → "Search for SD card again"** or after a restart. Everything else keeps running without a card.
 
 ## Troubleshooting
 
@@ -914,6 +964,9 @@ The versions of the last days (details in the [Cockpit README](../display-esp-ne
 
 | Version | Content |
 |---|---|
+| Cockpit 1.57.0 | weather trend from the air pressure in words, altitude above sea level can be set (sea-level pressure), humidity under inside 1 and per sensor in the climate overview, pressure in the data log (column `pressure_hpa`) |
+| Cockpit 1.56.0 | climate overview when tapping the indoor climate card (instead of going straight to the history); more compact sensors page, narrower factory-reset button; second indoor sensor (BME280/BMP280) on the display's I²C connector, selectable: sensor box only, average of both or display sensor only; the chip is detected automatically |
+| Cockpit 1.55.1 | without a microSD card the display used to search every ~12 seconds (freezing the interface for 1 to 2 seconds each time). It now searches only at start and briefly afterwards; new button "Search for SD card again" under Settings → System. If a running card drops out, the interval between attempts grows up to 5 minutes |
 | Cockpit 1.55.0 | web interface in the new look: light and dark (follows the phone), glass header bar, round switches, buttons at least 48 pixels, press feedback; applies to configuration, level and login |
 | Cockpit 1.54.0 | interface in the new look (calm greys, clear accent colours, generous rounding, fine borders, press feedback); all buttons at least 48 pixels tall; wizard with its own "Temperature probes" step; electricity price can also be changed under Settings → Energy |
 | Cockpit 1.53.1 | the web interface sets the page's language attribute to match the chosen language |

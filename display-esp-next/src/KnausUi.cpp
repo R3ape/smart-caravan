@@ -833,6 +833,7 @@ void KnausUi::buildHomePortrait(lv_obj_t* page) {
     *halter = col;
   };
   temperatur(x1, "Innen 1", &hsInside_, &coInside_);
+  coInsideRh_ = mkLabel(hsInside_, "", 0, 68, MUTED, &uiFont14);
   temperatur(x2, deviceAwningLabel() ? "Vorzelt" : "Innen 2", &hsAwning_, &coAwning_);
   temperatur(x3, "Au\xC3\x9F" "en", &hsOutside_, &coOutside_);
 
@@ -931,6 +932,7 @@ void KnausUi::buildHome(lv_obj_t* page) {
     *holder = col;
   };
   temperature(20, "Innen 1", &hsInside_, &coInside_);
+  coInsideRh_ = mkLabel(hsInside_, "", 0, 70, MUTED, &uiFont14);
   temperature(145, deviceAwningLabel() ? "Vorzelt" : "Innen 2", &hsAwning_, &coAwning_);
   temperature(270, "Au\xC3\x9F" "en", &hsOutside_, &coOutside_);
 
@@ -1368,7 +1370,7 @@ void KnausUi::buildSettings(lv_obj_t* page) {
   { const uint16_t mask = deviceModulesMask();
     for (int i = 0; i < 4; ++i) sensorOn_[i] = moduleEnabled(mask, kSensorMod[i]); }
   for (int i = 0; i < 4; ++i) {
-    int32_t y = 56 + i * 62;
+    int32_t y = 56 + i * 52;
     mkLabel(sc, snm[i], 16, y, TXT, &uiFont16);
     mkLabel(sc, ssb[i], 16, y + 22, MUTED, &uiFont14);
     sensorSw_[i] = mkSwitch(sc, 574, y + 4, sensorOn_[i]);
@@ -1376,21 +1378,27 @@ void KnausUi::buildSettings(lv_obj_t* page) {
     lv_obj_set_user_data(sensorSw_[i], (void*)(intptr_t)i);
     lv_obj_add_event_cb(sensorSw_[i], onToggleSensor, LV_EVENT_CLICKED, this);
   }
-  mkLabel(sc, "BLE Ger\xC3\xA4te", 16, 322, TXT, &uiFont16);
-  mkLabel(sc, "Sensor-Hub koppeln", 16, 344, MUTED, &uiFont14);
-  mkAction(sc, "Geraete suchen", 466, 320, 162, 48, nullptr, onScanBle, this);
+  // Zweiter Innensensor (BME280/BMP280) am I2C-Anschluss des Displays: eigene Zeile,
+  // Einstellungen und Erkennungsstatus liegen im Untermenue.
+  mkLabel(sc, "Innen am Display (I2C)", 16, 264, TXT, &uiFont16);
+  innenSub_ = mkLabel(sc, "", 16, 286, MUTED, &uiFont14);
+  mkAction(sc, "Einstellen", 466, 262, 162, 48, nullptr, onInnenOpen, this);
+  refreshInnenSub();
+  mkLabel(sc, "BLE Ger\xC3\xA4te", 16, 324, TXT, &uiFont16);
+  mkLabel(sc, "Sensor-Hub koppeln", 16, 346, MUTED, &uiFont14);
+  mkAction(sc, "Geraete suchen", 466, 322, 162, 48, nullptr, onScanBle, this);
   // BMS und Victron haengen am Sensor-ESP, nicht am Display - die Suche laeuft
   // dort. Bisher gab es das nur in der Weboberflaeche.
-  mkLabel(sc, "Batterie und Solar", 16, 388, TXT, &uiFont16);
-  mkLabel(sc, "JBD-BMS und Victron dem Sensor zuordnen", 16, 410, MUTED, &uiFont14);
-  mkAction(sc, "BMS suchen", 392, 386, 112, 48, nullptr, onPeriphBms, this);
-  mkAction(sc, "Victron", 516, 386, 112, 48, nullptr, onPeriphVictron, this);
+  mkLabel(sc, "Batterie und Solar", 16, 384, TXT, &uiFont16);
+  mkLabel(sc, "JBD-BMS und Victron dem Sensor zuordnen", 16, 406, MUTED, &uiFont14);
+  mkAction(sc, "BMS suchen", 392, 382, 112, 48, nullptr, onPeriphBms, this);
+  mkAction(sc, "Victron", 516, 382, 112, 48, nullptr, onPeriphVictron, this);
   // Fuehler und Waage: die DS18B20 sehen gleich aus, die Zuordnung haengt an
   // der ROM-Adresse. Gleiche Zeilenform wie darueber, eine Reihe tiefer.
-  mkLabel(sc, "F\xC3\xBChler und Waage", 16, 450, TXT, &uiFont16);
-  mkLabel(sc, "DS18B20 zuordnen, Gas einrichten", 16, 472, MUTED, &uiFont14);
-  mkAction(sc, "Temperatur", 392, 448, 112, 48, nullptr, onRomOpen, this);
-  mkAction(sc, "Gas", 516, 448, 112, 48, nullptr, onGasOpen, this);
+  mkLabel(sc, "F\xC3\xBChler und Waage", 16, 444, TXT, &uiFont16);
+  mkLabel(sc, "DS18B20 zuordnen, Gas einrichten", 16, 466, MUTED, &uiFont14);
+  mkAction(sc, "Temperatur", 392, 442, 112, 48, nullptr, onRomOpen, this);
+  mkAction(sc, "Gas", 516, 442, 112, 48, nullptr, onGasOpen, this);
 
   // ---------- Kategorie 2: WLAN ----------
   lv_obj_t* w = setCat_[2];
@@ -1452,7 +1460,7 @@ void KnausUi::buildSettings(lv_obj_t* page) {
   // unter ihrem eigenen Knopf - sonst las sich "loescht keine bestehenden
   // Einstellungen" wie eine Zusage fuer das Zuruecksetzen.
   {
-    lv_obj_t* fr = mkAction(sy, "Werkseinstellungen", 16, 396, 340, 48, nullptr, onFactoryReset, this);
+    lv_obj_t* fr = mkAction(sy, "Werkseinstellungen", 16, 396, 220, 48, nullptr, onFactoryReset, this);
     lv_obj_set_style_bg_color(fr, lv_color_hex(DANGER), 0);
     lv_obj_set_style_bg_color(fr, lv_color_hex(DANGERP), LV_STATE_PRESSED);
     lv_obj_set_style_border_color(fr, lv_color_hex(REDC), 0);
@@ -1463,18 +1471,19 @@ void KnausUi::buildSettings(lv_obj_t* page) {
   mkLabel(sy, "SD-Karte", 392, 48, CYAN, &uiFont18);
   mkLabel(sy, "Speicher", 392, 84, MUTED, &uiFont16);
   sysSd_ = mkLabel(sy, "--", 520, 84, TXT, &uiFont16);
-  mkLabel(sy, "Sensor-ESP", 392, 124, CYAN, &uiFont18);
-  mkLabel(sy, "Status", 392, 158, MUTED, &uiFont16);
-  sysSensorState_ = mkLabel(sy, "--", 520, 158, TXT, &uiFont16);
-  mkLabel(sy, "RAM frei", 392, 190, MUTED, &uiFont16);
-  sysSensorRam_ = mkLabel(sy, "--", 520, 190, TXT, &uiFont16);
-  mkLabel(sy, "Firmware", 392, 222, MUTED, &uiFont16);
-  sysSensorFw_ = mkLabel(sy, "--", 520, 222, TXT, &uiFont16);
-  mkLabel(sy, "Firmware Display", 392, 264, CYAN, &uiFont18);
-  mkLabel(sy, "Version", 392, 300, MUTED, &uiFont16);
-  sysDispFw_ = mkLabel(sy, "--", 520, 300, TXT, &uiFont16);
-  mkAction(sy, "Funkupdate 15 Min freigeben", 392, 350, 236, 48, nullptr, onArmOta, this);
-  mkLabel(sy, "Danach Paket in /konfig hochladen", 392, 404, MUTED, &uiFont14);
+  mkAction(sy, "SD-Karte neu suchen", 392, 112, 236, 48, nullptr, onSdRescan, this);
+  mkLabel(sy, "Sensor-ESP", 392, 176, CYAN, &uiFont18);
+  mkLabel(sy, "Status", 392, 210, MUTED, &uiFont16);
+  sysSensorState_ = mkLabel(sy, "--", 520, 210, TXT, &uiFont16);
+  mkLabel(sy, "RAM frei", 392, 242, MUTED, &uiFont16);
+  sysSensorRam_ = mkLabel(sy, "--", 520, 242, TXT, &uiFont16);
+  mkLabel(sy, "Firmware", 392, 274, MUTED, &uiFont16);
+  sysSensorFw_ = mkLabel(sy, "--", 520, 274, TXT, &uiFont16);
+  mkLabel(sy, "Firmware Display", 392, 316, CYAN, &uiFont18);
+  mkLabel(sy, "Version", 392, 352, MUTED, &uiFont16);
+  sysDispFw_ = mkLabel(sy, "--", 520, 352, TXT, &uiFont16);
+  mkAction(sy, "Funkupdate 15 Min freigeben", 392, 396, 236, 48, nullptr, onArmOta, this);
+  mkLabel(sy, "Danach in /konfig hochladen", 392, 450, MUTED, &uiFont14);
 
   showSettingsCat(0);
   refreshSystemInfo();
@@ -1605,11 +1614,10 @@ void KnausUi::onNav(lv_event_t* e) {
 void KnausUi::onHotspot(lv_event_t* e) {
   auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
   const int code = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e)));
-  if (code == 200) {
-    self->histActive_ = 0;
-    self->showPage(HISTORY);
+  if (code == 200) {          // Wohnklima-Karte: erst die Uebersicht, der Verlauf ist ein Knopf darin
+    self->openClimateModal();
   } else if (code >= 100) {  // Detail-Toast (Temperatur inkl. Luftfeuchte)
-    char t[64];
+    char t[160];
     // Ein BMP280 hat keinen Feuchtefuehler; der Wert kommt dann als NAN an.
     // Ohne diese Unterscheidung stuende "nan % rF" auf dem Schirm.
     if (isfinite(self->last_.humidity))
@@ -1618,6 +1626,13 @@ void KnausUi::onHotspot(lv_event_t* e) {
     else
       snprintf(t, sizeof(t), tr("Innen %.1f \xC2\xB0""C (keine Luftfeuchte - BMP280)"),
                (double)self->last_.insideC);
+    // Sind zwei Sensoren gewaehlt, beide Einzelwerte dazu.
+    if (self->last_.innenModus != 0) {
+      char z[80];
+      snprintf(z, sizeof(z), tr("\nSensor-Box %.1f \xC2\xB0""C   Display %.1f \xC2\xB0""C"),
+               (double)self->last_.boxInsideC, (double)self->last_.dispInsideC);
+      strncat(t, z, sizeof(t) - strlen(t) - 1);
+    }
     comma(t);
     showToast(t);
   } else {
@@ -1654,6 +1669,12 @@ void KnausUi::closeModal() {
   gasTA_ = nullptr; gas11_ = gas5_ = nullptr;
   waterCalOpen_ = false; wCalCapTA_ = nullptr; wCalMeasLbl_ = nullptr;
   wCalEmptyLbl_ = nullptr; wCalFullLbl_ = nullptr;
+  climateOpen_ = false; climSrc_ = nullptr;
+  for (auto& l : climVal_) l = nullptr;
+  climBox_ = climDispName_ = climDisp_ = climBoxRh_ = climDispRh_ = nullptr;
+  climPressName_ = climWetter_ = climWetterInfo_ = hoeheTA_ = nullptr;
+  innenOpen_ = false; innenSw_ = innenStatus_ = innenNow_ = nullptr;
+  innenVarBtn_[0] = innenVarBtn_[1] = nullptr;
   // Fahrzeugmasse-Dialog-Zeiger invalidieren (lvlDimLbl_ liegt auf der Seite, bleibt).
   lvlWidthTA_ = nullptr; lvlLenTA_ = nullptr;
 }
@@ -3369,6 +3390,291 @@ void KnausUi::onApSave(lv_event_t* e) {
 // ---- Zugriffsschutz der Einstellungen (bewusst NUR hier, nicht ueber das Netz) ----
 void KnausUi::onSecurityOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openSecurityModal(); }
 
+// ---- Wohnklima-Uebersicht (Tipp auf die Klima-Karte der Startseite) ----
+void KnausUi::onClimateHistory(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  self->closeModal();
+  self->histActive_ = 0;
+  self->showPage(HISTORY);
+}
+
+void KnausUi::openClimateModal() {
+  closeModal();
+  lv_obj_t* screen = lv_screen_active();
+  modal_ = mkModal(screen);
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  lv_obj_t* p = mkBox(modal_, 112, 24, 800, 548, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Wohnklima", 24, 14, TXT, &uiFont24);
+  mkAction(p, "X", 736, 7, 48, 48, nullptr, onCloseModal, this);
+  const char* name[6] = {"Innen 1", deviceAwningLabel() ? "Vorzelt" : "Innen 2", "Au\xC3\x9F" "en",
+                         "Luftfeuchte", "Taupunkt", "Luftdruck"};
+  for (int i = 0; i < 6; ++i) {
+    const int32_t x = 24 + (i % 3) * 256, y = 70 + (i / 3) * 112;
+    lv_obj_t* nl = mkLabel(p, name[i], x, y, MUTED, &uiFont16);
+    if (i == 5) climPressName_ = nl;
+    climVal_[i] = mkLabel(p, "--", x, y + 32, TXT, &uiFont24);
+  }
+  // Dritte Reihe: die beiden Innensensoren einzeln, damit man sieht, was jeder misst.
+  mkLabel(p, "Sensor-Box", 24, 300, MUTED, &uiFont16);
+  climBox_ = mkLabel(p, "--", 24, 332, TXT, &uiFont24);
+  climDispName_ = mkLabel(p, "Display-Sensor", 280, 300, MUTED, &uiFont16);
+  climDisp_ = mkLabel(p, "--", 280, 332, TXT, &uiFont24);
+  climBoxRh_ = mkLabel(p, "", 24, 366, MUTED, &uiFont14);
+  climDispRh_ = mkLabel(p, "", 280, 366, MUTED, &uiFont14);
+  climVal_[6] = mkLabel(p, "", 24, 394, TXT, &uiFont16);
+  // Wettertendenz aus dem Luftdruck, in Worten. Eine Tendenz, keine Vorhersage.
+  climWetter_ = mkLabel(p, "", 24, 424, TXT, &uiFont16);
+  climWetterInfo_ = mkLabel(p, "", 24, 450, MUTED, &uiFont14);
+  mkAction(p, "Verlauf anzeigen", 24, 480, 260, 54, nullptr, onClimateHistory, this);
+  mkAction(p, "H\xC3\xB6he einstellen", 300, 480, 260, 54, nullptr, onHoeheOpen, this);
+  climateOpen_ = true;
+  refreshClimateModal(last_);
+}
+
+void KnausUi::refreshClimateModal(const Telemetry& t) {
+  if (!climVal_[0]) return;
+  const SystemStatusReport rep = computeSystemStatus(t, deviceModulesMask(), millis());
+  auto gueltig = [&](Module m) {
+    const ModState st = rep.modules[static_cast<int>(m)].state;
+    return st == ModState::Ok || st == ModState::Stale;
+  };
+  auto setT = [&](int i, const char* fmt, float v, bool ok, const char* leer) {
+    char b[40];
+    if (ok && std::isfinite(v)) snprintf(b, sizeof(b), fmt, (double)v); else snprintf(b, sizeof(b), "%s", leer);
+    comma(b);
+    const char* cur = lv_label_get_text(climVal_[i]);
+    if (!cur || strcmp(cur, b) != 0) lv_label_set_text(climVal_[i], b);
+  };
+  const bool innen = gueltig(Module::Inside);
+  setT(0, "%.1f \xC2\xB0""C", t.insideC, innen, "-- \xC2\xB0""C");
+  setT(1, "%.1f \xC2\xB0""C", t.awningC, gueltig(Module::Awning), "-- \xC2\xB0""C");
+  setT(2, "%.1f \xC2\xB0""C", t.outsideC, gueltig(Module::Outside), "-- \xC2\xB0""C");
+  setT(3, "%.0f %%", t.humidity, innen, "--");
+  const float ft = std::isfinite(t.feuchteTempC) ? t.feuchteTempC : t.insideC;
+  const feuchte::Lage l = feuchte::bewerten(ft, t.humidity, t.outsideC);
+  setT(4, "%.1f \xC2\xB0""C", std::isfinite(l.taupunkt) ? l.taupunkt : feuchte::taupunktC(ft, t.humidity), innen, "-- \xC2\xB0""C");
+  // Luftdruck: mit gesetzter Hoehe auf Meereshoehe umgerechnet, wie ihn der Wetterbericht nennt
+  const WetterInfo w = deviceWetter();
+  const bool msl = w.hoeheM != wetter::kHoeheUnbekannt && std::isfinite(w.meeresHPa);
+  setT(5, "%.0f hPa", msl ? w.meeresHPa : t.pressure, innen, "--");
+  if (climPressName_) {
+    const char* nm = msl ? tr("Luftdruck (Meeresh\xC3\xB6he)") : tr("Luftdruck");
+    const char* cn = lv_label_get_text(climPressName_);
+    if (!cn || strcmp(cn, nm) != 0) lv_label_set_text(climPressName_, nm);
+  }
+  // Die beiden Innensensoren einzeln. Die Sensor-Box zaehlt als messend, wenn ihr Modul
+  // antwortet; der Display-Sensor, wenn er gewaehlt und erkannt ist.
+  {
+    const bool boxOk = t.sensorOnline && (t.moduleOnline & BLE_ONLINE_BME280) != 0 && std::isfinite(t.boxInsideC);
+    char z[48];
+    if (boxOk) { snprintf(z, sizeof(z), "%.1f \xC2\xB0""C", (double)t.boxInsideC); comma(z); } else snprintf(z, sizeof(z), "-- \xC2\xB0""C");
+    lv_label_set_text(climBox_, z);
+    if (t.innenModus == 0) snprintf(z, sizeof(z), "%s", tr("aus"));
+    else if (t.dispInsideOk) { snprintf(z, sizeof(z), "%.1f \xC2\xB0""C", (double)t.dispInsideC); comma(z); }
+    else snprintf(z, sizeof(z), "-- \xC2\xB0""C");
+    lv_label_set_text(climDisp_, z);
+    char nm[48];
+    snprintf(nm, sizeof(nm), "%s%s", tr("Display-Sensor"),
+             t.innenModus == 0 || !t.dispInsideTyp ? "" : (t.dispInsideTyp == 2 ? " (BME280)" : " (BMP280)"));
+    lv_label_set_text(climDispName_, nm);
+    // Luftfeuchte jedes Sensors einzeln (der BMP280 hat keine)
+    char r1[40] = "", r2[40] = "";
+    if (boxOk && std::isfinite(t.boxHumidity)) snprintf(r1, sizeof(r1), tr("%.0f %% rF"), (double)t.boxHumidity);
+    if (t.innenModus != 0 && t.dispInsideOk) {
+      if (std::isfinite(t.dispHumidity)) snprintf(r2, sizeof(r2), tr("%.0f %% rF"), (double)t.dispHumidity);
+      else snprintf(r2, sizeof(r2), "%s", tr("keine Luftfeuchte"));
+    }
+    lv_label_set_text(climBoxRh_, r1);
+    lv_label_set_text(climDispRh_, r2);
+  }
+  const char* hinweis;
+  uint32_t farbe = TXT;
+  switch (l.stufe) {
+    case feuchte::Stufe::Akut:    hinweis = tr("Kondensation: Taupunkt an kalter Fl\xC3\xA4" "che erreicht"); farbe = REDC; break;
+    case feuchte::Stufe::Warnung: hinweis = tr("Kondensationsgefahr: wenig Reserve zum Taupunkt"); farbe = AMBER; break;
+    case feuchte::Stufe::Ok:      hinweis = tr("Kein Kondensationsrisiko"); farbe = GREEN; break;
+    default:                      hinweis = tr("Keine Luftfeuchte vorhanden, daher keine Kondensationsbewertung"); farbe = MUTED; break;
+  }
+  const char* cur = lv_label_get_text(climVal_[6]);
+  if (!cur || strcmp(cur, hinweis) != 0) lv_label_set_text(climVal_[6], hinweis);
+  lv_obj_set_style_text_color(climVal_[6], lv_color_hex(farbe), 0);
+
+  // Wettertendenz in Worten
+  if (climWetter_ && climWetterInfo_) {
+    const char* satz; uint32_t wf = TXT;
+    switch (static_cast<wetter::Tendenz>(w.tendenz)) {
+      case wetter::Tendenz::Gleich:             satz = tr("Voraussichtlich bleibt das Wetter gleich"); break;
+      case wetter::Tendenz::Besser:             satz = tr("Voraussichtlich wird das Wetter besser"); wf = GREEN; break;
+      case wetter::Tendenz::Schlechter:         satz = tr("Voraussichtlich wird das Wetter schlechter"); wf = AMBER; break;
+      case wetter::Tendenz::SchnellSchlechter:  satz = tr("Voraussichtlich wird das Wetter schnell schlechter"); wf = REDC; break;
+      default:
+        satz = std::isfinite(w.stationHPa) ? tr("Wettertendenz: noch zu wenig Messwerte (etwa 1 Stunde)")
+                                           : tr("Wettertendenz: kein Luftdruck vorhanden");
+        wf = MUTED; break;
+    }
+    const char* cw = lv_label_get_text(climWetter_);
+    if (!cw || strcmp(cw, satz) != 0) lv_label_set_text(climWetter_, satz);
+    lv_obj_set_style_text_color(climWetter_, lv_color_hex(wf), 0);
+    char info[160] = "";
+    if (std::isfinite(w.dp3) && std::isfinite(w.stationHPa))
+      snprintf(info, sizeof(info), tr("Druck\xC3\xA4nderung %+.1f hPa in 3 Stunden, gemessen \xC3\xBC" "ber %d Min., vor Ort %.0f hPa"),
+               (double)w.dp3, (int)(w.spanS / 60), (double)w.stationHPa);
+    else if (std::isfinite(w.stationHPa))
+      snprintf(info, sizeof(info), tr("Luftdruck vor Ort %.0f hPa"), (double)w.stationHPa);
+    comma(info);
+    const char* ci = lv_label_get_text(climWetterInfo_);
+    if (!ci || strcmp(ci, info) != 0) lv_label_set_text(climWetterInfo_, info);
+  }
+}
+
+// ---- Hoehe ueber Meer (fuer den Luftdruck auf Meereshoehe) ----
+void KnausUi::onHoeheOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openHoeheModal(); }
+
+void KnausUi::onHoeheSave(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  char v[12]; snprintf(v, sizeof(v), "%s", s->hoeheTA_ ? lv_textarea_get_text(s->hoeheTA_) : "");
+  char* ende = nullptr;
+  const long m = strtol(v, &ende, 10);
+  if (!v[0] || *ende || !deviceSetHoeheM((int)m)) { showToast("H\xC3\xB6he -400 bis 5000 Meter"); return; }
+  showToast("H\xC3\xB6he gespeichert");
+  s->openClimateModal();
+}
+
+void KnausUi::onHoeheClear(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  deviceSetHoeheM(wetter::kHoeheUnbekannt);
+  showToast("H\xC3\xB6he gel\xC3\xB6" "scht");
+  s->openClimateModal();
+}
+
+void KnausUi::openHoeheModal() {
+  closeModal();
+  lv_obj_t* screen = lv_screen_active();
+  modal_ = mkModal(screen);
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 190, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "H\xC3\xB6he \xC3\xBC" "ber Meer", 24, 14, TXT, &uiFont20);
+  mkAction(p, "X", 880, 7, 48, 48, nullptr, onCloseModal, this);
+  mkLabel(p, "H\xC3\xB6he in Metern", 24, 62, MUTED, &uiFont14);
+  hoeheTA_ = lv_textarea_create(p);
+  lv_textarea_set_one_line(hoeheTA_, true);
+  lv_textarea_set_accepted_chars(hoeheTA_, "-0123456789");
+  lv_textarea_set_max_length(hoeheTA_, 5);
+  const int h = deviceHoeheM();
+  char hb[12] = ""; if (h != wetter::kHoeheUnbekannt) snprintf(hb, sizeof(hb), "%d", h);
+  lv_textarea_set_text(hoeheTA_, hb);
+  lv_obj_set_pos(hoeheTA_, 24, 88); lv_obj_set_size(hoeheTA_, 220, 54);
+  lv_obj_set_style_text_font(hoeheTA_, &uiFont20, 0);
+  lv_obj_add_event_cb(hoeheTA_, onKbFocus, LV_EVENT_FOCUSED, this);
+  mkLabel(p, "Rechnet den Luftdruck auf Meeresh\xC3\xB6he um, wie ihn der Wetterbericht nennt.", 270, 80, MUTED, &uiFont14);
+  mkLabel(p, "Erlaubt sind -400 bis 5000 Meter", 270, 106, MUTED, &uiFont14);
+  mkAction(p, "H\xC3\xB6he l\xC3\xB6" "schen", 440, 118, 220, 54, nullptr, onHoeheClear, this);
+  mkAction(p, "Speichern", 700, 118, 200, 54, nullptr, onHoeheSave, this);
+  kb_ = lv_keyboard_create(modal_);
+  lv_keyboard_set_mode(kb_, LV_KEYBOARD_MODE_NUMBER);
+  lv_obj_set_size(kb_, 944, 300); lv_obj_align(kb_, LV_ALIGN_BOTTOM_MID, 0, -8);
+  lv_keyboard_set_textarea(kb_, hoeheTA_);
+}
+
+// ---- Untermenue "Innen am Display" ----
+// Kurzer Status unter der Zeile auf der Sensoren-Seite.
+void KnausUi::refreshInnenSub() {
+  if (!innenSub_) return;
+  const int m = deviceInnenModus();
+  const char* z = m == 1 ? tr("An: Mittelwert mit der Sensor-Box")
+                : m == 2 ? tr("An: nur der Sensor am Display")
+                         : tr("Aus");
+  lv_label_set_text(innenSub_, z);
+}
+
+void KnausUi::onInnenOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openInnenModal(); }
+
+void KnausUi::onInnenSwitch(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  deviceSetInnenAn(deviceInnenModus() == 0);
+  s->refreshInnenSub();
+  s->refreshInnenModal(s->last_);
+}
+
+void KnausUi::onInnenVar(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const int v = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e)));
+  deviceSetInnenModus(v);          // Variante 1 = Mittelwert, 2 = nur Display; schaltet den Sensor ein
+  s->refreshInnenSub();
+  s->refreshInnenModal(s->last_);
+}
+
+void KnausUi::openInnenModal() {
+  closeModal();
+  lv_obj_t* screen = lv_screen_active();
+  modal_ = mkModal(screen);
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  lv_obj_t* p = mkBox(modal_, 172, 60, 680, 440, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Innen am Display", 24, 16, TXT, &uiFont20);
+  mkAction(p, "X", 618, 9, 48, 48, nullptr, onCloseModal, this);
+  mkLabel(p, "BME280 oder BMP280 am I2C-Anschluss des Displays", 24, 58, MUTED, &uiFont14);
+  mkLabel(p, "Sensor am Display verwenden", 24, 100, TXT, &uiFont16);
+  innenSw_ = mkSwitch(p, 590, 100, deviceInnenModus() != 0);
+  lv_obj_add_flag(innenSw_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(innenSw_, onInnenSwitch, LV_EVENT_CLICKED, this);
+  innenStatus_ = mkLabel(p, "", 24, 140, CYAN, &uiFont14);
+  mkLabel(p, "Innen 1 zeigt", 24, 190, MUTED, &uiFont14);
+  const char* var[2] = {"Mittelwert beider", "Nur Display-Sensor"};
+  for (int i = 0; i < 2; ++i) {
+    innenVarBtn_[i] = mkAction(p, var[i], 24 + i * 316, 216, 304, 48, nullptr, onInnenVar, this);
+    lv_obj_set_user_data(innenVarBtn_[i], (void*)(intptr_t)(i + 1));
+  }
+  innenNow_ = mkLabel(p, "", 24, 292, TXT, &uiFont16);
+  mkLabel(p, "Ein Ausfall eines gew\xC3\xA4hlten Sensors wird nicht still ersetzt.", 24, 372, MUTED, &uiFont14);
+  innenOpen_ = true;
+  refreshInnenModal(last_);
+}
+
+void KnausUi::refreshInnenModal(const Telemetry& t) {
+  if (!innenOpen_ || !innenStatus_) return;
+  const int m = deviceInnenModus();
+  setSwitchState(innenSw_, m != 0);
+  for (int i = 0; i < 2; ++i)
+    if (innenVarBtn_[i]) {
+      const bool gewaehlt = (m == i + 1);
+      lv_obj_set_style_bg_color(innenVarBtn_[i], lv_color_hex(gewaehlt ? SELECTED : PANEL2), 0);
+      if (m == 0) lv_obj_add_state(innenVarBtn_[i], LV_STATE_DISABLED); else lv_obj_remove_state(innenVarBtn_[i], LV_STATE_DISABLED);
+    }
+  char b[160];
+  uint32_t farbe = CYAN;
+  if (m == 0) { snprintf(b, sizeof(b), "%s", tr("Aus: es wird nur der Sensor der Sensor-Box benutzt")); farbe = MUTED; }
+  else if (t.dispInsideTyp == 2)
+    snprintf(b, sizeof(b), tr("Erkannt: BME280 mit Luftfeuchte (Adresse 0x%02X)"), (unsigned)t.dispInsideAdr);
+  else if (t.dispInsideTyp == 1)
+    snprintf(b, sizeof(b), tr("Erkannt: BMP280 ohne Luftfeuchte (Adresse 0x%02X)"), (unsigned)t.dispInsideAdr);
+  else { snprintf(b, sizeof(b), "%s", tr("Kein Sensor gefunden: Kabel, Anschluss und Adresse 0x76 oder 0x77 pr\xC3\xBC" "fen")); farbe = AMBER; }
+  lv_label_set_text(innenStatus_, b);
+  lv_obj_set_style_text_color(innenStatus_, lv_color_hex(farbe), 0);
+  char z[160];
+  if (m == 0) z[0] = '\0';
+  else if (t.dispInsideOk && std::isfinite(t.humidity))
+    snprintf(z, sizeof(z), tr("Jetzt: Innen 1 %.1f \xC2\xB0""C, Display-Sensor %.1f \xC2\xB0""C"), (double)t.insideC, (double)t.dispInsideC);
+  else if (t.dispInsideOk)
+    snprintf(z, sizeof(z), tr("Jetzt: Innen 1 %.1f \xC2\xB0""C, Display-Sensor %.1f \xC2\xB0""C"), (double)t.insideC, (double)t.dispInsideC);
+  else snprintf(z, sizeof(z), "%s", tr("Display-Sensor liefert noch keine Werte"));
+  comma(z);
+  lv_label_set_text(innenNow_, z);
+}
+
+void KnausUi::onSdRescan(lv_event_t*) {
+  showToast(deviceRescanSd() ? "SD-Karte wird gesucht"
+                             : "SD-Karte ist schon bereit");
+}
+
 void KnausUi::onArmOta(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
   showToast(deviceArmFirmwareUpdate() ? "Funkupdate fuer 15 Minuten freigegeben"
@@ -3533,7 +3839,9 @@ static void textWennAnders(lv_obj_t* l, const char* s) {
 // weniger Wasser tragen als drinnen vorhanden ist, trocknet Lueften sicher.
 // Sonst bleibt nur entfeuchten oder heizen.
 void KnausUi::feuchteWarnung(const Telemetry& t) {
-  const feuchte::Lage l = feuchte::bewerten(t.insideC, t.humidity, t.outsideC);
+  // Feuchte gehoert zur Temperatur des Sensors, der sie gemessen hat (siehe Innen.h).
+  const feuchte::Lage l = feuchte::bewerten(std::isfinite(t.feuchteTempC) ? t.feuchteTempC : t.insideC,
+                                            t.humidity, t.outsideC);
 
   // Zustandswechsel hebt ein Wegklappen wieder auf: eine neue Lage soll der
   // Nutzer sehen, auch wenn er die vorige weggetippt hat.
@@ -3785,6 +4093,8 @@ void KnausUi::update(const Telemetry& t) {
   if (modal_ && wifiScanning_) pollWifiScan();  // WLAN-Scan-Modal aktualisieren
   // Wasser-Kalibrierung: aktuell gemessenen Abstand live anzeigen (auch wenn der
   // Dialog aus dem Wizard geoeffnet wurde -> vor dem Wizard-Early-Return).
+  if (modal_ && climateOpen_) refreshClimateModal(t);   // Wohnklima-Uebersicht live
+  if (modal_ && innenOpen_) refreshInnenModal(t);        // Innen am Display live
   if (modal_ && waterCalOpen_)
     wCalFmt(wCalMeasLbl_, "", (t.sensorOnline && !isnan(t.waterDistanceMm)) ? t.waterDistanceMm : NAN);
   // Waehrend der Wizard laeuft nur die Live-Status-Schritte auffrischen; die
@@ -3858,6 +4168,13 @@ void KnausUi::update(const Telemetry& t) {
 
   // Callouts (ungueltig/offline -> "—")
   setNum(coInside_, "%.1f \xC2\xB0""C", gate(Module::Inside, t.insideC), "-- \xC2\xB0""C");
+  if (coInsideRh_) {   // Luftfeuchte klein darunter; ohne Feuchtefuehler (BMP280) bleibt die Zeile leer
+    char rh[24] = "";
+    if (std::isfinite(gate(Module::Inside, t.insideC)) && std::isfinite(t.humidity))
+      snprintf(rh, sizeof(rh), tr("%.0f %% rF"), (double)t.humidity);
+    const char* cur = lv_label_get_text(coInsideRh_);
+    if (!cur || strcmp(cur, rh) != 0) lv_label_set_text(coInsideRh_, rh);
+  }
   setNum(coAwning_, "%.1f \xC2\xB0""C", gate(Module::Awning, t.awningC), "-- \xC2\xB0""C");
   setNum(coOutside_, "%.1f \xC2\xB0""C", gate(Module::Outside, t.outsideC), "-- \xC2\xB0""C");
   setNum(coWater_, "%.0f L", gate(Module::Water, t.waterLiters), "-- L");

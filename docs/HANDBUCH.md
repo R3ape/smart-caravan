@@ -101,7 +101,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.18.0"]
-    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.55.0"]
+    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.57.0"]
     SD[("microSD<br/>Messwertprotokoll")]
     BROWSER["Handy / Notebook<br/>Weboberfläche"]
 
@@ -196,6 +196,7 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 |---|---|---|---|
 | BNO055 **oder** BNO08x Lagesensor | Sensor-ESP | I²C, `0x28`/`0x29` bzw. `0x4A`/`0x4B` | implementiert; der Baustein wird beim Start selbst erkannt |
 | BME280 **oder** BMP280 Klimasensor | Sensor-ESP | I²C, `0x76` oder `0x77` | implementiert; der Baustein wird beim Start selbst erkannt. Ein BMP280 hat **keinen Feuchtefühler** |
+| BME280 **oder** BMP280 als zweiter Innensensor | Display | I²C-Anschluss des Displays (SDA GPIO 8, SCL GPIO 9), `0x76` oder `0x77` | implementiert, **noch nicht am Gerät erprobt**; ein- und ausschaltbar unter Einstellungen → Sensoren → „Innen am Display“; der Baustein wird selbst erkannt, ein BMP280 hat keinen Feuchtefühler |
 | DS18B20 (2 Stück) | Sensor-ESP | OneWire, GPIO 27 | implementiert, **am Gerät erprobt**; Zuordnung Außen/zweiter Fühler **am Display**, im Sensorspeicher abgelegt; der zweite Fühler heißt wahlweise „Innen 2“ oder „Vorzelt“ |
 | A02YYUW Ultraschall | Sensor-ESP | UART2, 9600 Bd | implementiert und am Gerät in Betrieb; der Füllstand wird **nicht immer richtig erkannt**, ein Umbau auf einen Lasersensor wird erwogen |
 | JBD-BMS | Sensor-ESP | BLE (Client) | implementiert |
@@ -212,13 +213,59 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 | Bereich | Werte |
 |---|---|
 | Lage | Nick- und Rollwinkel in Grad, Auffahrhöhe in Millimetern, Fahrzeugmaße |
-| Klima | Innentemperatur, Luftdruck, Außentemperatur, Vorzelttemperatur; Luftfeuchte und daraus der **Taupunkt** nur mit einem BME280 |
+| Klima | Innentemperatur, Luftdruck, Außentemperatur, Vorzelttemperatur; Luftfeuchte und daraus der **Taupunkt** nur mit einem BME280. Innen 1 kann aus der Sensor-Box, einem Sensor am Display oder dem Mittelwert beider kommen (siehe unten) |
 | Wasser | Füllstand in Litern und Prozent, gemessener Abstand in Millimetern |
 | Batterie | Spannung, Ladezustand, Strom, Leistung, Temperatur, Zellspannung min/max/Differenz, Zellzahl, Ladezyklen |
 | Solar | Leistung, Strom, PV-Spannung, Batteriespannung, Ladezustand des Reglers |
 | Landstrom | Leistung, Spannung, Energie, Kosten heute und seit Reisebeginn |
 | Gas | Prozent und Kilogramm; bei der Waage der Rohwert und der Kalibrierfaktor, beim Mopeka Füllhöhe, Temperatur, Sensorbatterie, Signalqualität, Empfang und Alter, beim Senso4s Füllstand, Sensorbatterie, Zustand, Warnungen, Empfang und Alter — *nur bei aktiviertem Modul* |
 | Diagnose | freier Speicher beider Geräte, Firmwarestände, Verbindungsabbrüche |
+
+### Wettertendenz und Höhe
+
+Aus dem Luftdruck zeigt die **Klima-Übersicht** (Tipp auf die Wohnklima-Karte) eine Wettertendenz in Worten:
+„Voraussichtlich bleibt das Wetter gleich“, „… wird das Wetter besser“, „… schlechter“ oder „… schnell schlechter“.
+Das ist eine **Tendenz, keine Vorhersage**. Das Display wertet aus, wie sich der Druck in den letzten drei Stunden
+verändert hat (Ausgleichsgerade durch Werte im 10-Minuten-Abstand):
+
+| Druckänderung in 3 Stunden | Anzeige |
+|---|---|
+| zwischen −1,5 und +1,5 hPa | bleibt gleich |
+| ab +1,5 hPa | wird besser |
+| ab −1,5 hPa | wird schlechter |
+| ab −4 hPa | wird schnell schlechter (grob: Wetterumschwung, Wind) |
+
+Die erste Aussage kommt etwa **eine Stunde** nach dem Start; vorher steht dort, dass noch Messwerte fehlen.
+Die Druckwerte stehen im Messwertprotokoll (neue Spalte `pressure_hpa`). Nach einem Neustart lädt das Display die
+letzten Stunden daraus nach, **sobald die Uhrzeit bekannt ist** (WLAN mit Internet). Ohne Uhrzeit beginnt die
+Messung nach einem Neustart neu.
+
+Der Trend ist nur am **ruhenden Standort** aussagekräftig. Beim Fahren oder bei einem Höhenwechsel verändert sich
+der Druck ohne Wetter; springt er dabei um mehr als 6 hPa in 10 Minuten oder fehlen mehr als eine Stunde Messwerte,
+beginnt die Auswertung neu.
+
+**Höhe und Druck auf Meereshöhe:** Ein Wetterbericht nennt den Druck umgerechnet auf Meereshöhe, ein Sensor misst ihn
+aber am Standort. Unter **Wohnklima → Höhe einstellen** gibst du die Höhe deines Platzes in Metern ein (von einer Karte
+oder einer Ortsangabe, −400 bis 5000 m). Danach zeigt die Übersicht den Luftdruck auf Meereshöhe und du kannst ihn mit dem
+Wetterbericht vergleichen. Die Höhe gilt, bis du sie änderst; beim Platzwechsel neu eintragen. Die Tendenz hängt nicht von
+der Höhe ab. Die Sensoren messen den absoluten Druck nur auf etwa ±1 hPa genau, die Änderung aber deutlich genauer.
+
+### Zweiter Innensensor am Display
+
+Am freien I²C-Anschluss des Displays (SDA GPIO 8, SCL GPIO 9) kann ein BME280 oder BMP280 hängen. Welcher
+Baustein es ist, erkennt das Display selbst. Unter **Einstellungen → Sensoren → Innen am Display → Einstellen** schaltest du den Sensor ein oder aus, siehst, ob und welcher Baustein erkannt wurde, und wählst:
+
+| Wahl | Innen 1 zeigt |
+|---|---|
+| Aus (Standard) | nur den Sensor der Sensor-Box; der Display-Sensor wird nicht gelesen |
+| Mittelwert beider | den Mittelwert; fällt einer aus, gilt der andere |
+| Nur Display-Sensor | den Sensor am Display; fällt er aus, steht dort „--“ (kein stilles Ersetzen) |
+
+Die Luftfeuchte gehört immer zur Temperatur **ihres** Sensors. Der Taupunkt wird deshalb nie aus der Feuchte des
+einen und der Temperatur des anderen gerechnet. Hat der gewählte Sensor keine Feuchte (BMP280), kommt sie vom
+anderen. Tippst du auf die Innen-Kachel, stehen bei zwei Sensoren beide Einzelwerte darunter. Der Display-Sensor
+sitzt am besten mit etwas Kabel **abseits** des Displays, dessen Abwärme die Messung sonst nach oben treibt. Er wird
+im Einzelmessbetrieb alle 10 Sekunden gelesen, damit er sich nicht selbst erwärmt.
 
 ## Bedienoberfläche und Weboberfläche
 
@@ -228,6 +275,8 @@ Navigation links, im **Hochkantformat** (Setup → Anzeige & Helligkeit → Ausr
 Die Übersicht fasst Batterie, Wasser und Gas, Wohnklima und Energie in vier Karten zusammen;
 bei Gas zeigt sie Kilogramm groß und die Restreichweite in Tagen, berechnet aus dem
 tatsächlichen Verbrauch der letzten 24 Stunden. Fehlende Werte erscheinen als Striche.
+Ein Tipp auf die Wohnklima-Karte öffnet eine **Klima-Übersicht** mit Innen 1, Innen 2 oder Vorzelt, Außen, Luftfeuchte,
+Taupunkt und Luftdruck sowie der Kondensationsbewertung; von dort führt ein Knopf zum Verlauf.
 
 Unter Setup lassen sich unter anderem Helligkeit und automatische Nachtabdunkelung
 (nach festem Zeitfenster oder nach dem Sonnenstand, siehe Cockpit-README),
@@ -772,8 +821,11 @@ andernfalls erzeugt das Display beim ersten Start ein eigenes (siehe unten).
 | Systemereignisse | `/logs/system/JJJJ-MM-TT.log`, ältere Dateien werden aufgeräumt |
 | Kennzahlen | `/api/system` — Heap, Laufzeit, Bildzähler, Stapelreserven, BLE-Abbrüche |
 
-Bei einem Kartenfehler versucht das Display die Karte in wachsenden Abständen erneut
-einzubinden (5 s, 10 s, 20 s, 40 s, 80 s, dann alle 2 Minuten) und läuft ohne Karte weiter.
+Fällt eine Karte im Betrieb aus, versucht das Display sie in wachsenden Abständen erneut
+einzubinden (5, 10, 20, 40, 80, 160 s, danach alle 5 Minuten). Ist beim Start gar keine Karte da, sucht es
+nur kurz (in der ersten gut einer Minute) und hört dann auf, damit die Oberfläche nicht ruckelt. Eine später
+eingesteckte Karte findet das Display mit **Einstellungen → System → „SD-Karte neu suchen“** oder nach einem Neustart.
+Ohne Karte läuft alles andere normal weiter.
 
 ## Fehlerdiagnose
 
@@ -921,6 +973,9 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](../display-esp-next/
 
 | Version | Inhalt |
 |---|---|
+| Cockpit 1.57.0 | Wettertendenz aus dem Luftdruck in Worten, Höhe über Meer einstellbar (Druck auf Meereshöhe), Luftfeuchte unter Innen 1 und je Sensor in der Klima-Übersicht, Druck im Messwertprotokoll (Spalte `pressure_hpa`) |
+| Cockpit 1.56.0 | Klima-Übersicht beim Tipp auf die Wohnklima-Karte (statt direkt der Verlauf); Sensoren-Seite kompakter, Werkseinstellungen-Knopf schmaler; zweiter Innensensor (BME280/BMP280) am I²C-Anschluss des Displays, wählbar: nur Sensor-Box, Mittelwert beider oder nur Display-Sensor; Baustein wird selbst erkannt |
+| Cockpit 1.55.1 | Ohne microSD-Karte suchte das Display alle ~12 Sekunden (je 1 bis 2 Sekunden Stillstand der Oberfläche). Jetzt sucht es nur beim Start und kurz danach; neuer Knopf „SD-Karte neu suchen“ unter Einstellungen → System. Fällt eine laufende Karte aus, wächst der Abstand der Versuche bis 5 Minuten |
 | Cockpit 1.55.0 | Weboberfläche im neuen Look: hell und dunkel (folgt dem Handy), Glas-Kopfleiste, runde Schalter, Knöpfe mindestens 48 Pixel, Druckfeedback; gilt für Konfiguration, Wasserwaage und Anmeldung |
 | Cockpit 1.54.0 | Oberfläche im neuen Look (ruhige Grautöne, klare Akzentfarben, großzügige Rundungen, feine Ränder, Druckfeedback); alle Knöpfe mindestens 48 Pixel hoch; Assistent mit eigenem Schritt „Temperaturfühler“; Strompreis auch unter Einstellungen → Energie änderbar |
 | Cockpit 1.53.1 | Die Weboberfläche setzt das Sprachattribut der Seite passend zur gewählten Sprache |

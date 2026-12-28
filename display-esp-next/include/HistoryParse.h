@@ -8,8 +8,10 @@
 // gewuenschten Fensters (die meisten) kosten damit fast nichts.
 //
 // Format: uptime;epoch;gueltig;innen;aussen;vorzelt;nick;roll;wasserL;wasserProzent;
-//         batterieV;solarW;landstromW[;feuchte;taupunkt;batterieSoc]
-// Die letzten drei Felder sind angehaengt und koennen fehlen oder leer sein.
+//         batterieV;solarW;landstromW[;feuchte;taupunkt;batterieSoc;druck]
+// Die letzten vier Felder sind angehaengt und koennen fehlen oder leer sein. Sie werden nach
+// ihrer Stelle gelesen, nicht als "letztes Feld": sonst hielte eine Zeile mit Druckspalte den
+// Druck fuer den Akkustand. Der Druck ist der Wert vor Ort in hPa (nicht auf Meereshoehe).
 
 #include <cmath>
 #include <cstdlib>
@@ -24,6 +26,7 @@ struct Zeile {
   float inside = NAN, outside = NAN, awning = NAN, pitch = NAN, roll = NAN;
   float water = NAN, waterPct = NAN, batteryV = NAN, solar = NAN, shore = NAN;
   float batterySoc = NAN;
+  float pressure = NAN;     // hPa vor Ort
 };
 
 enum class Ergebnis : unsigned char {
@@ -59,15 +62,19 @@ inline Ergebnis lese(const char* s, long long von, long long bis, Zeile& z) {
       ++p;
     }
   }
-  // Angehaengte Felder: der Akkustand ist das letzte, wenn es mindestens 15
-  // Trennzeichen gibt (wie bisher: strrchr auf das letzte ';').
-  z.batterySoc = NAN;
-  int trenner = 12;   // bis hierher sind es 12 Trennzeichen gelesen
-  for (const char* q = p; *q; ++q) if (*q == ';') ++trenner;
-  if (trenner >= 15) {
-    const char* letztes = std::strrchr(p, ';');
-    if (letztes && letztes[1] && letztes[1] != '\r' && letztes[1] != '\n')
-      z.batterySoc = std::strtof(letztes + 1, nullptr);
+  // Angehaengte Felder nach Stelle: feuchte, taupunkt, batterieSoc, druck. Ein leeres
+  // Feld bleibt NAN. Feuchte und Taupunkt werden hier nicht gebraucht.
+  z.batterySoc = NAN; z.pressure = NAN;
+  int feld = 0;
+  while (*p == ';' && feld < 4) {
+    ++p;
+    const char* ende = p;
+    while (*ende && *ende != ';' && *ende != '\r' && *ende != '\n') ++ende;
+    if (ende != p) {
+      if (feld == 2) z.batterySoc = std::strtof(p, nullptr);
+      else if (feld == 3) z.pressure = std::strtof(p, nullptr);
+    }
+    p = ende; ++feld;
   }
   return Ergebnis::Ok;
 }

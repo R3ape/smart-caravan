@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include "Wetter.h"
 
 bool deviceSaveTank(float emptyMm, float fullMm, float capacityL);
 bool deviceSaveLevel(float lengthMm, float widthMm);
@@ -42,6 +43,24 @@ void deviceSetOrientation(int ausrichtung);
 int deviceLanguage();
 void deviceSetLanguage(int sprache);
 // Beschriftung des zweiten Temperaturfuehlers: 0 "Innen 2", 1 "Vorzelt" (gilt nach dem naechsten Neustart).
+// Innen 1: 0 = nur Sensor-Box, 1 = Mittelwert mit dem Sensor am Display, 2 = nur Display-Sensor.
+int deviceInnenModus();
+void deviceSetInnenModus(int modus);
+// Merkt sich die zuletzt gewaehlte Variante (1 Mittelwert, 2 nur Display), damit "Sensor ein" sie wiederherstellt.
+int deviceInnenVariante();
+// Wetter aus dem Luftdruck. Nur aus dem loop()-Task rufen (Verlauf liegt dort im RAM).
+struct WetterInfo {
+  float   stationHPa = NAN;   // Druck vor Ort (kann fehlen)
+  float   meeresHPa = NAN;    // Druck auf Meereshoehe, nur mit gesetzter Hoehe
+  int     hoeheM = wetter::kHoeheUnbekannt;   // nicht gesetzt
+  uint8_t tendenz = 0;        // wetter::Tendenz
+  float   dp3 = NAN;          // hPa je 3 Stunden
+  int32_t spanS = 0;          // so weit reicht die Messung zurueck
+};
+WetterInfo deviceWetter();
+int  deviceHoeheM();                 // wetter::kHoeheUnbekannt, wenn nicht gesetzt
+bool deviceSetHoeheM(int meter);     // kHoeheUnbekannt loescht; sonst -400 bis 5000
+void deviceSetInnenAn(bool an);
 int deviceAwningLabel();
 void deviceSetAwningLabel(int wahl);
 bool deviceGasSetBottle(float bottleTareKg, float capacityKg);  // Flaschen-Leergewicht + Kapazitaet
@@ -118,6 +137,8 @@ bool deviceSetWebPassword(const char* pass);
 bool deviceApActive();
 // Funkupdate nur nach lokaler Freigabe am Touchdisplay (15 Minuten, einmalig).
 bool deviceArmFirmwareUpdate();
+// SD-Karte neu suchen (Knopf in den Einstellungen). false: Karte schon online oder Display aus.
+bool deviceRescanSd();
 bool deviceFirmwareUpdateArmed();
 // Zustand des Funkupdates fuer die Vollbildanzeige. phase: 0 bereit, 1 Datei kommt,
 // 2 geprueft, 3 laeuft, 4 fertig, 5 Fehler. message ist eine Konstante.

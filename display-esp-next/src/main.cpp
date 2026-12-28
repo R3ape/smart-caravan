@@ -30,6 +30,8 @@
 #include "SystemStatus.h"
 #include "Telemetry.h"
 #include "Feuchte.h"
+#include "Innen.h"
+#include "InnenSensor.h"
 #include "GasProfil.h"
 #include "GasLeser.h"
 #include "Version.h"
@@ -37,6 +39,7 @@
 #include "ConfigWebPage.h"
 #include "OtaFormat.h"
 #include "HistoryParse.h"
+#include "Wetter.h"
 #include "VanArt.h"
 #include <sys/time.h>
 
@@ -424,6 +427,79 @@ void publishTelemetry(const Telemetry& value) {
   portENTER_CRITICAL(&telemetryMux); telemetry = value; portEXIT_CRITICAL(&telemetryMux);
 }
 
+// --- Innen 1 aus Sensor-Box und/oder Sensor am Display ---------------------
+// Wahl in den Einstellungen (innen::Modus), im NVS unter "innenMod". Der Sensor am
+// Display wird nur gelesen, wenn er gewaehlt ist (Bus in Ruhe lassen).
+static int g_innenModus = -1;
+int deviceInnenModus() {
+  if (g_innenModus < 0) {
+    const int m = prefInt("innenMod", innen::SensorBox);
+    g_innenModus = (m >= 0 && m < innen::ModusAnzahl) ? m : innen::SensorBox;
+  }
+  return g_innenModus;
+}
+static InnenSensor g_innenSensor;
+static portMUX_TYPE g_innenMux = portMUX_INITIALIZER_UNLOCKED;
+static innen::Quelle g_dispQuelle;
+static uint8_t g_dispTyp = 0, g_dispAdr = 0;
+static uint32_t g_innenAnwendenAt = 0;
+
+// Ergebnis nach der gewaehlten Regel in die Telemetrie schreiben. Bei "Sensor-Box"
+// bleibt alles wie vor dem Einbau: die Rohwerte der Box gelten unveraendert.
+static void innenAnwenden(Telemetry& n) {
+  const int modus = deviceInnenModus();
+  innen::Quelle disp; uint8_t typ, adr;
+  portENTER_CRITICAL(&g_innenMux); disp = g_dispQuelle; typ = g_dispTyp; adr = g_dispAdr; portEXIT_CRITICAL(&g_innenMux);
+  n.innenModus = static_cast<uint8_t>(modus);
+  n.dispInsideC = disp.tempC; n.dispHumidity = disp.feuchte; n.dispPressure = disp.druckHPa;
+  n.dispInsideOk = modus != innen::SensorBox && innen::tempOk(disp);
+  n.dispInsideTyp = modus != innen::SensorBox ? typ : 0;
+  n.dispInsideAdr = modus != innen::SensorBox ? adr : 0;
+  if (modus == innen::SensorBox) {
+    n.insideC = n.boxInsideC; n.humidity = n.boxHumidity; n.pressure = n.boxPressure;
+    n.feuchteTempC = NAN;
+    return;
+  }
+  innen::Quelle box;
+  box.gueltig = n.sensorOnline && (n.moduleOnline & BLE_ONLINE_BME280) != 0
+                && moduleEnabled(deviceModulesMask(), Module::Inside);
+  box.tempC = n.boxInsideC; box.feuchte = n.boxHumidity; box.druckHPa = n.boxPressure;
+  const innen::Ergebnis e = innen::mischen(static_cast<uint8_t>(modus), box, disp);
+  n.insideC = e.tempC; n.humidity = e.feuchte; n.pressure = e.druckHPa; n.feuchteTempC = e.feuchteTempC;
+}
+
+int deviceInnenVariante() {
+  const int m = deviceInnenModus();
+  if (m != innen::SensorBox) return m;
+  const int v = prefInt("innenVar", innen::Mittelwert);
+  return (v == innen::NurDisplay) ? innen::NurDisplay : innen::Mittelwert;
+}
+void deviceSetInnenAn(bool an) { deviceSetInnenModus(an ? deviceInnenVariante() : innen::SensorBox); }
+
+void deviceSetInnenModus(int modus) {
+  if (modus < 0 || modus >= innen::ModusAnzahl) return;
+  displayPrefs.putInt("innenMod", modus);
+  if (modus != innen::SensorBox) displayPrefs.putInt("innenVar", modus);
+  g_innenModus = modus;
+  g_innenAnwendenAt = 0;   // beim naechsten loop() sofort neu rechnen
+}
+
+// Aus loop() aufrufen. Fasst den I2C-Bus nur an, wenn der Display-Sensor gewaehlt ist.
+static void innenSensorTick() {
+  const uint32_t jetzt = millis();
+  const int modus = deviceInnenModus();
+  const bool neu = g_innenSensor.tick(jetzt, modus != innen::SensorBox);
+  innen::Quelle q;
+  q.gueltig = g_innenSensor.gueltig(jetzt);
+  if (q.gueltig) { q.tempC = g_innenSensor.tempC(); q.feuchte = g_innenSensor.feuchte(); q.druckHPa = g_innenSensor.druckHPa(); }
+  portENTER_CRITICAL(&g_innenMux); g_dispQuelle = q; g_dispTyp = static_cast<uint8_t>(g_innenSensor.typ()); g_dispAdr = g_innenSensor.adresse(); portEXIT_CRITICAL(&g_innenMux);
+  static int zuletzt = -1;
+  if (modus == innen::SensorBox && zuletzt == innen::SensorBox) return;   // nichts zu tun
+  if (!neu && zuletzt == modus && jetzt - g_innenAnwendenAt < 2000) return;
+  zuletzt = modus; g_innenAnwendenAt = jetzt;
+  Telemetry n = snapshotTelemetry(); innenAnwenden(n); publishTelemetry(n);
+}
+
 static void fuelleGasFelder(Telemetry& next, const BleGasReport& g) {
   next.gasReportKnown = true;
   next.gasSource = g.source;
@@ -471,6 +547,7 @@ void mergeBleTelemetry(const BleTelemetry& t) {
   next.pitchMm = t.pitchMm; next.rollMm = t.rollMm;
   next.rawPitchDeg = t.rawPitchDeg; next.rawRollDeg = t.rawRollDeg;
   next.vehicleLengthMm = t.vehicleLengthMm; next.vehicleWidthMm = t.vehicleWidthMm;
+  next.boxInsideC = t.insideC;
   next.insideC = t.insideC; next.outsideC = t.outsideC; next.awningC = t.awningC;
   next.waterLiters = t.waterLiters; next.waterPercent = t.waterPercent; next.waterDistanceMm = t.waterDistanceMm;
   next.batteryV = t.batteryV; next.batterySoc = t.batterySoc; next.batteryA = t.batteryA;
@@ -483,6 +560,7 @@ void mergeBleTelemetry(const BleTelemetry& t) {
   next.solarW = t.solarW; next.solarA = t.solarA; next.solarPvV = t.solarPvV; next.solarBattV = t.solarBattV;
   next.solarState = t.solarState;
   next.pitchDeg = t.pitchDeg; next.rollDeg = t.rollDeg;
+  next.boxHumidity = t.humidity; next.boxPressure = t.pressure;
   next.humidity = t.humidity; next.pressure = t.pressure;
   if (!g_gasLokal) {   // liest das Display selbst, gelten dessen Werte
     next.gasKnown = (t.flags & BLE_FLAG_GAS_KNOWN) != 0;
@@ -505,6 +583,7 @@ void mergeBleTelemetry(const BleTelemetry& t) {
   next.sensorFirmware[sizeof(next.sensorFirmware) - 1] = '\0';
   next.sensorHeapFreeKb = t.sensorFreeKb;  // Sensor-ESP RAM (Diagnose)
   // shoreCostToday wird ausschliesslich in updateShoreEnergy() gebildet.
+  innenAnwenden(next);   // Innen 1 nach der gewaehlten Regel (Sensor-Box / Display)
   publishTelemetry(next);
 }
 
@@ -860,6 +939,12 @@ String combinedTelemetryJson() {
   static const char* solarStates[] = {"Offline", "Bulk", "Absorption", "Float", "Aktiv"};
   doc["solar"]["state"] = solarStates[t.solarState < 5 ? t.solarState : 4];
   doc["climate"]["humidity"] = t.humidity; doc["climate"]["pressure"] = t.pressure;
+  doc["climate"]["inside_mode"] = t.innenModus;
+  { const WetterInfo w = deviceWetter();
+    if (w.hoeheM != wetter::kHoeheUnbekannt) { doc["climate"]["altitude_m"] = w.hoeheM; if (isfinite(w.meeresHPa)) doc["climate"]["pressure_sealevel"] = w.meeresHPa; }
+    doc["climate"]["weather_trend"] = w.tendenz;      // 0 unbekannt, 1 schnell schlechter, 2 schlechter, 3 gleich, 4 besser
+    if (isfinite(w.dp3)) doc["climate"]["pressure_change_3h"] = w.dp3; }
+  if (t.innenModus != 0) { doc["climate"]["inside_box"] = t.boxInsideC; doc["climate"]["inside_display"] = t.dispInsideC; }
   doc["level"]["pitch_deg"] = t.pitchDeg; doc["level"]["roll_deg"] = t.rollDeg;
   doc["gas"]["known"] = t.gasKnown; doc["gas"]["percent"] = t.gasPercent;
   doc["gas"]["kg_known"] = t.gasKgKnown; doc["gas"]["kg"] = t.gasKg;
@@ -2493,6 +2578,13 @@ uint32_t g_sdPlatzcheckAt = 0;                          // 0 = beim naechsten Ma
 
 uint32_t g_sdRetryAt = 0;  // Wiederanlauf auch nach fehlgeschlagenem Erst-Mount
 uint8_t g_sdFails = 0;
+// Lief die Karte seit dem Start noch nie, sucht das Geraet nur kurz (Start und die erste
+// Minute, weil manche Karten nach einem Warmstart langsam antworten) und gibt dann auf.
+// Jeder Versuch haelt die Oberflaeche 1-2 s an. Wieder gesucht wird erst auf Knopfdruck
+// (Einstellungen -> System -> SD-Karte neu suchen) oder nach einem Neustart.
+bool g_sdEverOnline = false;
+volatile bool g_sdGaveUp = false;
+constexpr uint8_t kSdMaxFailsNeverOnline = 5;   // Versuche nach 5, 10, 20, 40 s, dann Schluss
 
 void beginStorage() {
   // microSD ueber FSPI. Der Karten-CS liegt an der IO-Erweiterung (EXIO4), nicht an einem
@@ -2532,6 +2624,8 @@ void beginStorage() {
   }
   if (mounted) {
     sdOnline = true;
+    g_sdEverOnline = true;
+    g_sdGaveUp = false;
     g_sdFails = 0;
     g_sdRetryAt = 0;
     g_sdPlatzcheckAt = 0;   // Platz sofort neu messen, nicht erst in 5 Minuten
@@ -2543,7 +2637,11 @@ void beginStorage() {
     // Auch der erste Fehlversuch braucht einen geplanten Wiederanlauf. Bisher
     // wurde nur nach Schreibfehlern erneut versucht; ohne Mount gab es nie
     // einen Schreibversuch und die Karte blieb bis zum Neustart offline.
-    if (!g_sdRetryAt) { g_sdFails = 1; g_sdRetryAt = millis() + 5000; }
+    // Den Fehlerzaehler hier NICHT zuruecksetzen: sonst springt er nach jedem
+    // gescheiterten Versuch wieder auf 1, noteSdFailure() zaehlt auf 2, und das
+    // Geraet sucht ohne Karte dauerhaft alle ~12 s (je 1-2 s Stillstand der
+    // Oberflaeche). Gemessen am 2026-12-28.
+    if (!g_sdRetryAt) { if (g_sdFails == 0) g_sdFails = 1; g_sdRetryAt = millis() + 5000; }
     sysLog(LogLevel::Warn, "SD", "Keine Karte erkannt; neuer Versuch in 5 s");
   }
 }
@@ -2604,11 +2702,28 @@ void beginStorage();   // Vorwaertsdeklaration fuer den Wiederanlauf
 // werden. Die Anzeige fuehrt loop() anhand von sdOnline nach.
 void noteSdFailure(const char* grund) {
   sdOnline = false;
-  if (g_sdFails < 5) ++g_sdFails;
-  const uint32_t wartMs = 5000u << (g_sdFails - 1);      // 5,10,20,40,80 s
-  g_sdRetryAt = millis() + (wartMs > 120000u ? 120000u : wartMs);
+  if (g_sdFails < 7) ++g_sdFails;
+  const uint32_t wartMs = 5000u << (g_sdFails - 1);      // 5,10,20,40,80,160 s, dann 300 s
+  g_sdRetryAt = millis() + (wartMs > 300000u ? 300000u : wartMs);
+  if (!g_sdEverOnline && g_sdFails >= kSdMaxFailsNeverOnline) {
+    g_sdRetryAt = 0;          // keine weitere Suche von selbst
+    g_sdGaveUp = true;
+    sysLog(LogLevel::Info, "SD", "Keine Karte gefunden - Suche beendet (Knopf: SD-Karte neu suchen)");
+    return;
+  }
   sysLog(LogLevel::Warn, "SD", "Fehler (%s) - neuer Versuch in %lu s",
          grund, (unsigned long)((g_sdRetryAt - millis()) / 1000));
+}
+
+// Vom Knopf in den Einstellungen: die Suche von vorn beginnen (auch nach "aufgegeben").
+// Der Versuch selbst laeuft wie immer in loop().
+bool deviceRescanSd() {
+  if (!displayOnline || sdOnline) return false;
+  g_sdGaveUp = false;
+  g_sdFails = 0;
+  g_sdRetryAt = 0;
+  g_sdReinitPending = true;
+  return true;
 }
 
 void logTelemetry() {
@@ -2670,7 +2785,7 @@ void logTelemetry() {
   if (!file) { noteSdFailure("Datei nicht zu oeffnen"); return; }
   rotateCsvIfNeeded(file.size());
   if (file.size() == 0)
-    file.println("uptime_ms;epoch_s;valid;inside_c;outside_c;awning_c;pitch_mm;roll_mm;water_l;water_pct;battery_v;solar_w;shore_w;humidity_pct;dewpoint_c;battery_soc");
+    file.println("uptime_ms;epoch_s;valid;inside_c;outside_c;awning_c;pitch_mm;roll_mm;water_l;water_pct;battery_v;solar_w;shore_w;humidity_pct;dewpoint_c;battery_soc;pressure_hpa");
   // Reale Zeit mitschreiben, sobald NTP sie liefert (0 = nur Uptime bekannt),
   // dazu ein Gueltigkeitsfeld: sonst ist beim Auswerten nicht unterscheidbar,
   // ob ein Wert gemessen oder nur ein Vorgabewert war.
@@ -2681,8 +2796,8 @@ void logTelemetry() {
   // nachvollziehen, WARUM gewarnt wurde. Fehlt der Feuchtefuehler (BMP280),
   // bleiben beide Spalten leer statt "nan" - eine leere Zelle ist beim
   // Auswerten eindeutig, "nan" nicht.
-  const float taupunkt = feuchte::taupunktC(t.insideC, t.humidity);
-  char feuchteSp[24], taupunktSp[24], batterySp[24];
+  const float taupunkt = feuchte::taupunktC(isfinite(t.feuchteTempC) ? t.feuchteTempC : t.insideC, t.humidity);
+  char feuchteSp[24], taupunktSp[24], batterySp[24], druckSp[24];
   if (isfinite(t.humidity)) snprintf(feuchteSp, sizeof(feuchteSp), "%.1f", t.humidity);
   else                      feuchteSp[0] = '\0';
   if (isfinite(taupunkt))   snprintf(taupunktSp, sizeof(taupunktSp), "%.2f", taupunkt);
@@ -2690,6 +2805,11 @@ void logTelemetry() {
   if (t.batteryV > 1 && isfinite(t.batterySoc))
     snprintf(batterySp, sizeof(batterySp), "%.1f", t.batterySoc);
   else batterySp[0] = '\0';
+  // Druck vor Ort (nicht auf Meereshoehe), damit die Wettertendenz nach einem Neustart
+  // aus dem Protokoll weiterlaufen kann. Leer, wenn der Sensor keinen Druck liefert.
+  if (isfinite(t.pressure) && t.pressure > 300.0F && t.pressure < 1100.0F && (t.sensorOnline || t.dispInsideOk))
+    snprintf(druckSp, sizeof(druckSp), "%.1f", t.pressure);
+  else druckSp[0] = '\0';
   // ANGEHAENGT, nicht eingeschoben: deviceLoadHistory() liest die Zeile mit einem
   // festen sscanf-Format ueber 13 Felder. Neue Spalten in der MITTE wuerden alles
   // dahinter verschieben - die Feuchte stuende dann als Nickwinkel im Diagramm,
@@ -2700,10 +2820,10 @@ void logTelemetry() {
   // folgenden Float als %s-Zeiger lesen und loeste nach 30 s einen Absturz aus.
   char csvLine[320];
   const int lineLen = snprintf(csvLine, sizeof(csvLine),
-      "%lu;%lld;%d;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%s;%s;%s\n",
+      "%lu;%lld;%d;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%s;%s;%s;%s\n",
       millis(), epoch, gueltig, t.insideC, t.outsideC, t.awningC,
       t.pitchMm, t.rollMm, t.waterLiters, t.waterPercent, t.batteryV, t.solarW, t.shoreW,
-      feuchteSp, taupunktSp, batterySp);
+      feuchteSp, taupunktSp, batterySp, druckSp);
   const size_t geschrieben = lineLen > 0 && static_cast<size_t>(lineLen) < sizeof(csvLine)
       ? file.write(reinterpret_cast<const uint8_t*>(csvLine), static_cast<size_t>(lineLen))
       : 0;
@@ -2815,6 +2935,71 @@ bool deviceLoadHistory(HistoryData& out) {
   out.outsideMax = (outMin <= outMax) ? outMax : NAN;
   out.solarKwh = solarWh / 1000.0; out.shoreKwh = shoreWh / 1000.0; out.waterDelta = waterLast - waterFirst;
   return true;
+}
+
+// --- Wetter aus dem Luftdruck -----------------------------------------------
+// Der Verlauf liegt im RAM und wird nur im loop()-Task gefuettert und gelesen.
+// Nach einem Neustart wird er aus dem Protokoll nachgeladen (sobald die Uhr
+// stimmt), sonst gaebe es nach jedem Neustart drei Stunden lang keine Tendenz.
+static wetter::Druckverlauf g_druckVerlauf;
+static bool g_druckVorgeladen = false;
+static uint32_t g_wetterTickAt = 0;
+
+static void wetterVorladen(int32_t jetztS) {
+  const time_t jetzt = time(nullptr);
+  if (jetzt < 1700000000) return;
+  { SdLock sperre(300);
+    if (!sperre || !sdOnline) return;          // spaeter noch einmal versuchen
+    File f = SD.open("/logs/current.csv", FILE_READ);
+    if (f) {
+      const size_t TAIL = 60000;               // reicht fuer gut drei Stunden
+      const size_t sz = f.size();
+      if (sz > TAIL) f.seek(sz - TAIL);
+      f.readStringUntil('\n');                 // Kopfzeile bzw. angeschnittene Zeile
+      const long long von = (long long)jetzt - (wetter::Druckverlauf::kFensterS + 900), bis = (long long)jetzt + 60;
+      while (f.available()) {
+        const String line = f.readStringUntil('\n');
+        historyparse::Zeile z;
+        if (historyparse::lese(line.c_str(), von, bis, z) == historyparse::Ergebnis::Ok && std::isfinite(z.pressure))
+          g_druckVerlauf.add(jetztS - static_cast<int32_t>((long long)jetzt - z.epoch), z.pressure);
+      }
+      f.close();
+    }
+  }
+  g_druckVorgeladen = true;
+}
+
+// Aus loop() gerufen; arbeitet hoechstens alle 30 s.
+void wetterTick() {
+  const uint32_t nowMs = millis();
+  if (g_wetterTickAt && nowMs - g_wetterTickAt < 30000) return;
+  g_wetterTickAt = nowMs ? nowMs : 1;
+  const int32_t jetztS = static_cast<int32_t>(nowMs / 1000);
+  if (!g_druckVorgeladen) wetterVorladen(jetztS);
+  const Telemetry t = snapshotTelemetry();
+  if ((t.sensorOnline || t.dispInsideOk) && std::isfinite(t.pressure)) g_druckVerlauf.add(jetztS, t.pressure);
+}
+
+int deviceHoeheM() { return prefInt("hoeheM", wetter::kHoeheUnbekannt); }
+
+bool deviceSetHoeheM(int meter) {
+  if (meter == wetter::kHoeheUnbekannt) { displayPrefs.remove("hoeheM"); return true; }
+  if (meter < wetter::kHoeheMin || meter > wetter::kHoeheMax) return false;
+  displayPrefs.putInt("hoeheM", meter);
+  return true;
+}
+
+WetterInfo deviceWetter() {
+  WetterInfo w;
+  const Telemetry t = snapshotTelemetry();
+  w.hoeheM = deviceHoeheM();
+  if ((t.sensorOnline || t.dispInsideOk) && std::isfinite(t.pressure) && t.pressure > 300.0F && t.pressure < 1100.0F) {
+    w.stationHPa = t.pressure;
+    w.meeresHPa = wetter::meereshoehe(t.pressure, w.hoeheM);
+  }
+  const wetter::Ergebnis e = g_druckVerlauf.bewerte(static_cast<int32_t>(millis() / 1000));
+  w.tendenz = static_cast<uint8_t>(e.tendenz); w.dp3 = e.dp3; w.spanS = e.spanS;
+  return w;
 }
 
 // --- Verlauf (24 Stunden / 7 Tage) ------------------------------------------
@@ -3209,6 +3394,8 @@ void loop() {
   uint32_t startedAtUs = micros();
   if (displayOnline) board.service();
   recordMaxDuration(maxLvglUs, startedAtUs);
+  if (displayOnline) innenSensorTick();   // Innen-Sensor am Display (nur wenn gewaehlt)
+  wetterTick();                           // Druckverlauf fuer die Wettertendenz
 
   // Karte wieder anfahren, wenn der Sensortask es angefordert hat.
   // beginStorage() schaltet ueber den I2C-Portexpander, an dem auch der

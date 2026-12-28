@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 
 #include <stdint.h>
 
@@ -15,6 +16,15 @@ struct Telemetry {
   uint32_t lastSensorMs = 0;
   float pitchMm = 0, rollMm = 0, rawPitchDeg = 0, rawRollDeg = 0;
   float insideC = 0, outsideC = 0, awningC = 0;
+  // Innen 1 kann aus zwei Sensoren kommen (siehe Innen.h). insideC/humidity/pressure sind
+  // das ERGEBNIS nach der gewaehlten Regel; die Rohwerte stehen hier daneben.
+  float boxInsideC = NAN, boxHumidity = NAN, boxPressure = NAN;      // Sensor-Box
+  float dispInsideC = NAN, dispHumidity = NAN, dispPressure = NAN;   // Sensor am Display
+  bool dispInsideOk = false;       // Display-Sensor liefert aktuell brauchbare Werte
+  uint8_t dispInsideTyp = 0;       // 0 keiner, 1 BMP280, 2 BME280
+  uint8_t dispInsideAdr = 0;       // I2C-Adresse des erkannten Bausteins
+  uint8_t innenModus = 0;          // innen::Modus
+  float feuchteTempC = NAN;        // Temperatur des Sensors, der humidity gemessen hat (NAN = insideC)
   float waterLiters = 0, waterPercent = 0, waterDistanceMm = 0;
   float batteryV = 0, batterySoc = 0, batteryA = 0;
   float solarW = 0, shoreW = 0, shoreKwh = 0;

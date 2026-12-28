@@ -111,10 +111,20 @@ SystemStatusReport computeSystemStatus(const Telemetry& t, uint16_t enabledMask,
     const Module id = static_cast<Module>(i);
     ModuleStatus s{id, ModState::Disabled, Severity::Info, "Deaktiviert"};
 
-    if (moduleEnabled(enabledMask, id)) {
+    // Mit gewaehltem Display-Sensor zaehlt Innen 1 auch dann, wenn der Schalter fuer den
+    // Sensor der Sensor-Box aus ist.
+    if (moduleEnabled(enabledMask, id) || (id == Module::Inside && t.innenModus != 0)) {
       switch (id) {
         case Module::Inside:
-          s = evalSensorModule(id, r.link, online(t, BLE_ONLINE_BME280), tempValid(t.insideC), t.simulation); break;
+          if (t.innenModus == 2) {   // nur der Sensor am Display
+            s = t.dispInsideOk ? ModuleStatus{id, ModState::Ok, Severity::Ok, "OK (Display-Sensor)"}
+                               : ModuleStatus{id, ModState::Offline, Severity::Warning, "Display-Sensor antwortet nicht"};
+          } else {
+            s = evalSensorModule(id, r.link, online(t, BLE_ONLINE_BME280), tempValid(t.insideC), t.simulation);
+            if (t.innenModus == 1 && t.dispInsideOk && s.state != ModState::Ok && s.state != ModState::Stale)
+              s = {id, ModState::Ok, Severity::Ok, "OK (Display-Sensor)"};
+          }
+          break;
         case Module::Outside:
           s = evalSensorModule(id, r.link, online(t, BLE_ONLINE_DS18B20), tempValid(t.outsideC), t.simulation); break;
         case Module::Awning:

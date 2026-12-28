@@ -68,6 +68,8 @@ lauf test_shore
 lauf test_hist
 lauf test_scan
 lauf test_feuchte
+lauf test_innen
+lauf test_wetter
 lauf test_level_learning -I sensor-esp/include
 lauf test_mopeka -I sensor-esp/include
 lauf test_senso4s -I sensor-esp/include

@@ -15,13 +15,20 @@ static bool gleich(float a, float b) { return (std::isnan(a) && std::isnan(b)) |
 static bool referenz(const char* line, long long start, long long now, Zeile& z) {
   unsigned long uptime; long long epoch; int valid;
   float inside, outside, awning, pitch, roll, water, waterPct, batteryV, solar, shore;
-  const int n = sscanf(line, "%lu;%lld;%d;%f;%f;%f;%f;%f;%f;%f;%f;%f;%f",
+  int off = 0;
+  const int n = sscanf(line, "%lu;%lld;%d;%f;%f;%f;%f;%f;%f;%f;%f;%f;%f%n",
                        &uptime, &epoch, &valid, &inside, &outside, &awning,
-                       &pitch, &roll, &water, &waterPct, &batteryV, &solar, &shore);
+                       &pitch, &roll, &water, &waterPct, &batteryV, &solar, &shore, &off);
   if (n != 13 || !valid || epoch < start || epoch > now) return false;
-  float soc = NAN; int sep = 0;
-  for (const char* q = line; *q; ++q) if (*q == ';') ++sep;
-  if (sep >= 15) { const char* tail = strrchr(line, ';'); if (tail && tail[1] && tail[1] != '\r') soc = strtof(tail + 1, nullptr); }
+  // Angehaengte Felder nach Stelle: [0] Feuchte, [1] Taupunkt, [2] Akkustand, [3] Druck
+  float soc = NAN, druck = NAN;
+  { const char* q = line + off; int f = 0;
+    while (*q == ';' && f < 4) {
+      ++q; const char* e = q; while (*e && *e != ';' && *e != '\r' && *e != '\n') ++e;
+      if (e != q) { if (f == 2) soc = strtof(q, nullptr); if (f == 3) druck = strtof(q, nullptr); }
+      q = e; ++f;
+    } }
+  z.pressure = druck;
   z.uptime = uptime; z.epoch = epoch; z.gueltig = valid; z.inside = inside; z.outside = outside; z.awning = awning;
   z.pitch = pitch; z.roll = roll; z.water = water; z.waterPct = waterPct; z.batteryV = batteryV; z.solar = solar;
   z.shore = shore; z.batterySoc = soc;
@@ -38,7 +45,7 @@ static void vergleiche(const char* zeile, long long von, long long bis, const ch
       gleich(a.inside, b.inside) && gleich(a.outside, b.outside) && gleich(a.awning, b.awning) &&
       gleich(a.pitch, b.pitch) && gleich(a.roll, b.roll) && gleich(a.water, b.water) &&
       gleich(a.waterPct, b.waterPct) && gleich(a.batteryV, b.batteryV) && gleich(a.solar, b.solar) &&
-      gleich(a.shore, b.shore) && gleich(a.batterySoc, b.batterySoc);
+      gleich(a.shore, b.shore) && gleich(a.batterySoc, b.batterySoc) && gleich(a.pressure, b.pressure);
   if (!ok) { ++fehler; printf("  FEHLER: %s: Werte weichen ab bei \"%s\"\n", name, zeile); }
 }
 
@@ -60,6 +67,11 @@ int main() {
     ";;;;;",
     "1234;1750000000;1;21,40;12.30;18.00;1.20;-0.50;80.00;55.00;13.20;120.00;0.00",          // Komma statt Punkt
     "99999999;1750000123;1;-12.50;-20.00;5.00;0.00;0.00;0.00;0.00;12.00;0.00;2300.00;70.2;4.50;100.0",
+    // mit Druckspalte (17 Felder), auch mit leeren Feldern davor und dahinter
+    "1234;1750000000;1;21.40;12.30;18.00;1.20;-0.50;80.00;55.00;13.20;120.00;0.00;48.5;9.80;87.0;1013.2",
+    "1234;1750000000;1;21.40;12.30;18.00;1.20;-0.50;80.00;55.00;13.20;120.00;0.00;;;;1008.4\r",
+    "1234;1750000000;1;21.40;12.30;18.00;1.20;-0.50;80.00;55.00;13.20;120.00;0.00;48.5;9.80;87.0;",
+    "1234;1750000000;1;21.40;12.30;18.00;1.20;-0.50;80.00;55.00;13.20;120.00;0.00;48.5;9.80;;1005.0",
   };
   for (const char* f : faelle) vergleiche(f, von, bis, "Fall");
 
@@ -79,6 +91,13 @@ int main() {
   pruefe(gleich(z.batterySoc, 83.5f), "Akkustand gelesen");
   lese("1;150;1;1;1;1;1;1;1;1;1;1;1", 100, 200, z);
   pruefe(std::isnan(z.batterySoc), "kein Akkustand bei 13 Feldern");
+  pruefe(std::isnan(z.pressure), "kein Druck bei 13 Feldern");
+  // Mit Druckspalte: der Druck darf nicht fuer den Akkustand gehalten werden
+  lese("1;150;1;1;1;1;1;1;1;1;1;1;1;44.0;5.0;83.5;1012.5", 100, 200, z);
+  pruefe(gleich(z.batterySoc, 83.5f), "Akkustand bleibt bei 17 Feldern");
+  pruefe(gleich(z.pressure, 1012.5f), "Druck gelesen");
+  lese("1;150;1;1;1;1;1;1;1;1;1;1;1;44.0;5.0;83.5", 100, 200, z);
+  pruefe(std::isnan(z.pressure), "kein Druck bei 16 Feldern");
 
   // Zufallstest gegen die Referenz: viele Zeilen, auch mit eingestreuten Fehlern
   srand(12345);
@@ -93,6 +112,7 @@ int main() {
                   (rand() % 9000) / 100.0 - 30, (rand() % 400) / 100.0, (rand() % 400) / 100.0 - 2, (rand() % 10000) / 100.0,
                   (rand() % 10000) / 100.0, (rand() % 1500) / 100.0, (rand() % 40000) / 100.0, (rand() % 300000) / 100.0,
                   (rand() % 1000) / 10.0, (rand() % 3000) / 100.0, (rand() % 1000) / 10.0);
+    if (rand() % 2) { const size_t len = strlen(l); snprintf(l + len, sizeof l - len, ";%.1f", 950.0 + (rand() % 1000) / 10.0); }
     vergleiche(l, 1750000000, 1760000000, "Zufall");
   }
   if (fehler == 0) printf("  test_historyparse: alle Pruefungen bestanden\n");

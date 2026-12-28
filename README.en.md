@@ -17,7 +17,9 @@ when you set it up. No cloud, no internet, no account.
 - **Power and battery:** battery (JBD battery management), Victron solar charger (by Bluetooth or cable) and
   mains power through a Shelly plug.
 - **Water and climate:** fresh-water level, two temperature probes (for example inside and awning), humidity
-  and air pressure.
+  and air pressure. From the air pressure the display shows a **weather trend** in words ("The weather is likely
+  to improve / get worse") and, if you enter your altitude, the pressure at sea level as in the weather report.
+  A second climate sensor can be connected directly to the display for "inside".
 - **Levelling:** the display shows how much the caravan is tilted and by how many millimetres you have to raise
   which side.
 - **Warnings:** for example for condensation (dew), low gas level or a weak sensor battery.
@@ -74,6 +76,7 @@ Most of it runs on the real device. Some parts have not been tried yet or have k
 | Tilt and levelling, temperature and climate, battery (JBD), shore power (Shelly), history on the card, Wi-Fi and web interface, wireless update, pairing, languages, portrait and landscape, dimming by sun position | **Tried on the device** |
 | Gas with scale (HX711) | **Tried on the device** |
 | Fresh water (ultrasonic sensor) | **Works, with a limitation:** the level is not always detected correctly. Switching to a laser sensor is being considered |
+| Second climate sensor on the display, weather trend and altitude | **Not tested yet** (the screens work, but no sensor is connected to the display yet; the trend needs hours of readings) |
 | Gas with Mopeka sensor | **Tested on the device** (works). The measurement is accurate only to a few percent |
 | Gas with Senso4s sensor | **Not tested yet** (the sensor is still missing). The evaluation is checked on a computer, the radio connection not on the device |
 | Victron solar charger over Bluetooth | **Not tested yet** |

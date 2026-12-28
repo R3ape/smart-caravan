@@ -17,7 +17,9 @@ Temperatur und die Neigung beim Aufstellen. Ohne Cloud, ohne Internet, ohne Kont
 - **Strom und Batterie:** Batterie (JBD-Batteriemanagement), Solarregler von Victron (per Bluetooth oder Kabel)
   und Landstrom über einen Shelly-Zwischenstecker.
 - **Wasser und Klima:** Frischwasserstand, zwei Temperaturfühler (zum Beispiel innen und Vorzelt), Luftfeuchte
-  und Luftdruck.
+  und Luftdruck. Aus dem Luftdruck zeigt das Display eine **Wettertendenz** in Worten („Voraussichtlich wird das
+  Wetter besser / schlechter“) und, wenn du deine Höhe einträgst, den Druck auf Meereshöhe wie im Wetterbericht.
+  Für „innen“ lässt sich ein zweiter Klimasensor direkt am Display anschließen.
 - **Nivellieren:** Das Display zeigt, wie schief der Wohnwagen steht und wie viele Millimeter du an welcher Seite
   auffahren musst.
 - **Warnungen:** zum Beispiel bei Kondensation (Tauwasser), niedrigem Gasstand oder schwacher Sensorbatterie.
@@ -74,6 +76,7 @@ Das meiste läuft am echten Gerät. Einiges ist noch nicht ausprobiert oder hat 
 |---|---|
 | Neigung und Nivellieren, Temperatur und Klima, Batterie (JBD), Landstrom (Shelly), Verlauf auf der Karte, WLAN und Weboberfläche, Funkupdate, Kopplung, Sprachen, Hoch- und Querformat, Dimmen nach Sonnenstand | **Am Gerät erprobt** |
 | Gas mit Waage (HX711) | **Am Gerät erprobt** |
+| Zweiter Klimasensor am Display, Wettertendenz und Höhe | **Noch nicht getestet** (Oberfläche läuft, aber noch kein Sensor am Display angeschlossen; die Tendenz braucht Stunden Messung) |
 | Frischwasser (Ultraschallsensor) | **Läuft, aber mit Einschränkung:** der Füllstand wird nicht immer richtig erkannt. Ein Umbau auf einen Lasersensor wird erwogen |
 | Gas mit Mopeka-Sensor | **Am Gerät erprobt** (läuft). Die Messung ist nur auf wenige Prozent genau |
 | Gas mit Senso4s-Sensor | **Noch nicht getestet** (der Sensor fehlt noch). Die Auswertung ist am Rechner geprüft, die Funkverbindung am Gerät noch nicht |
