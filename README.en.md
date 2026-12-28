@@ -73,7 +73,7 @@ Most of it runs on the real device. Some parts have not been tried yet or have k
 
 | Function | Status |
 |---|---|
-| Tilt and levelling, temperature and climate, battery (JBD), shore power (Shelly), history on the card, Wi-Fi and web interface, wireless update, pairing, languages, portrait and landscape, dimming by sun position | **Tried on the device** |
+| Tilt and levelling, temperature and climate (including the DS18B20 temperature probes), battery (JBD), shore power (Shelly), history on the card, Wi-Fi and web interface, wireless update, pairing, languages, portrait and landscape, dimming by sun position | **Tried on the device** |
 | Gas with scale (HX711) | **Tried on the device** |
 | Fresh water (ultrasonic sensor) | **Works, with a limitation:** the level is not always detected correctly. Switching to a laser sensor is being considered |
 | Second climate sensor on the display, weather trend and altitude | **Not tested yet** (the screens work, but no sensor is connected to the display yet; the trend needs hours of readings) |

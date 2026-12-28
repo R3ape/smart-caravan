@@ -214,7 +214,50 @@ class KnausUi {
   float gasSelCap_ = 11.0F;
   // Gasflasche auf der Seite Wasser & Gas
   lv_obj_t* gasPanel_ = nullptr;
-  lv_obj_t* gasTile2_ = nullptr;     // untere Gas-Haelfte der Uebersichtskarte
+  lv_obj_t* gasTile2_ = nullptr;
+  // Uebersicht (neuer Look): eine Karte mit drei Formanzeigen
+  lv_obj_t* heroTile_[3] = {};       // Batterie, Wasser, Gas (anklickbare Huelle)
+  lv_obj_t* heroGrp_[3] = {};        // Inhalt der Kachel, wird in der Huelle zentriert
+  lv_obj_t* waterPanel_ = nullptr;   // Frischwasser-Karte (Querformat)
+  lv_obj_t* climDiv_[2] = {};        // Trennstriche der Klima-Karte (Querformat)
+  int waterShift_ = 0;               // um so viel sind die Inhalte der Wasser-Karte nach rechts gerueckt
+  void layoutClimate();
+  void layoutWaterPage();
+  // Neue Ansichten nach den Vorlagen: die alten Seiten laufen unsichtbar als Datenebene weiter,
+  // die Anzeigen werden in die neuen Karten umgehaengt.
+  void buildViewHome(lv_obj_t* page, bool pt);
+  lv_obj_t* climRow_[4] = {};            // Zeilen der Klima-Tabelle: Innen, Vorzelt/Innen 2, Aussen, Wetter
+  lv_obj_t* homeWetter_ = nullptr;       // Wettertendenz in einem Wort (Uebersicht)
+  lv_obj_t* homeCons_ = nullptr;         // Verbrauch im Energiestreifen
+  lv_obj_t* homePrice_ = nullptr;        // Strompreis im Energiestreifen
+  int32_t climBaseY_ = 64, climStep_ = 46;
+  int32_t heroW_ = 984, heroH_ = 212;    // Groesse der Uebersichtskarte (fuer layoutHero)
+  void buildViewLevel(lv_obj_t* page, bool pt);
+  void buildViewWater(lv_obj_t* page, bool pt);
+  void buildViewEnergy(lv_obj_t* page, bool pt);
+  void buildViewHistory(lv_obj_t* page, bool pt);
+  void updateLevelView(float rollMm, float pitchMm, float widthMm, float lenMm);
+  void openLevelSetupModal();
+  void openVacationModal();
+  static void onLevelSetupOpen(lv_event_t* e);
+  static void onLvlSetupMass(lv_event_t* e);
+  static void onLvlSetupLern(lv_event_t* e);
+  static void onVacationOpen(lv_event_t* e);
+  lv_obj_t* lvlAngP_ = nullptr; lv_obj_t* lvlAngR_ = nullptr;     // Winkel laengs / quer
+  lv_obj_t* lvlCapP_ = nullptr; lv_obj_t* lvlCapR_ = nullptr;     // Beschreibung dazu
+  lv_obj_t* lvlRotP_ = nullptr; lv_obj_t* lvlRotR_ = nullptr;     // gezeichnete Fahrzeuge (werden geneigt)
+  lv_obj_t* lvlBodyP_ = nullptr; lv_obj_t* lvlBodyR_ = nullptr;   // Umrandung in Ampelfarbe
+  lv_obj_t* lvlHint_ = nullptr;                                   // Hinweis in der Leiste unten
+  lv_obj_t* flowCons_ = nullptr;                                  // Verbrauch im Energiefluss
+  int32_t waterCardW_ = 0, waterFullW_ = 0;                       // Breite der Wasserkarte einzeln / volle Seite
+  bool vacOpen_ = false;
+  lv_obj_t* vacHome_[3] = {};                                     // urspruengliche Eltern der Urlaubsanzeigen
+  lv_obj_t* eBatGauge_ = nullptr;  // Batterieform auf der Energie-Seite (Querformat)
+  lv_obj_t* batFill_ = nullptr;
+  lv_obj_t* tankFillHome_ = nullptr;
+  lv_obj_t* gasFillHome_ = nullptr;
+  uint32_t heroSig_ = 0xFFFFFFFFu;   // letzte Sensorauswahl, nach der gelegt wurde
+  void layoutHero();     // untere Gas-Haelfte der Uebersichtskarte
   bool portrait_ = false;            // Hochkant-Oberflaeche aktiv
   lv_obj_t* landPages_[PAGE_COUNT]{};  // Querformat-Seiten (bei Hochkant versteckt)
   lv_obj_t* langBtn_[2][3]{};        // Sprachwahl: [0] Einstellungen, [1] Assistent
@@ -369,9 +412,13 @@ class KnausUi {
   void buildTopbar(lv_obj_t* screen);
   void buildHome(lv_obj_t* page);
   void buildLevel(lv_obj_t* page);
+  void buildLevelWide(lv_obj_t* page);   // Querformat, 984 x 458
   void buildWater(lv_obj_t* page);
+  void buildWaterWide(lv_obj_t* page);   // Querformat, 984 x 458
   void buildEnergy(lv_obj_t* page);
+  void buildEnergyWide(lv_obj_t* page);   // Querformat, 984 x 458
   void buildHistory(lv_obj_t* page);
+  void buildHistoryWide(lv_obj_t* page);   // Querformat, 984 x 458
   void buildSettings(lv_obj_t* page);
   void showPage(Page page);
   void openBleModal();
@@ -494,7 +541,11 @@ class KnausUi {
   void openPriceModal();                          // Strompreis aendern (Einstellungen)
   static void onPriceOpen(lv_event_t* e);
   static void onPriceSave(lv_event_t* e);
-  static void onResetTrip(lv_event_t* e);         // Urlaubsmodus: Kosten zuruecksetzen
+  static void onResetTrip(lv_event_t* e);         // Urlaubsmodus: fragt erst den Strompreis ab
+  static void onTripStartGo(lv_event_t* e);       // Preis passt: Urlaub starten
+  static void onTripPriceEdit(lv_event_t* e);     // Preis aendern
+  static void onTripPriceGo(lv_event_t* e);       // neuen Preis speichern und starten
+  void openTripStartModal(bool aendern);
   static void onStopTrip(lv_event_t* e);
   static void onShellyDetect(lv_event_t* e);      // Shelly im AP-Subnetz suchen
   static void onKbFocus(lv_event_t* e);  // Keyboard folgt fokussiertem Feld

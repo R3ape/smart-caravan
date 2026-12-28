@@ -100,7 +100,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.18.0"]
-    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 1.58.1"]
+    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 2.0.0"]
     SD[("microSD<br/>measurement log")]
     BROWSER["Phone / laptop<br/>web interface"]
 
@@ -268,17 +268,18 @@ is read in single-shot mode every 10 seconds so that it does not heat itself.
 
 ## Display and web interface
 
-**On the display** (Cockpit, LVGL 9.5.0): six pages behind a fixed navigation:
-Overview · Leveling · Water & Gas · Energy · History · Setup. In landscape the navigation is on
-the left, in **portrait** (Setup → Language and orientation) at the bottom.
-The overview combines battery, water and gas, indoor climate and energy in four cards;
-for gas it shows kilograms in large type and the remaining range in days, calculated from the
+**On the display** (Cockpit, LVGL 9.5.0): six pages behind a floating navigation bar with icons:
+Overview · Leveling · Water & Gas · Energy · History · Setup. The bar is at the bottom in landscape and in
+**portrait** (Setup → Language and orientation); the active page is highlighted in blue.
+The overview shows battery, water and gas as a battery cell, a tank and a gas bottle in one card (switched-off
+sensors disappear and the others share the width), next to it the indoor climate as a table with the weather trend and
+below an energy strip with solar, consumption, shore power and battery current; for gas it shows kilograms in large type and the remaining range in days, calculated from the
 actual consumption of the last 24 hours. Missing values appear as dashes.
 Tapping the indoor climate card opens a **climate overview** with inside 1, inside 2 or awning, outside, humidity,
 dew point, air pressure and the condensation assessment; a button leads on to the history.
 
-The **settings** are organised like on a phone: a list with eight rows, each showing its current state on the
-right, and each opening a sub-page with only a few entries. "< Back" returns to the list; tapping "Setup" again does too.
+The **settings** are organised like on a phone: eight large tiles with an icon and the current state,
+and each opening a sub-page with only a few entries. "< Back" returns to the list; tapping "Setup" again does too.
 
 | Row | Content |
 |---|---|
@@ -287,7 +288,7 @@ right, and each opening a sub-page with only a few entries. "< Back" returns to 
 | Sensors | switches for inside, outside, awning and gas; inside at the display |
 | Accessories and assignment | pair BLE devices, find BMS and Victron, assign temperature probes, set up gas |
 | Wi-Fi | own access point, external network, password |
-| Energy | Victron source, find Shelly, electricity price |
+| Energy | Victron source, find Shelly, electricity price (also when starting a trip) |
 | Device and diagnostics | readings of the display, SD card, sensor ESP and firmware (display only) |
 | Maintenance | allow radio update, restart the wizard, search for the SD card again, demo data, factory reset |
 
@@ -978,6 +979,7 @@ The versions of the last days (details in the [Cockpit README](../display-esp-ne
 
 | Version | Content |
 |---|---|
+| Cockpit 2.0.0 | new interface on the display and in the web interface: floating navigation bar with icons, overview with battery, water and gas shapes in one card, indoor climate as a table with weather trend, redesigned Leveling, Water & Gas, Energy, History and Setup pages (tiles instead of a list) and setup wizard; "Start trip" now asks for the electricity price first; web interface with the navigation at the bottom and an icon on every card; the "Classic" option is gone |
 | Cockpit 1.58.1 | the stack of the main task is enlarged from 8 to 16 KB: it was tight while the interface is built, and depending on the stored state the display could get stuck in a restart loop |
 | Cockpit 1.58.0 | settings reorganised like on a phone (a list with eight rows and sub-pages, "< Back"); approximate altitude at the top right of the indoor climate card |
 | Cockpit 1.57.0 | weather trend from the air pressure in words, altitude above sea level can be set (sea-level pressure), humidity under inside 1 and per sensor in the climate overview, pressure in the data log (column `pressure_hpa`) |

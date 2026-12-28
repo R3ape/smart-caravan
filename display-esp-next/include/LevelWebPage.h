@@ -4,7 +4,7 @@
 // Eigenstaendige Cockpit-Weboberflaeche der neuen Firmwarevariante.
 // Alle Werte kommen live aus /api/telemetry; keine Beispielwerte oder externen Assets.
 static const char LEVEL_WEB_PAGE[] PROGMEM = R"NEXTWEB(<!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)"><script src="/i18n.js"></script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="de"><head><meta charset="utf-8"><meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b1424" media="(prefers-color-scheme: dark)"><script src="/i18n.js"></script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Smart Caravan · Wasserwaage</title>
 <style>
 :root{color-scheme:light;--bg:#edf2ed;--surface:#fbfcf9;--ink:#19312b;--muted:#64766d;--line:#d9e5da;--green:#176a50;--soft:#dceee2;--amber:#a76626;--red:#b74d42;--blue:#3474a0}
@@ -33,8 +33,42 @@ header{background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.4);
 .btn:active{transform:scale(.97);filter:brightness(.92)}.btn.primary{background:var(--tint);border-color:var(--tint);color:#fff}
 @media(max-width:430px){.top a,.nav a{padding:0 9px;font-size:12px}.top nav,.nav{gap:2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Look 3: Marine-Palette wie am Display, Handy zuerst */
+:root{--bg:#eef2f8;--panel:#fff;--surface:#fff;--panel2:#e8eef7;--field:#f1f5fb;--line:rgba(20,40,80,.10);--txt:#0f1b2e;--ink:#0f1b2e;--muted:#5d6f88;--tint:#0a84ff;--cyan:#0a84ff;--blue:#0a84ff;--green:#1f9d46;--amber:#c76a00;--red:#d92d20;--soft:rgba(31,157,70,.14);--on:#30d158;--off:#d5dce8;--glass:rgba(255,255,255,.86);--r:24px}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1424;--panel:#1c2433;--surface:#1c2433;--panel2:#2d3543;--field:#0b1424;--line:rgba(255,255,255,.08);--txt:#f4f7fc;--ink:#f4f7fc;--muted:#9fb0c8;--green:#30d158;--amber:#ff9f0a;--red:#ff453a;--soft:rgba(48,209,88,.16);--off:#3a4558;--glass:rgba(17,26,43,.88)}
+body{background:radial-gradient(120% 55% at 50% -8%,#17305a 0,#0b1424 62%) fixed}}
+body{background-color:var(--bg);padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.top,header{position:static;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;max-width:1080px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 18px 6px}
+.top h1{font-size:24px;letter-spacing:-.03em;margin:0 0 4px}
+header .head{padding-bottom:6px}header .mark{border-radius:14px;width:40px;height:40px}
+.status{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px}
+.top nav,.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:20;display:flex;gap:4px;padding:6px;width:min(calc(100vw - 24px),480px);background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border:1px solid var(--line);border-radius:36px;box-shadow:0 12px 34px rgba(0,0,0,.30)}
+.top nav a,.nav a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:60px;padding:0 4px;border-radius:30px;font-size:11px;font-weight:650;line-height:1.15;text-align:center;color:var(--muted);border:0}
+.top nav a svg,.nav a svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.top nav a.active,.nav a.active{background:var(--tint);color:#fff}
+.wrap{gap:12px;padding-top:12px}
+.card{border-radius:var(--r);background:var(--panel);border:1px solid var(--line)}
+.card>summary{min-height:68px;padding:14px 16px;gap:14px;justify-content:flex-start;font-size:17px;font-weight:650}
+.card>summary::after{margin-left:auto;font-size:15px}
+.card>summary>span{flex:1;min-width:0}
+.ico{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--b,rgba(10,132,255,.18));color:var(--c,#0a84ff);flex:none}
+.ico svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.card:first-child{background:linear-gradient(160deg,rgba(10,132,255,.20),var(--panel) 62%)}
+.body{padding:0 16px 18px}
+.kv{padding:13px 0;font-size:15px}
+.pill{padding:5px 12px;border-radius:999px;font-weight:650}
+.btn{border-radius:16px;min-height:52px;font-size:15px}.btn.sm{min-height:48px}
+.btn.cyan{background:var(--tint);color:#fff;border-color:var(--tint)}
+input[type=text],input[type=password],input[type=number],select{border-radius:14px;min-height:52px;background:var(--field)}
+.item{border-radius:14px;padding:12px 14px}
+.hist-plot{border-radius:18px}
+.hero{background:linear-gradient(160deg,#1b3a68,#0f1d36)!important;border:0;border-radius:28px;color:#f4f7fc}
+.intro h1{font-size:28px;letter-spacing:-.03em}
+.value{letter-spacing:-.03em}
+@media(min-width:900px){.top nav,.nav{position:static;transform:none;width:auto;display:inline-flex;margin:10px 0 0;box-shadow:none}.top nav a,.nav a{flex:none;flex-direction:row;min-height:44px;padding:0 18px;gap:8px;font-size:13px}.top nav a svg,.nav a svg{width:20px;height:20px}body{padding-bottom:30px}}
 </style></head><body>
-<header><div class="head"><div class="brand"><span class="mark">SC</span><span><strong>Smart Caravan</strong><small>WEB-KONSOLE</small></span></div><div class="status"><span class="dot" id="linkDot"></span><span id="linkText">Verbinde mit dem Sensor …</span></div></div><nav class="nav" aria-label="Bereiche"><a class="active" href="/">Wasserwaage</a><a href="/konfig#historyCard">Verlauf</a><a href="/konfig">Einstellungen &amp; Geräte</a></nav></header>
+<header><div class="head"><div class="brand"><span class="mark">SC</span><span><strong>Smart Caravan</strong><small>WEB-KONSOLE</small></span></div><div class="status"><span class="dot" id="linkDot"></span><span id="linkText">Verbinde mit dem Sensor …</span></div></div><nav class="nav" aria-label="Bereiche"><a class="active" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 19h18z"/></svg>Wasserwaage</a><a href="/konfig"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Einstellungen &amp; Ger&auml;te</a></nav></header>
 <main><div class="intro"><div><h1>Wasserwaage</h1><p>Längs- und Querneigung live, mit eindeutiger Korrekturrichtung.</p></div><span class="pill" id="levelPill">Messung läuft</span></div>
 <section class="card hero" aria-label="Fahrzeuglage"><div class="hero-top"><div><h2 id="levelHeadline">Warte auf Neigungsdaten …</h2><p class="advice" id="levelAdvice"></p></div><span class="pill">Zielbereich ± 5 mm</span></div><div class="hero-grid"><div class="plane" role="img" aria-label="Zweiachsige Wasserwaage" id="plane"><span class="target"></span><span class="bubble" id="bubble"></span><span class="axis top">Hinten tief</span><span class="axis bottom">Vorn tief</span><span class="axis left">Links tief</span><span class="axis right">Rechts tief</span></div><div class="hero-right"><div class="gauge"><div class="gauge-head"><span>Längsneigung · vorn</span><strong id="pitchValue">-- mm</strong></div><div class="track"><span class="safe"></span><span class="needle" id="pitchNeedle"></span></div><div class="ends"><span>Vorn tief</span><span>0</span><span>Vorn hoch</span></div></div><div class="gauge"><div class="gauge-head"><span>Querneigung · rechts/links</span><strong id="rollValue">-- mm</strong></div><div class="track"><span class="safe"></span><span class="needle" id="rollNeedle"></span></div><div class="ends"><span>Links tief</span><span>0</span><span>Rechts tief</span></div></div><p class="hint">Die Libelle zeigt beide Richtungen gleichzeitig. Mittig bedeutet: waagerecht.</p></div></div></section>
 <div class="section"><h2>Weitere Werte</h2><small>Live vom Display</small></div><div class="grid trio"><div class="card"><span class="eyebrow">WOHNKLIMA</span><span class="value" id="inside">-- °C</span><span class="sub">Innen 2: <b id="inside2">-- °C</b> · Außen: <b id="outside">-- °C</b></span><div class="row" style="margin-top:13px"><span>Luftfeuchte</span><b id="humidity">-- %</b></div></div><div class="card"><span class="eyebrow">WASSER &amp; GAS</span><span class="value" id="water">-- L</span><span class="sub">Frischwasser · <b id="waterPct">-- %</b></span><div class="row" style="margin-top:13px"><span>Gasflasche</span><b id="gas">-- kg</b></div></div><div class="card"><span class="eyebrow">ENERGIE</span><span class="value" id="battery">-- %</span><span class="sub">JBD Batterie · <b id="batteryV">-- V</b></span><div class="row" style="margin-top:13px"><span>Solar</span><b id="solar">-- W</b></div><div class="row"><span>Landstrom</span><b id="shore">-- W</b></div><div class="row"><span>Stromstärke</span><b id="shoreA">-- A</b></div></div></div>

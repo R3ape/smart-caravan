@@ -101,7 +101,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.18.0"]
-    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.58.1"]
+    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 2.0.0"]
     SD[("microSD<br/>Messwertprotokoll")]
     BROWSER["Handy / Notebook<br/>Weboberfläche"]
 
@@ -269,17 +269,18 @@ im Einzelmessbetrieb alle 10 Sekunden gelesen, damit er sich nicht selbst erwär
 
 ## Bedienoberfläche und Weboberfläche
 
-**Am Display** (Cockpit, LVGL 9.5.0): sechs Seiten über eine feste Navigation —
-Übersicht · Ausrichten · Wasser & Gas · Energie · Verlauf · Setup. Im Querformat steht die
-Navigation links, im **Hochkantformat** (Setup → Sprache und Ausrichtung) unten.
-Die Übersicht fasst Batterie, Wasser und Gas, Wohnklima und Energie in vier Karten zusammen;
-bei Gas zeigt sie Kilogramm groß und die Restreichweite in Tagen, berechnet aus dem
+**Am Display** (Cockpit, LVGL 9.5.0): sechs Seiten über eine schwebende Navigationsleiste mit Symbolen —
+Übersicht · Ausrichten · Wasser & Gas · Energie · Verlauf · Setup. Die Leiste steht im Quer- und im
+**Hochkantformat** (Setup → Sprache und Ausrichtung) unten, die aktive Seite ist blau hinterlegt.
+Die Übersicht zeigt Batterie, Wasser und Gas als Batteriezelle, Tank und Gasflasche in einer Karte (abgeschaltete
+Sensoren verschwinden, die übrigen teilen sich die Breite), daneben das Wohnklima als Tabelle mit Wettertendenz und
+unten einen Energiestreifen mit Solar, Verbrauch, Landstrom und Batteriestrom; bei Gas zeigt sie Kilogramm groß und die Restreichweite in Tagen, berechnet aus dem
 tatsächlichen Verbrauch der letzten 24 Stunden. Fehlende Werte erscheinen als Striche.
 Ein Tipp auf die Wohnklima-Karte öffnet eine **Klima-Übersicht** mit Innen 1, Innen 2 oder Vorzelt, Außen, Luftfeuchte,
 Taupunkt und Luftdruck sowie der Kondensationsbewertung; von dort führt ein Knopf zum Verlauf.
 
-Die **Einstellungen** sind wie auf dem Handy aufgebaut: eine Liste mit acht Zeilen, jede mit dem aktuellen Zustand
-rechts, und jede öffnet eine Unterseite mit wenigen Einträgen. „< Zurück“ führt zur Liste; ein erneuter Tipp auf
+Die **Einstellungen** sind wie auf dem Handy aufgebaut: acht große Kacheln mit Symbol und dem aktuellen Zustand,
+und jede öffnet eine Unterseite mit wenigen Einträgen. „< Zurück“ führt zur Liste; ein erneuter Tipp auf
 „Setup“ ebenfalls.
 
 | Zeile | Inhalt |
@@ -289,7 +290,7 @@ rechts, und jede öffnet eine Unterseite mit wenigen Einträgen. „< Zurück“
 | Sensoren | Schalter für Innen, Außen, Vorzelt und Gas; Innen am Display |
 | Zubehör und Zuordnung | BLE-Geräte koppeln, BMS und Victron suchen, Temperaturfühler zuordnen, Gas einrichten |
 | WLAN | eigener Access Point, externes Netz, Passwort |
-| Energie | Victron-Quelle, Shelly suchen, Strompreis |
+| Energie | Victron-Quelle, Shelly suchen, Strompreis (auch beim Start eines Urlaubs) |
 | Gerät und Diagnose | Messwerte von Display, SD-Karte, Sensor-ESP und Firmware (nur Anzeige) |
 | Wartung | Funkupdate freigeben, Assistent erneut starten, SD-Karte neu suchen, Demo-Daten, Werkseinstellungen |
 
@@ -987,6 +988,7 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](../display-esp-next/
 
 | Version | Inhalt |
 |---|---|
+| Cockpit 2.0.0 | Neue Bedienoberfläche am Display und in der Weboberfläche: schwebende Navigationsleiste mit Symbolen, Übersicht mit Batterie-, Wasser- und Gasform in einer Karte, Wohnklima als Tabelle mit Wettertendenz, neu gestaltete Seiten Ausrichten, Wasser & Gas, Energie, Verlauf und Setup (Kacheln statt Liste) sowie Einrichtungsassistent; „Urlaub starten“ fragt vorher den Strompreis ab; Weboberfläche mit Navigation unten und Symbolen je Karte; die Auswahl „Klassisch“ entfällt |
 | Cockpit 1.58.1 | Der Stapel des Hauptprozesses ist von 8 auf 16 KB vergrößert: Beim Aufbau der Oberfläche war er knapp bemessen, und je nach gespeichertem Zustand konnte das Display in einer Neustartschleife hängen bleiben |
 | Cockpit 1.58.0 | Einstellungen neu geordnet wie auf dem Handy (Einstiegsliste mit acht Zeilen und Unterseiten, „< Zurück“); ungefähre Höhe oben rechts auf der Wohnklima-Karte |
 | Cockpit 1.57.0 | Wettertendenz aus dem Luftdruck in Worten, Höhe über Meer einstellbar (Druck auf Meereshöhe), Luftfeuchte unter Innen 1 und je Sensor in der Klima-Übersicht, Druck im Messwertprotokoll (Spalte `pressure_hpa`) |

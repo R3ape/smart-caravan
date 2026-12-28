@@ -38,17 +38,17 @@ static bool g_hochkant = false;   // Hochkant-Oberflaeche aktiv (gesetzt in buil
 namespace {
 // Cockpit-Palette im neuen Look: neutrale, ruhige Flaechen und klare Akzentfarben.
 // Alle Farben der Oberflaeche kommen aus diesem Block, keine Einzelwerte im Code.
-constexpr uint32_t BG     = 0x0f1012;   // Seitenhintergrund
-constexpr uint32_t PANEL  = 0x1c1c1e;   // Karten und Dialoge
-constexpr uint32_t PANEL2 = 0x2c2c2e;   // Knoepfe, Schienen, erhabene Flaechen
-constexpr uint32_t PRESSED = 0x3a3a3c;  // gedrueckt und ausgeschaltet
-constexpr uint32_t LINE   = 0x38383a;   // feiner 1-px-Rahmen und Trennlinien
-constexpr uint32_t LINE2  = 0x48484a;   // Umrisse von Zeichnungen
-constexpr uint32_t WELL   = 0x0c0c0e;   // eingelassene Flaechen (Listen, Diagramm)
-constexpr uint32_t RAIL   = 0x161618;   // Navigationsleiste
+uint32_t BG     = 0x0b1424;   // Seitenhintergrund
+uint32_t PANEL  = 0x1c2433;   // Karten und Dialoge
+uint32_t PANEL2 = 0x2d3543;   // Knoepfe, Schienen, erhabene Flaechen
+uint32_t PRESSED = 0x3a4558;  // gedrueckt und ausgeschaltet
+uint32_t LINE   = 0x2a3344;   // feiner 1-px-Rahmen und Trennlinien
+uint32_t LINE2  = 0x4a566b;   // Umrisse von Zeichnungen
+uint32_t WELL   = 0x08101c;   // eingelassene Flaechen (Listen, Diagramm)
+uint32_t RAIL   = 0x070d18;   // Navigationsleiste
 constexpr uint32_t TXT    = 0xf5f5f7;
-constexpr uint32_t MUTED  = 0x9a9aa1;
-constexpr uint32_t DIM    = 0x636366;   // deaktiviert, Zeichnungslinien
+uint32_t MUTED  = 0x9fb0c8;
+uint32_t DIM    = 0x6b7c94;   // deaktiviert, Zeichnungslinien
 constexpr uint32_t CYAN   = 0x64d2ff;   // Cyan
 constexpr uint32_t BLUE   = 0x0a84ff;   // Blau
 constexpr uint32_t GREEN  = 0x30d158;   // Gruen
@@ -57,6 +57,8 @@ constexpr uint32_t AMBER  = 0xff9f0a;   // Orange
 constexpr uint32_t REDC   = 0xff453a;   // Rot
 constexpr uint32_t DANGER  = 0x4a1512;  // Knopf mit Warnwirkung
 constexpr uint32_t DANGERP = 0x6b1f1a;  // ... gedrueckt
+
+constexpr bool g_neuerLook = true;   // der Glas-Look ist fest; eine Auswahl gibt es nicht mehr
 
 lv_obj_t* g_toast = nullptr;
 lv_timer_t* g_toastTimer = nullptr;
@@ -79,7 +81,7 @@ lv_obj_t* mkBox(lv_obj_t* parent, int32_t x, int32_t y, int32_t w, int32_t h,
   lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
   lv_obj_set_style_border_color(o, lv_color_hex(border), 0);
   lv_obj_set_style_border_width(o, 1, 0);
-  lv_obj_set_style_radius(o, radius, 0);
+  lv_obj_set_style_radius(o, (g_neuerLook && radius >= 18) ? radius + 6 : radius, 0);   // Karten und Dialoge: grosse Rundungen
   lv_obj_set_style_pad_all(o, 0, 0);
   lv_obj_set_style_shadow_width(o, 0, 0);  // keine Theme-Schatten (Strich-/Kantenartefakte)
   lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
@@ -119,6 +121,71 @@ lv_obj_t* mkBar(lv_obj_t* parent, int32_t x, int32_t y, int32_t w, int32_t h, ui
   lv_obj_set_style_radius(fill, h / 2, 0);
   lv_obj_remove_flag(fill, LV_OBJ_FLAG_SCROLLABLE);
   return fill;  // Breite spaeter via lv_obj_set_width
+}
+
+// Formanzeige fuer die Uebersicht: 0 Batterie, 1 Wassertank, 2 Gasflasche. Gibt die
+// Fuellflaeche zurueck; setGaugeFill() richtet ihre Hoehe nach dem Pegel aus.
+constexpr int32_t kGaugeW = 56, kGaugeH = 124, kGaugeInner = kGaugeH - 4;
+lv_obj_t* mkGaugeSized(lv_obj_t* parent, int kind, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t color) {
+  const int32_t inner = h - 4;
+  auto sk = [&](int32_t v) { return v * w / kGaugeW < 1 ? 1 : v * w / kGaugeW; };   // Kappen mit der Breite skalieren
+  // Alles liegt in einem durchsichtigen Halter, damit Kappen, Ventil und Fuss mitwandern, wenn
+  // die Form umgehaengt wird. Der Halter steht bei (x, y - Kappenhoehe); der Koerper bei (x, y).
+  const int32_t up = kind == 0 ? sk(12) : kind == 1 ? sk(11) : sk(24);
+  const int32_t down = kind == 2 ? sk(4) : 0;
+  lv_obj_t* hold = lv_obj_create(parent);
+  lv_obj_remove_style_all(hold);
+  lv_obj_set_pos(hold, x, y - up); lv_obj_set_size(hold, w, up + h + down);
+  lv_obj_remove_flag(hold, LV_OBJ_FLAG_SCROLLABLE); lv_obj_remove_flag(hold, LV_OBJ_FLAG_CLICKABLE);
+  constexpr uint32_t kRand = 0x6b7c94;   // helle Kontur: die Form soll sofort lesbar sein
+  if (kind == 0) {                                  // Batteriezelle: Pluspol oben, Kappe rund
+    mkBox(hold, (w - w * 36 / 100) / 2, sk(2), w * 36 / 100, sk(10), kRand, 4, kRand);
+  } else if (kind == 1) {
+    mkBox(hold, (w - sk(26)) / 2, sk(2), sk(26), sk(11), kRand, 4, kRand);
+  } else {                                          // Gasflasche: Handrad, Spindel, Schutzkragen, Fussring
+    mkBox(hold, (w - w * 52 / 100) / 2, sk(1), w * 52 / 100, sk(5), kRand, 3, kRand);
+    mkBox(hold, (w - w * 12 / 100) / 2, sk(5), w * 12 / 100 < 4 ? 4 : w * 12 / 100, sk(10), kRand, 2, kRand);
+    mkBox(hold, (w - w * 62 / 100) / 2, sk(13), w * 62 / 100, sk(14), WELL, 6, kRand);
+    mkBox(hold, (w - w * 84 / 100) / 2, up + h - sk(1), w * 84 / 100, sk(5), kRand, 3, kRand);
+  }
+  const int32_t rad = kind == 0 ? (w * 22 / 100 < 8 ? 8 : w * 22 / 100) : kind == 2 ? w * 32 / 100 : 13;
+  lv_obj_t* body = mkBox(hold, 0, up, w, h, WELL, rad, kRand);
+  lv_obj_set_style_border_width(body, 2, 0);
+  lv_obj_set_style_clip_corner(body, true, 0);
+  lv_obj_t* fill = lv_obj_create(body);
+  lv_obj_set_size(fill, w - 4, 0);
+  lv_obj_align(fill, LV_ALIGN_BOTTOM_MID, 0, 0);
+  lv_obj_set_style_bg_color(fill, lv_color_hex(color), 0);
+  lv_obj_set_style_bg_opa(fill, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(fill, 0, 0);
+  lv_obj_set_style_radius(fill, 0, 0);
+  lv_obj_set_style_pad_all(fill, 0, 0);
+  lv_obj_remove_flag(fill, LV_OBJ_FLAG_SCROLLABLE);
+  if (kind == 1)                      // Pegelstriche bei 25, 50 und 75 Prozent
+    for (int i = 1; i <= 3; ++i) mkBox(body, w - 4 - sk(16), inner * i / 4 - 1, sk(14), 2, DIM, 0, DIM);
+  if (kind == 0)                      // Ladesegmente wie bei einer Batterieanzeige
+    for (int i = 1; i <= 3; ++i) mkBox(body, 0, inner * i / 4 - 1, w - 4, 3, WELL, 0, WELL);
+  // Kennsymbol mittig, halbdurchsichtig: Blitz = Batterie, Tropfen = Wasser, Flamme = Gas
+  const lv_image_dsc_t* sym = kind == 0 ? &icon_bolt : kind == 1 ? &icon_water : &icon_flame;
+  lv_obj_t* ic = mkIcon(body, sym, 0, 0, 0xffffff, (uint16_t)(256 * w / 62));
+  lv_obj_align(ic, LV_ALIGN_CENTER, 0, kind == 1 ? -inner / 8 : 0);
+  lv_obj_set_style_opa(ic, LV_OPA_70, 0);
+  lv_obj_remove_flag(ic, LV_OBJ_FLAG_CLICKABLE);
+  return fill;
+}
+
+lv_obj_t* mkGauge(lv_obj_t* parent, int kind, int32_t x, int32_t y, uint32_t color) {
+  return mkGaugeSized(parent, kind, x, y, kGaugeW, kGaugeH, color);
+}
+
+void setGaugeFill(lv_obj_t* fill, float pct) {
+  if (!fill) return;
+  if (isnan(pct) || isinf(pct)) pct = 0;
+  const int32_t inner = lv_obj_get_height(lv_obj_get_parent(fill)) - 4;
+  const int32_t hh = (int32_t)(inner * (pct < 0 ? 0 : pct > 100 ? 100 : pct) / 100.0f);
+  if (lv_obj_get_height(fill) == hh) return;   // nur bei Aenderung
+  lv_obj_set_height(fill, hh);
+  lv_obj_align(fill, LV_ALIGN_BOTTOM_MID, 0, 0);
 }
 
 // Sofortiges Druckfeedback: beim Beruehren hellt sich die Flaeche in 150 ms auf. Nur die
@@ -240,8 +307,8 @@ void KnausUi::begin() {
   (void)kPageBuilders;
   for (uint8_t i = 0; i < PAGE_COUNT; ++i) {
     lv_obj_t* page = lv_obj_create(root);
-    lv_obj_set_pos(page, 190, 70);
-    lv_obj_set_size(page, 834, 530);
+    if (portrait_) { lv_obj_set_pos(page, 147, 70); lv_obj_set_size(page, 834, 530); }
+    else { lv_obj_set_pos(page, 20, 62); lv_obj_set_size(page, 984, 458); }
     lv_obj_set_style_bg_opa(page, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(page, 0, 0);
     lv_obj_set_style_pad_all(page, 0, 0);
@@ -250,11 +317,49 @@ void KnausUi::begin() {
     pages_[i] = page;
   }
   buildHome(pages_[HOME]);
-  buildLevel(pages_[LEVEL]);
-  buildWater(pages_[WATER]);
-  buildEnergy(pages_[ENERGY]);
-  buildHistory(pages_[HISTORY]);
+  // Das Hochformat nimmt die Karten der alten Aufteilung und ordnet sie neu an; im Querformat
+  // gibt es eigene Aufbauer fuer die Flaeche 984 x 458.
+  // Die breiten Aufbauer liefern in beiden Ausrichtungen die Anzeigen (Datenebene); die neuen
+  // Ansichten haengen sie in ihre Karten um. Im Querformat ersetzen die Ansichten die Seiten hier,
+  // im Hochformat entstehen sie in buildPortrait().
+  buildLevelWide(pages_[LEVEL]); buildWaterWide(pages_[WATER]); buildEnergyWide(pages_[ENERGY]); buildHistoryWide(pages_[HISTORY]);
+  if (!portrait_) {
+    auto neueSeite = [&](lv_obj_t* alt) {
+      lv_obj_t* v = lv_obj_create(root);
+      lv_obj_set_pos(v, 20, 62); lv_obj_set_size(v, 984, 458);
+      lv_obj_set_style_bg_opa(v, LV_OPA_TRANSP, 0);
+      lv_obj_set_style_border_width(v, 0, 0);
+      lv_obj_set_style_pad_all(v, 0, 0);
+      lv_obj_remove_flag(v, LV_OBJ_FLAG_SCROLLABLE);
+      lv_obj_add_flag(v, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_add_flag(alt, LV_OBJ_FLAG_HIDDEN);   // die alte Seite bleibt unsichtbar bestehen
+      return v;
+    };
+    pages_[HOME] = neueSeite(pages_[HOME]);       buildViewHome(pages_[HOME], false);
+    pages_[LEVEL] = neueSeite(pages_[LEVEL]);     buildViewLevel(pages_[LEVEL], false);
+    pages_[WATER] = neueSeite(pages_[WATER]);     buildViewWater(pages_[WATER], false);
+    pages_[ENERGY] = neueSeite(pages_[ENERGY]);   buildViewEnergy(pages_[ENERGY], false);
+    pages_[HISTORY] = neueSeite(pages_[HISTORY]); buildViewHistory(pages_[HISTORY], false);
+  }
   buildSettings(pages_[SETTINGS]);
+  if (!portrait_) {   // Einstellungen: niedrigere Seite, senkrecht wischbar
+    auto fit = [](lv_obj_t* o) {
+      if (!o) return;
+      lv_obj_set_pos(o, 170, 0); lv_obj_set_height(o, 458);
+      lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+      lv_obj_set_scroll_dir(o, LV_DIR_VER);
+      lv_obj_set_scrollbar_mode(o, LV_SCROLLBAR_MODE_OFF);
+    };
+    if (!g_neuerLook) fit(setHub_);
+    if (setHub_ && !g_neuerLook) {   // acht Zeilen passen in die niedrigere Seite
+      const uint32_t nc = lv_obj_get_child_count(setHub_);
+      for (uint32_t i = 0; i < nc; ++i) {
+        lv_obj_t* z = lv_obj_get_child(setHub_, i);
+        lv_obj_set_y(z, 8 + (int32_t)i * 55); lv_obj_set_height(z, 48);
+      }
+    }
+    for (int i = 0; i < kSetCats; ++i) fit(setCat_[i]);
+  }
   // Uebersicht-Sichtbarkeit an die persistente Modul-Maske angleichen
   // (buildSettings hat sensorOn_ daraus gesetzt) -> deaktivierte Sensoren bleiben
   // nach einem Neustart ausgeblendet.
@@ -275,9 +380,9 @@ void KnausUi::begin() {
   lv_obj_set_style_bg_opa(g_toast, LV_OPA_COVER, 0);
   lv_obj_set_style_border_color(g_toast, lv_color_hex(CYAN), 0);
   lv_obj_set_style_border_width(g_toast, 1, 0);
-  lv_obj_set_style_radius(g_toast, 10, 0);
+  lv_obj_set_style_radius(g_toast, g_neuerLook ? 22 : 10, 0);
   lv_obj_set_style_pad_all(g_toast, 12, 0);
-  lv_obj_align(g_toast, LV_ALIGN_BOTTOM_MID, 0, -14);
+  lv_obj_align(g_toast, LV_ALIGN_BOTTOM_MID, 0, portrait_ ? -14 : -84);   // im Querformat ueber der Leiste
   lv_obj_add_flag(g_toast, LV_OBJ_FLAG_HIDDEN);
   g_toastTimer = lv_timer_create(hideToastCb, 1800, nullptr);
   lv_timer_set_repeat_count(g_toastTimer, -1);
@@ -303,63 +408,62 @@ void KnausUi::begin() {
 }
 
 void KnausUi::buildTopbar(lv_obj_t* screen) {
-  // Verkleinertes 1024x600-Raster des freigegebenen Werte-Cockpits.
-  // Die Detailseiten nutzen weiter ihre bisherigen Koordinaten innerhalb
-  // des Seitencontainers; 190 + 834 passt exakt in die Displaybreite.
-  lv_obj_t* rail = mkBox(screen, 0, 0, 190, 600, RAIL, 0, LINE);
-  mkLabel(rail, "Smart Caravan", 23, 25, TXT, &uiFont20);
-  mkBox(rail, 23, 60, 43, 4, GREEN, 2, GREEN);
-  static const char* caps[PAGE_COUNT] = {
-      "\xC3\x9C" "bersicht", "Ausrichten", "Wasser & Gas",
-      "Energie", "Verlauf", "Einstellungen"};
-  const lv_image_dsc_t* icons[PAGE_COUNT] = {
-      &icon_home, &icon_level, &icon_water, &icon_bolt,
-      &icon_chart, &icon_settings};
-  for (uint8_t i = 0; i < PAGE_COUNT; ++i) {
-    lv_obj_t* b = lv_button_create(rail);
-    lv_obj_set_pos(b, 0, 94 + i * 63);
-    lv_obj_set_size(b, 190, 56);
-    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(b, 0, 0);
-    lv_obj_set_style_radius(b, 13, 0);
-    lv_obj_set_style_shadow_width(b, 0, 0);
-    lv_obj_set_style_bg_color(b, lv_color_hex(PRESSED), LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
-    pressFeedback(b, PRESSED);
-    lv_obj_set_style_pad_all(b, 0, 0);
-    lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
-    navMarkers_[i] = mkBox(b, 0, 0, 5, 56, GREEN, 3, GREEN);
-    navIcons_[i] = mkIcon(b, icons[i], 19, 14, MUTED, 224);
-    navLabels_[i] = mkLabel(b, caps[i], 62, 17, MUTED, &uiFont18);
-    lv_obj_set_user_data(b, (void*)(intptr_t)i);
-    lv_obj_add_event_cb(b, onNav, LV_EVENT_CLICKED, this);
-    navBtns_[i] = b;
-  }
-  mkBox(rail, 22, 505, 146, 1, LINE, 0, LINE);
-  dotBle_ = mkBox(rail, 24, 525, 8, 8, PRESSED, 5, PRESSED);
-  mkLabel(rail, "Sensor", 39, 519, MUTED, &uiFont14);
-  dotAp_ = mkBox(rail, 113, 525, 8, 8, PRESSED, 5, PRESSED);
-  mkLabel(rail, "AP", 128, 519, MUTED, &uiFont14);
-  dotSd_ = mkBox(rail, 24, 554, 8, 8, PRESSED, 5, PRESSED);
-  mkLabel(rail, "SD", 39, 548, MUTED, &uiFont14);
-  dotWlan_ = mkBox(rail, 113, 554, 8, 8, PRESSED, 5, PRESSED);
-  mkLabel(rail, "WLAN", 128, 548, MUTED, &uiFont14);
-
-  lv_obj_t* bar = mkBox(screen, 190, 0, 834, 70, BG, 0, BG);
+  // Kopfzeile ueber die ganze Breite, darunter die Seite (984 x 458) und unten eine
+  // schwebende Leiste mit den sechs Seiten.
+  lv_obj_t* bar = mkBox(screen, 0, 0, 1024, 62, BG, 0, BG);
   lv_obj_set_style_border_width(bar, 0, 0);
-  pageTitle_ = mkLabel(bar, "Alles im Blick", 22, 12, TXT, &lv_font_montserrat_32);
-  pageSubtitle_ = mkLabel(bar, "", 23, 43, MUTED, &uiFont14);
-  date_ = mkLabel(bar, "--.--.----", 475, 26, MUTED, &uiFont14);
-  mkBox(bar, 618, 20, 1, 30, LINE, 0, LINE);
-  clock_ = mkLabel(bar, "--:--", 633, 16, TXT, &uiFont24);
-  mkBox(bar, 710, 20, 1, 30, LINE, 0, LINE);
-  lv_obj_t* statusHit = mkBox(bar, 715, 4, 119, 62, BG, 0, BG);
+  pageTitle_ = mkLabel(bar, "Alles im Blick", 24, 12, TXT, &lv_font_montserrat_32);
+  pageSubtitle_ = mkLabel(bar, "", 25, 40, MUTED, &uiFont14);
+  // Zustandspunkte (Sensor, AP, SD, WLAN) in einer Reihe
+  dotBle_ = mkBox(bar, 440, 28, 8, 8, PRESSED, 5, PRESSED);
+  mkLabel(bar, "Sensor", 454, 22, MUTED, &uiFont14);
+  dotAp_ = mkBox(bar, 520, 28, 8, 8, PRESSED, 5, PRESSED);
+  mkLabel(bar, "AP", 534, 22, MUTED, &uiFont14);
+  dotSd_ = mkBox(bar, 568, 28, 8, 8, PRESSED, 5, PRESSED);
+  mkLabel(bar, "SD", 582, 22, MUTED, &uiFont14);
+  dotWlan_ = mkBox(bar, 616, 28, 8, 8, PRESSED, 5, PRESSED);
+  mkLabel(bar, "WLAN", 630, 22, MUTED, &uiFont14);
+  date_ = mkLabel(bar, "--.--.----", 700, 24, MUTED, &uiFont14);
+  mkBox(bar, 806, 16, 1, 30, LINE, 0, LINE);
+  clock_ = mkLabel(bar, "--:--", 820, 14, TXT, &uiFont24);
+  mkBox(bar, 897, 16, 1, 30, LINE, 0, LINE);
+  lv_obj_t* statusHit = mkBox(bar, 902, 0, 122, 62, BG, 0, BG);
   lv_obj_set_style_bg_opa(statusHit, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(statusHit, 0, 0);
   lv_obj_add_flag(statusHit, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(statusHit, onStatusOpen, LV_EVENT_CLICKED, this);
   dotSys_ = mkBox(statusHit, 5, 26, 11, 11, GREEN, 6, GREEN);
   systemText_ = mkLabel(statusHit, "System --", 25, 22, MUTED, &uiFont14);
+
+  // Leiste unten: eine Pille, die aktive Seite hat eine helle Flaeche.
+  lv_obj_t* nav = mkBox(screen, 212, 526, 600, 66, RAIL, 33, LINE);
+  static const char* caps[PAGE_COUNT] = {"Start", "Ausrichten", "Wasser/Gas", "Energie", "Verlauf", "Setup"};
+  const lv_image_dsc_t* icons[PAGE_COUNT] = {&icon_home, &icon_level, &icon_water, &icon_bolt, &icon_chart, &icon_settings};
+  for (uint8_t i = 0; i < PAGE_COUNT; ++i) {
+    lv_obj_t* b = lv_button_create(nav);
+    lv_obj_set_pos(b, 6 + i * 98, 4);
+    lv_obj_set_size(b, 96, 58);
+    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(b, 0, 0);
+    lv_obj_set_style_radius(b, 28, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(PRESSED), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
+    pressFeedback(b, PRESSED);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    navMarkers_[i] = mkBox(b, 0, 0, 0, 0, BLUE, 0, BLUE);   // nicht sichtbar: die aktive Taste hat eine Flaeche
+    lv_obj_add_flag(navMarkers_[i], LV_OBJ_FLAG_HIDDEN);
+    navIcons_[i] = mkIcon(b, icons[i], 34, 15, MUTED, 224);
+    navLabels_[i] = mkLabel(b, caps[i], 0, 37, MUTED, &uiFont14);
+    lv_obj_set_width(navLabels_[i], 96);
+    lv_label_set_long_mode(navLabels_[i], LV_LABEL_LONG_MODE_CLIP);
+    lv_obj_set_style_text_align(navLabels_[i], LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_add_flag(navLabels_[i], LV_OBJ_FLAG_HIDDEN);   // nur Symbole, wie in der Vorlage
+    lv_obj_set_user_data(b, (void*)(intptr_t)i);
+    lv_obj_add_event_cb(b, onNav, LV_EVENT_CLICKED, this);
+    navBtns_[i] = b;
+  }
 }
 
 static lv_obj_t* mkAction(lv_obj_t* parent, const char* text, int32_t x, int32_t y, int32_t w, int32_t h,
@@ -623,21 +727,23 @@ void KnausUi::buildPortrait(lv_obj_t* screen) {
   const int bw = W / PAGE_COUNT;
   for (uint8_t i = 0; i < PAGE_COUNT; ++i) {
     lv_obj_t* b = lv_button_create(nav);
-    lv_obj_set_pos(b, i * bw, 0); lv_obj_set_size(b, bw, NAV);
+    const int ein = g_neuerLook ? 4 : 0;   // neuer Look: runde Tasten mit Abstand
+    lv_obj_set_pos(b, i * bw + ein, ein); lv_obj_set_size(b, bw - 2 * ein, NAV - 2 * ein);
     lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(b, 0, 0);
-    lv_obj_set_style_radius(b, 0, 0);
+    lv_obj_set_style_radius(b, g_neuerLook ? 18 : 0, 0);
     lv_obj_set_style_shadow_width(b, 0, 0);
     lv_obj_set_style_bg_color(b, lv_color_hex(PRESSED), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
     pressFeedback(b, PRESSED);
     lv_obj_set_style_pad_all(b, 0, 0);
     lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
-    navMarkers_[i] = mkBox(b, 0, 0, bw, 4, GREEN, 0, GREEN);
-    navIcons_[i] = mkIcon(b, icons[i], (bw - 28) / 2 - 2, 8, MUTED, 224);
-    navLabels_[i] = mkLabel(b, caps[i], 0, 44, MUTED, &uiFont14);
-    lv_obj_set_width(navLabels_[i], bw);
+    navMarkers_[i] = mkBox(b, 0, 0, g_neuerLook ? 0 : bw, g_neuerLook ? 0 : 4, GREEN, 0, GREEN);
+    navIcons_[i] = mkIcon(b, icons[i], (bw - 2 * ein - 28) / 2 - 2, 17, MUTED, 224);
+    navLabels_[i] = mkLabel(b, caps[i], 0, 42 - ein, MUTED, &uiFont14);
+    lv_obj_set_width(navLabels_[i], bw - 2 * ein);
     lv_obj_set_style_text_align(navLabels_[i], LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_add_flag(navLabels_[i], LV_OBJ_FLAG_HIDDEN);   // nur Symbole, wie in der Vorlage
     lv_obj_set_user_data(b, (void*)(intptr_t)i);
     lv_obj_add_event_cb(b, onNav, LV_EVENT_CLICKED, this);
     navBtns_[i] = b;
@@ -656,15 +762,15 @@ void KnausUi::buildPortrait(lv_obj_t* screen) {
     if (i == HOME) continue;
     lv_obj_set_scrollbar_mode(page, LV_SCROLLBAR_MODE_OFF);
     switch (i) {
-      case LEVEL: portraitLevel(page); break;
-      case WATER: portraitWater(page); break;
-      case ENERGY: portraitEnergy(page); break;
-      case HISTORY: portraitHistory(page); break;
+      case LEVEL: buildViewLevel(page, true); break;
+      case WATER: buildViewWater(page, true); break;
+      case ENERGY: buildViewEnergy(page, true); break;
+      case HISTORY: buildViewHistory(page, true); break;
       case SETTINGS: portraitSettings(page); break;
       default: break;
     }
   }
-  buildHomePortrait(pages_[HOME]);
+  buildViewHome(pages_[HOME], true);
 }
 
 static void scrollSenkrecht(lv_obj_t* page) {
@@ -680,9 +786,21 @@ void KnausUi::portraitLevel(lv_obj_t* page) {
   lv_obj_t* left = lv_obj_get_child(src, 0);
   lv_obj_t* rt = lv_obj_get_child(src, 1);
   lv_obj_t* rb = lv_obj_get_child(src, 2);
-  lv_obj_set_parent(rt, page); setBox(rt, 109, 8);      // 1 Quer ausrichten (382 breit)
-  lv_obj_set_parent(rb, page); setBox(rb, 109, 237);    // 2 Laengs ausrichten
-  lv_obj_set_parent(left, page); setBox(left, 86, 515); // Wohnwagen von oben (428 breit)
+  // Drei Karten in voller Breite (568), die Zeichnung des Wohnwagens steht mittig darunter.
+  lv_obj_set_parent(rt, page); setBox(rt, 16, 8, 568, 222);     // 1 Quer ausrichten
+  setBox(lv_obj_get_child(rt, 3), 135, 132);                    // Fahrzeugkoerper mittig
+  setBox(lv_obj_get_child(rt, 4), 162, 193);                    // LINKS
+  setBox(lv_obj_get_child(rt, 5), 363, 193);                    // RECHTS
+  lv_obj_set_parent(rb, page); setBox(rb, 16, 238, 568, 270);   // 2 Laengs ausrichten
+  for (int i = 4; i <= 6; ++i) setBox(lv_obj_get_child(rb, i), 16, lv_obj_get_style_y(lv_obj_get_child(rb, i), LV_PART_MAIN), 536);
+  lv_obj_set_parent(left, page); setBox(left, 16, 516, 568, 503);  // Wohnwagen von oben
+  {
+    const uint32_t nl = lv_obj_get_child_count(left);
+    for (uint32_t i = 1; i < nl; ++i) {   // 0 = Titel; Zeichnung um 70 nach rechts (428 -> 568)
+      lv_obj_t* c = lv_obj_get_child(left, i);
+      lv_obj_set_x(c, lv_obj_get_style_x(c, LV_PART_MAIN) + 70);
+    }
+  }
   scrollSenkrecht(page);   // 1018 hoch: unten wegwischen
 }
 
@@ -747,8 +865,7 @@ void KnausUi::portraitSettings(lv_obj_t* page) {
   scrollSenkrecht(page);
   const float f = 568.0F / 644.0F;
   lv_obj_set_parent(setHub_, page);
-  setBox(setHub_, 16, 0, 568, 503);
-  squeezeX(setHub_, f);
+  if (!g_neuerLook) { setBox(setHub_, 16, 0, 568, 503); squeezeX(setHub_, f); }
   for (int i = 0; i < kSetCats; ++i) {
     lv_obj_set_parent(setCat_[i], page);
     if (i != kSetGeraet) {
@@ -803,6 +920,7 @@ void KnausUi::buildHomePortrait(lv_obj_t* page) {
   mkLabel(batt, "Strom", x2, 173, MUTED, &uiFont14);
   bmsRuntime_ = mkLabel(batt, "--", x3, 143, TXT, &uiFont18);
   bmsRuntimeCaption_ = mkLabel(batt, "Restzeit", x3, 173, MUTED, &uiFont14);
+  batFill_ = mkGaugeSized(batt, 0, 508, 62, 40, 84, GREEN);
 
   // Wasser & Gas: zwei gleich gebaute Haelften
   lv_obj_t* wg = card(273, 215, WATER, "Wasser & Gas", &icon_water, BLUE);
@@ -824,6 +942,8 @@ void KnausUi::buildHomePortrait(lv_obj_t* page) {
   gasPctOv_ = mkLabel(gasTile2_, "--%", 0, 4, TXT, &uiFont20);
   gasRangeOv_ = mkLabel(gasTile2_, "-- Tage", 54, 5, TXT, &uiFont18);
   gasCaption_ = mkLabel(gasTile2_, "Gas - Reichweite", 0, 35, MUTED, &uiFont14);
+  tankFillHome_ = mkGaugeSized(wg, 1, 214, 56, 38, 68, BLUE);
+  gasFillHome_ = mkGaugeSized(wg, 2, 516, 62, 36, 62, AMBER);
 
   // Wohnklima
   lv_obj_t* klima = card(498, 175, HISTORY, "Wohnklima", &icon_thermo, BLUE, true);
@@ -865,15 +985,27 @@ void KnausUi::buildHomePortrait(lv_obj_t* page) {
 
 // ------------------------- Uebersicht -------------------------
 void KnausUi::buildHome(lv_obj_t* page) {
-  // Vier Messwertkarten wie im freigegebenen Entwurf. Die Wasserwaage bleibt
-  // ueber Ausrichten und die Weboberflaeche verfuegbar, ohne Home zu belegen.
-  lv_obj_t* state = mkBox(page, 22, 0, 790, 48, PANEL2, 14, LINE);
+  // Zeile 1: Status. Zeile 2: eine Karte mit Batterie, Wasser und Gas. Zeile 3: Klima und Energie.
+  lv_obj_t* state = mkBox(page, 0, 0, 984, 44, PANEL2, 14, LINE);
   lv_obj_add_flag(state, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(state, onStatusOpen, LV_EVENT_CLICKED, this);
-  homeStatusDot_ = mkBox(state, 16, 19, 10, 10, GREEN, 6, GREEN);
-  homeStatusFirst_ = mkLabel(state, "Lade Daten", 36, 13, TXT, &uiFont16);
-  mkBox(state, 194, 21, 5, 5, MUTED, 3, MUTED);
-  homeStatusSecond_ = mkLabel(state, "Messwerte werden erwartet", 211, 13, MUTED, &uiFont16);
+  homeStatusDot_ = mkBox(state, 16, 17, 10, 10, GREEN, 6, GREEN);
+  lv_obj_t* zeile = lv_obj_create(state);   // Text, Punkt, Text: waechst mit dem Inhalt
+  lv_obj_set_pos(zeile, 36, 0); lv_obj_set_size(zeile, 700, 42);
+  lv_obj_set_style_bg_opa(zeile, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(zeile, 0, 0);
+  lv_obj_set_style_pad_all(zeile, 0, 0);
+  lv_obj_set_style_pad_column(zeile, 10, 0);
+  lv_obj_remove_flag(zeile, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_remove_flag(zeile, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_flex_flow(zeile, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(zeile, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  homeStatusFirst_ = mkLabel(zeile, "Lade Daten", 0, 0, TXT, &uiFont16);
+  mkBox(zeile, 0, 0, 5, 5, MUTED, 3, MUTED);
+  homeStatusSecond_ = mkLabel(zeile, "Messwerte werden erwartet", 0, 0, MUTED, &uiFont16);
+  homeFooter_ = mkLabel(state, "Live-Daten", 984 - 16 - 190, 13, MUTED, &uiFont14);
+  lv_obj_set_width(homeFooter_, 190);
+  lv_obj_set_style_text_align(homeFooter_, LV_TEXT_ALIGN_RIGHT, 0);
 
   auto card = [&](int x, int y, int w, int h, Page dest, const char* title,
                   const lv_image_dsc_t* icon, uint32_t iconColor, bool climateLink = false) {
@@ -891,78 +1023,115 @@ void KnausUi::buildHome(lv_obj_t* page) {
     mkBox(c, x, y, w, h, LINE, 0, LINE);
   };
 
-  lv_obj_t* battery = card(22, 60, 389, 221, ENERGY, "Batterie", &icon_battery, GREEN);
-  bmsSoc_ = mkLabel(battery, "--%", 20, 63, TXT, &lv_font_montserrat_48);
-  divider(battery, 20, 135, 349, 1);
-  divider(battery, 136, 151, 1, 58);
-  divider(battery, 260, 151, 1, 58);
-  bmsV_ = mkLabel(battery, "-- V", 20, 153, TXT, &uiFont20);
-  mkLabel(battery, "Spannung", 20, 184, MUTED, &uiFont14);
-  bmsA_ = mkLabel(battery, "-- A", 150, 153, TXT, &uiFont20);
-  mkLabel(battery, "Strom", 150, 184, MUTED, &uiFont14);
-  bmsRuntime_ = mkLabel(battery, "--", 276, 154, TXT, &uiFont18);
-  bmsRuntimeCaption_ = mkLabel(battery, "Restzeit", 276, 184, MUTED, &uiFont14);
+  // Abgeschaltete Sensoren verschwinden, die uebrigen Kacheln teilen sich die Breite (layoutHero()).
+  lv_obj_t* hero = mkBox(page, 0, 52, 984, 212, PANEL, 24, LINE);
+  auto tile = [&](int i, const char* title, const lv_image_dsc_t* icon, uint32_t col,
+                  lv_event_cb_t cb, void* ud) {
+    lv_obj_t* w = mkBox(hero, 6, 6, 324, 200, PANEL, 20, PANEL);
+    lv_obj_set_style_bg_opa(w, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(w, 0, 0);
+    lv_obj_set_style_bg_color(w, lv_color_hex(PANEL2), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(w, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_add_flag(w, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_user_data(w, ud);
+    lv_obj_add_event_cb(w, cb, LV_EVENT_CLICKED, this);
+    lv_obj_t* g = mkBox(w, 0, 0, 300, 200, PANEL, 0, PANEL);
+    lv_obj_set_style_bg_opa(g, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(g, 0, 0);
+    lv_obj_remove_flag(g, LV_OBJ_FLAG_CLICKABLE);
+    mkIcon(g, icon, 14, 14, col, 224);
+    mkLabel(g, title, 50, 17, TXT, &uiFont20);
+    heroTile_[i] = w;
+    heroGrp_[i] = g;
+    return g;
+  };
+  constexpr int32_t kTx = 100;   // linke Kante der Werte, rechts neben der Form
 
-  lv_obj_t* water = card(423, 60, 389, 221, WATER, "Wasser & Gas", &icon_water, BLUE);
-  // Zwei gleich gebaute Haelften: links Frischwasser, rechts Gas. Oben der Wert gross,
-  // unten Fuellstand und Reichweite.
-  fwLiters_ = mkLabel(water, "-- L", 20, 63, TXT, &lv_font_montserrat_48);
-  divider(water, 20, 135, 349, 1);
-  divider(water, 194, 151, 1, 58);
-  fwPct_ = mkLabel(water, "--%", 20, 153, TXT, &uiFont20);
-  fwRange_ = mkLabel(water, "-- Tage", 74, 154, TXT, &uiFont18);
-  mkLabel(water, "Wasser - Reichweite", 20, 184, MUTED, &uiFont14);
+  lv_obj_t* gb = tile(0, "Batterie", &icon_battery, GREEN, onHotspot, (void*)(intptr_t)ENERGY);
+  batFill_ = mkGaugeSized(gb, 0, 16, 64, 62, 122, GREEN);
+  bmsSoc_ = mkLabel(gb, "--%", kTx, 40, TXT, &lv_font_montserrat_48);
+  bmsV_ = mkLabel(gb, "-- V", kTx, 102, TXT, &uiFont20);
+  bmsA_ = mkLabel(gb, "-- A", kTx, 128, TXT, &uiFont20);
+  bmsRuntime_ = mkLabel(gb, "--", kTx, 156, TXT, &uiFont18);
+  bmsRuntimeCaption_ = mkLabel(gb, "Restzeit", kTx, 178, MUTED, &uiFont14);
+
+  lv_obj_t* gw = tile(1, "Wasser", &icon_water, BLUE, onHotspot, (void*)(intptr_t)WATER);
+  tankFillHome_ = mkGaugeSized(gw, 1, 16, 64, 62, 122, BLUE);
+  fwLiters_ = mkLabel(gw, "-- L", kTx, 40, TXT, &lv_font_montserrat_48);
+  fwPct_ = mkLabel(gw, "--%", kTx, 102, TXT, &uiFont20);
+  fwRange_ = mkLabel(gw, "-- Tage", kTx, 128, TXT, &uiFont18);
+  mkLabel(gw, "Wasser - Reichweite", kTx, 156, MUTED, &uiFont14);
+
+  lv_obj_t* gg = tile(2, "Gas", &icon_flame, AMBER, onGasDetail, nullptr);
+  gasFillHome_ = mkGaugeSized(gg, 2, 16, 70, 62, 100, AMBER);
   auto gasBox = [&](int32_t x, int32_t y, int32_t w, int32_t h) {
-    lv_obj_t* t = mkBox(water, x, y, w, h, PANEL, 0, PANEL);
+    lv_obj_t* t = mkBox(gg, x, y, w, h, PANEL, 0, PANEL);
     lv_obj_set_style_bg_opa(t, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(t, 0, 0);
     lv_obj_add_flag(t, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(t, onGasDetail, LV_EVENT_CLICKED, this);
     return t;
   };
-  gasTile_ = gasBox(200, 55, 169, 76);
-  gasKg_ = mkLabel(gasTile_, "-- kg", 5, 8, TXT, &lv_font_montserrat_48);
-  gasTile2_ = gasBox(200, 148, 169, 66);
-  gasPctOv_ = mkLabel(gasTile2_, "--%", 5, 5, TXT, &uiFont20);
-  gasRangeOv_ = mkLabel(gasTile2_, "-- Tage", 59, 6, TXT, &uiFont18);
-  gasCaption_ = mkLabel(gasTile2_, "Gas - Reichweite", 5, 36, MUTED, &uiFont14);
+  gasTile_ = gasBox(kTx, 34, 190, 64);
+  gasKg_ = mkLabel(gasTile_, "-- kg", 0, 6, TXT, &lv_font_montserrat_48);
+  gasTile2_ = gasBox(kTx, 100, 190, 96);
+  gasPctOv_ = mkLabel(gasTile2_, "--%", 0, 2, TXT, &uiFont20);
+  gasRangeOv_ = mkLabel(gasTile2_, "-- Tage", 0, 28, TXT, &uiFont18);
+  gasCaption_ = mkLabel(gasTile2_, "Gas - Reichweite", 0, 56, MUTED, &uiFont14);
+  layoutHero();
 
-  lv_obj_t* climate = card(22, 293, 389, 196, HISTORY, "Wohnklima", &icon_thermo, BLUE, true);
-  divider(climate, 136, 78, 1, 93);
-  divider(climate, 260, 78, 1, 93);
+  lv_obj_t* climate = card(0, 276, 486, 182, HISTORY, "Wohnklima", &icon_thermo, BLUE, true);
+  climDiv_[0] = mkBox(climate, 168, 68, 1, 100, LINE, 0, LINE);
+  climDiv_[1] = mkBox(climate, 330, 68, 1, 100, LINE, 0, LINE);
   auto temperature = [&](int x, const char* name, lv_obj_t** holder, lv_obj_t** value) {
-    lv_obj_t* col = mkBox(climate, x, 79, 112, 90, PANEL, 0, PANEL);
+    lv_obj_t* col = mkBox(climate, x, 68, 136, 100, PANEL, 0, PANEL);
     lv_obj_set_style_bg_opa(col, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(col, 0, 0);
     lv_obj_remove_flag(col, LV_OBJ_FLAG_CLICKABLE);
     mkLabel(col, name, 0, 0, MUTED, &uiFont16);
-    *value = mkLabel(col, "-- \xC2\xB0" "C", 0, 40, TXT, &uiFont24);
+    *value = mkLabel(col, "-- \xC2\xB0" "C", 0, 34, TXT, &uiFont24);
     *holder = col;
   };
-  temperature(20, "Innen 1", &hsInside_, &coInside_);
-  coInsideRh_ = mkLabel(hsInside_, "", 0, 70, MUTED, &uiFont14);
-  coHoehe_ = mkLabel(climate, "", 214, 27, MUTED, &uiFont14);
-  lv_obj_set_width(coHoehe_, 124);
+  temperature(24, "Innen 1", &hsInside_, &coInside_);
+  coInsideRh_ = mkLabel(hsInside_, "", 0, 66, MUTED, &uiFont14);
+  coHoehe_ = mkLabel(climate, "", 486 - 44 - 8 - 190, 27, MUTED, &uiFont14);
+  lv_obj_set_width(coHoehe_, 190);
   lv_obj_set_style_text_align(coHoehe_, LV_TEXT_ALIGN_RIGHT, 0);
-  temperature(145, deviceAwningLabel() ? "Vorzelt" : "Innen 2", &hsAwning_, &coAwning_);
-  temperature(270, "Au\xC3\x9F" "en", &hsOutside_, &coOutside_);
+  temperature(186, deviceAwningLabel() ? "Vorzelt" : "Innen 2", &hsAwning_, &coAwning_);
+  temperature(348, "Au\xC3\x9F" "en", &hsOutside_, &coOutside_);
 
-  lv_obj_t* energy = card(423, 293, 389, 196, ENERGY, "Energie", &icon_bolt, GREEN);
-  divider(energy, 136, 78, 1, 93);
-  divider(energy, 260, 78, 1, 93);
-  mkLabel(energy, "Solar", 20, 79, MUTED, &uiFont16);
-  solW_ = mkLabel(energy, "-- W", 20, 120, TXT, &uiFont24);
-  mkLabel(energy, "Landstrom", 145, 79, MUTED, &uiFont16);
-  shoreW_ = mkLabel(energy, "-- W", 145, 120, TXT, &uiFont24);
-  shoreA_ = mkLabel(energy, "-- A", 145, 158, MUTED, &uiFont14);
-  shoreCostLbl_ = mkLabel(energy, "Heute", 270, 79, MUTED, &uiFont16);
-  shoreCost_ = mkLabel(energy, "-- EUR", 270, 122, TXT, &uiFont20);
-  mkLabel(energy, "Stromkosten", 270, 158, MUTED, &uiFont14);
+  lv_obj_t* energy = card(498, 276, 486, 182, ENERGY, "Energie", &icon_bolt, GREEN);
+  divider(energy, 168, 68, 1, 100);
+  divider(energy, 330, 68, 1, 100);
+  mkLabel(energy, "Solar", 24, 68, MUTED, &uiFont16);
+  solW_ = mkLabel(energy, "-- W", 24, 102, TXT, &uiFont24);
+  mkLabel(energy, "Landstrom", 186, 68, MUTED, &uiFont16);
+  shoreW_ = mkLabel(energy, "-- W", 186, 102, TXT, &uiFont24);
+  shoreA_ = mkLabel(energy, "-- A", 186, 140, MUTED, &uiFont14);
+  shoreCostLbl_ = mkLabel(energy, "Heute", 348, 68, MUTED, &uiFont16);
+  shoreCost_ = mkLabel(energy, "-- EUR", 348, 104, TXT, &uiFont20);
+  mkLabel(energy, "Stromkosten", 348, 140, MUTED, &uiFont14);
+}
 
-  divider(page, 22, 500, 790, 1);
-  homeFooter_ = mkLabel(page, "Live-Daten", 622, 506, MUTED, &uiFont14);
-  lv_obj_set_width(homeFooter_, 190);
-  lv_obj_set_style_text_align(homeFooter_, LV_TEXT_ALIGN_RIGHT, 0);
+// Legt die Kacheln der Uebersichtskarte nach den eingeschalteten Sensoren: Batterie immer,
+// Wasser und Gas nur wenn aktiv. Die sichtbaren Kacheln teilen sich die Kartenbreite.
+void KnausUi::layoutHero() {
+  const uint16_t mask = deviceModulesMask();
+  const bool vis[3] = {true, moduleEnabled(mask, Module::Water),
+                       moduleEnabled(mask, Module::Gas) && deviceGasSource() != GAS_SRC_OFF};
+  heroSig_ = (uint32_t)mask << 8 | deviceGasSource();
+  const int n = (vis[0] ? 1 : 0) + (vis[1] ? 1 : 0) + (vis[2] ? 1 : 0);
+  const int tw = (heroW_ - 12) / n;
+  int k = 0;
+  for (int i = 0; i < 3; ++i) {
+    if (!heroTile_[i]) continue;
+    if (!vis[i]) { lv_obj_add_flag(heroTile_[i], LV_OBJ_FLAG_HIDDEN); continue; }
+    lv_obj_remove_flag(heroTile_[i], LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_pos(heroTile_[i], 6 + k * tw, 6);
+    lv_obj_set_size(heroTile_[i], tw, heroH_ - 12);
+    lv_obj_set_pos(heroGrp_[i], (tw - 180) / 2, (heroH_ - 12 - 260) / 2);
+    ++k;
+  }
 }
 
 // ---- Platzhalter-Seiten (Phase 2 fuellt sie mit voller Demo-Optik) ----
@@ -974,7 +1143,7 @@ static lv_obj_t* panelT(lv_obj_t* page, int32_t x, int32_t y, int32_t w, int32_t
 }
 static lv_obj_t* cellV(lv_obj_t* parent, int32_t x, int32_t y, int32_t w, int32_t h,
                        const char* title, const char* val, uint32_t vcol, const lv_font_t* vfont) {
-  lv_obj_t* c = mkBox(parent, x, y, w, h, PANEL2, 12, LINE);
+  lv_obj_t* c = g_neuerLook ? mkBox(parent, x, y, w, h, WELL, 18, WELL) : mkBox(parent, x, y, w, h, PANEL2, 12, LINE);
   mkLabel(c, title, 12, 10, MUTED, &uiFont14);
   return mkLabel(c, val, 12, 32, vcol, vfont);
 }
@@ -1017,7 +1186,7 @@ static lv_obj_t* mkAction(lv_obj_t* parent, const char* text, int32_t x, int32_t
   lv_obj_set_pos(b, x, y); lv_obj_set_size(b, w, h);
   lv_obj_set_style_bg_color(b, lv_color_hex(PANEL2), 0);
   lv_obj_set_style_border_color(b, lv_color_hex(LINE), 0);
-  lv_obj_set_style_border_width(b, 1, 0); lv_obj_set_style_radius(b, 12, 0);
+  lv_obj_set_style_border_width(b, 1, 0); lv_obj_set_style_radius(b, g_neuerLook ? 16 : 12, 0);
   pressFeedback(b, PRESSED);
   lv_obj_set_style_shadow_width(b, 0, 0);  // keine Theme-Schatten (Strich-/Kantenartefakte)
   lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
@@ -1057,7 +1226,7 @@ static void zeigeFrage(const char* titel, const char* text,
   lv_obj_set_style_bg_color(k, lv_color_hex(PANEL), 0);
   lv_obj_set_style_border_color(k, lv_color_hex(REDC), 0);
   lv_obj_set_style_border_width(k, 2, 0);
-  lv_obj_set_style_radius(k, 12, 0);
+  lv_obj_set_style_radius(k, g_neuerLook ? 26 : 12, 0);
   lv_obj_set_style_shadow_width(k, 0, 0);
   lv_obj_remove_flag(k, LV_OBJ_FLAG_SCROLLABLE);
 
@@ -1092,7 +1261,7 @@ static lv_obj_t* mkDrop(lv_obj_t* parent, int32_t x, int32_t y, int32_t w,
   lv_obj_set_style_bg_color(d, lv_color_hex(PANEL2), 0);
   lv_obj_set_style_border_color(d, lv_color_hex(LINE), 0);
   lv_obj_set_style_border_width(d, 1, 0);
-  lv_obj_set_style_radius(d, 12, 0);
+  lv_obj_set_style_radius(d, g_neuerLook ? 16 : 12, 0);
   lv_obj_set_style_text_color(d, lv_color_hex(TXT), 0);
   lv_obj_set_style_text_font(d, &uiFont16, 0);
   lv_obj_t* list = lv_dropdown_get_list(d);
@@ -1154,15 +1323,18 @@ void KnausUi::buildLevel(lv_obj_t* page) {
 void KnausUi::buildWater(lv_obj_t* page) {
   // Links: Frischwasser. Mitte: Gasflasche. Rechts: Verbrauch und Kalibrierung.
   lv_obj_t* left = panelT(page, 12, 8, 250, 503, "Frischwasser");
+  mkBox(left, 54, 49, 40, 12, LINE2, 4, LINE2);   // Stutzen
   lv_obj_t* tank = mkBox(left, 20, 60, 108, 420, WELL, 16, LINE2);
+  lv_obj_set_style_clip_corner(tank, true, 0);
   wTankFill_ = lv_obj_create(tank);
   lv_obj_set_style_bg_color(wTankFill_, lv_color_hex(BLUE), 0);
   lv_obj_set_style_bg_opa(wTankFill_, LV_OPA_80, 0);
   lv_obj_set_style_border_width(wTankFill_, 0, 0);
-  lv_obj_set_style_radius(wTankFill_, 14, 0);
+  lv_obj_set_style_radius(wTankFill_, 0, 0);
   lv_obj_remove_flag(wTankFill_, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_size(wTankFill_, 106, 210);
   lv_obj_align(wTankFill_, LV_ALIGN_BOTTOM_MID, 0, -1);
+  for (int i = 1; i <= 3; ++i) mkBox(tank, 106 - 18, 418 * i / 4 - 1, 16, 2, LINE2, 0, LINE2);   // Pegelstriche
   wLiters_ = mkLabel(left, "-- L", 142, 120, TXT, &uiFont24);
   wPct_ = mkLabel(left, "--%", 142, 158, BLUE, &uiFont20);
   wRange_ = mkLabel(left, "-- Tage", 142, 200, MUTED, &uiFont14);
@@ -1175,12 +1347,13 @@ void KnausUi::buildWater(lv_obj_t* page) {
   (void)hals;
   lv_obj_t* flasche = mkBox(gasPanel_, 20, 88, 108, 322, WELL, 34, LINE2);
   lv_obj_add_flag(flasche, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_style_clip_corner(flasche, true, 0);
   lv_obj_add_event_cb(flasche, onGasDetail, LV_EVENT_CLICKED, this);
   gasFill_ = lv_obj_create(flasche);
   lv_obj_set_style_bg_color(gasFill_, lv_color_hex(AMBER), 0);
   lv_obj_set_style_bg_opa(gasFill_, LV_OPA_80, 0);
   lv_obj_set_style_border_width(gasFill_, 0, 0);
-  lv_obj_set_style_radius(gasFill_, 32, 0);
+  lv_obj_set_style_radius(gasFill_, 0, 0);
   lv_obj_remove_flag(gasFill_, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_remove_flag(gasFill_, LV_OBJ_FLAG_CLICKABLE);   // Antippen soll die Flasche treffen
   lv_obj_set_size(gasFill_, 106, 3);
@@ -1247,6 +1420,7 @@ void KnausUi::buildHistory(lv_obj_t* page) {
   for (int i = 0; i < 5; ++i) {
     histTab_[i] = mkAction(left, tabs[i], 16 + i * 103, 42, 99, 48, nullptr, onHistTab, this);
     lv_obj_set_user_data(histTab_[i], (void*)(intptr_t)i);
+    if (g_neuerLook) lv_obj_set_style_radius(histTab_[i], 24, 0);
   }
   histChart_ = lv_chart_create(left);
   lv_obj_set_pos(histChart_, 16, 96);
@@ -1255,11 +1429,18 @@ void KnausUi::buildHistory(lv_obj_t* page) {
   lv_obj_set_style_bg_opa(histChart_, LV_OPA_COVER, 0);
   lv_obj_set_style_border_color(histChart_, lv_color_hex(LINE), 0);
   lv_obj_set_style_border_width(histChart_, 1, 0);
-  lv_obj_set_style_radius(histChart_, 10, 0);
+  lv_obj_set_style_radius(histChart_, g_neuerLook ? 18 : 10, 0);
   lv_obj_set_style_line_color(histChart_, lv_color_hex(PANEL2), LV_PART_MAIN);
   lv_obj_remove_flag(histChart_, LV_OBJ_FLAG_SCROLLABLE);
   lv_chart_set_type(histChart_, LV_CHART_TYPE_LINE);
   lv_chart_set_div_line_count(histChart_, 4, 6);
+  if (g_neuerLook) {
+    lv_obj_set_style_line_color(histChart_, lv_color_hex(LINE), LV_PART_MAIN);
+    lv_obj_set_style_line_width(histChart_, 1, LV_PART_MAIN);
+    lv_obj_set_style_line_opa(histChart_, LV_OPA_30, LV_PART_MAIN);
+    lv_obj_set_style_line_width(histChart_, 3, LV_PART_ITEMS);
+    lv_obj_set_style_size(histChart_, 0, 0, LV_PART_INDICATOR);
+  }
   histSeries_ = lv_chart_add_series(histChart_, lv_color_hex(AMBER), LV_CHART_AXIS_PRIMARY_Y);
   histSeries2_ = lv_chart_add_series(histChart_, lv_color_hex(BLUE), LV_CHART_AXIS_PRIMARY_Y);
   histEmptyLbl_ = mkLabel(left, "Noch keine Verlaufsdaten (SD/Logging)", 40, 260, MUTED, &uiFont16);
@@ -1269,6 +1450,7 @@ void KnausUi::buildHistory(lv_obj_t* page) {
   histPeriodBtn_[1] = mkAction(right, "7 Tage", 136, 42, 109, 48, nullptr, onHistPeriod, this);
   lv_obj_set_user_data(histPeriodBtn_[0], (void*)(intptr_t)1);
   lv_obj_set_user_data(histPeriodBtn_[1], (void*)(intptr_t)7);
+  if (g_neuerLook) { lv_obj_set_style_radius(histPeriodBtn_[0], 24, 0); lv_obj_set_style_radius(histPeriodBtn_[1], 24, 0); }
   const char* names[7] = {"Innen 1 min/max", deviceAwningLabel() ? "Vorzelt min/max" : "Innen 2 min/max",
                                  "Aussen min/max", "Batterie min/max",
                                  "Solar", "Landstrom", "Wasser-Delta"};
@@ -1281,6 +1463,555 @@ void KnausUi::buildHistory(lv_obj_t* page) {
   mkLabel(right, "Beim Oeffnen aktualisiert", 16, 475, MUTED, &uiFont14);
 }
 
+// ============ Querformat: eigene Aufteilung fuer 984 x 458 ============
+void KnausUi::buildLevelWide(lv_obj_t* page) {
+  lv_obj_t* left = panelT(page, 0, 0, 480, 458, "Wohnwagen von oben");
+  const int32_t ox = 26;   // die Zeichnung steht mittig in der breiteren Karte
+  mkLabel(left, "HINTEN", 142 + ox, 43, MUTED, &uiFont14);
+  lv_obj_t* van = mkBox(left, 55 + ox, 70, 222, 315, PANEL2, 36, CYAN);
+  mkBox(van, 109, 14, 3, 286, DIM, 0, DIM);
+  mkBox(van, 15, 156, 192, 3, DIM, 0, DIM);
+  mkBox(van, 22, 30, 178, 58, PRESSED, 18, DIM);
+  mkLabel(van, "WOHNWAGEN", 49, 46, TXT, &uiFont14);
+  mkBox(left, 37 + ox, 210, 20, 63, PANEL2, 7, LINE);
+  mkBox(left, 276 + ox, 210, 20, 63, PANEL2, 7, LINE);
+  bigBubble_ = mkBox(van, 102, 147, 18, 18, AMBER, 9, TXT);
+  mkBox(left, 162 + ox, 385, 6, 33, CYAN, 0, CYAN);
+  mkLabel(left, "DEICHSEL / VORN", 86 + ox, 427, CYAN, &uiFont14);
+  mkLabel(left, "Links / Rechts", 301 + ox, 97, MUTED, &uiFont14);
+  bigLR_ = mkLabel(left, "-- mm", 301 + ox, 121, TXT, &uiFont20);
+  mkLabel(left, "Vorn / Hinten", 301 + ox, 189, MUTED, &uiFont14);
+  bigFB_ = mkLabel(left, "-- mm", 301 + ox, 213, TXT, &uiFont20);
+  mkLabel(left, "Ziel", 301 + ox, 293, MUTED, &uiFont14);
+  mkLabel(left, "+/- 5 mm", 301 + ox, 317, GREEN, &uiFont18);
+
+  lv_obj_t* rt = panelT(page, 492, 0, 492, 222, "1  Quer ausrichten");
+  lvlStatus_ = mkLabel(rt, "--", 16, 48, AMBER, &uiFont18);
+  wedgeText_ = mkLabel(rt, "--", 16, 80, TXT, &uiFont16);
+  lv_obj_t* body = mkBox(rt, 97, 132, 298, 43, PANEL2, 22, LINE);
+  wheelBack_ = mkBox(body, 34, 29, 30, 30, PRESSED, 15, LINE);
+  wheelFront_ = mkBox(body, 234, 29, 30, 30, PRESSED, 15, LINE);
+  mkLabel(rt, "LINKS", 124, 193, MUTED, &uiFont14);
+  mkLabel(rt, "RECHTS", 325, 193, MUTED, &uiFont14);
+
+  lv_obj_t* rb = panelT(page, 492, 236, 492, 222, "2  Laengs ausrichten");
+  lvlPitchText_ = mkLabel(rb, "--", 16, 40, AMBER, &uiFont18);
+  mkLabel(rb, "Stuetzrad langsam nachstellen.", 16, 64, MUTED, &uiFont14);
+  lvlDimLbl_ = mkLabel(rb, "Fahrzeug: -- x -- mm", 16, 86, TXT, &uiFont14);
+  mkAction(rb, "Fahrzeugmasse eingeben", 16, 118, 230, 44, nullptr, onLevelCalOpen, this);
+  mkAction(rb, "Einbaulage einlernen", 254, 118, 222, 44, nullptr, onLernOpen, this);
+  mkAction(rb, "Aktuelle Position als Nullpunkt", 16, 168, 460, 44, nullptr, onZeroLevel);
+}
+
+void KnausUi::buildWaterWide(lv_obj_t* page) {
+  // Drei Spalten: Frischwasser, Gas, rechts Verbrauch und Kalibrierung.
+  lv_obj_t* left = panelT(page, 0, 0, 320, 458, "Frischwasser");
+  waterPanel_ = left;
+  mkBox(left, 60, 50, 44, 12, LINE2, 4, LINE2);   // Stutzen
+  lv_obj_t* tank = mkBox(left, 24, 62, 116, 372, WELL, 18, LINE2);
+  lv_obj_set_style_clip_corner(tank, true, 0);
+  wTankFill_ = lv_obj_create(tank);
+  lv_obj_set_style_bg_color(wTankFill_, lv_color_hex(BLUE), 0);
+  lv_obj_set_style_bg_opa(wTankFill_, LV_OPA_80, 0);
+  lv_obj_set_style_border_width(wTankFill_, 0, 0);
+  lv_obj_set_style_radius(wTankFill_, 0, 0);
+  lv_obj_remove_flag(wTankFill_, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_size(wTankFill_, 114, 186);
+  lv_obj_align(wTankFill_, LV_ALIGN_BOTTOM_MID, 0, -1);
+  for (int i = 1; i <= 3; ++i) mkBox(tank, 114 - 18, 370 * i / 4 - 1, 16, 2, LINE2, 0, LINE2);   // Pegelstriche
+  wLiters_ = mkLabel(left, "-- L", 160, 72, TXT, &lv_font_montserrat_32);
+  wPct_ = mkLabel(left, "--%", 160, 120, BLUE, &uiFont24);
+  mkLabel(left, "Reichweite", 160, 176, MUTED, &uiFont14);
+  wRange_ = mkLabel(left, "-- Tage", 160, 198, CYAN, &uiFont20);
+
+  gasPanel_ = panelT(page, 332, 0, 320, 458, "Gas");
+  mkBox(gasPanel_, 62, 56, 40, 12, LINE2, 4, LINE2);   // Kragen
+  mkBox(gasPanel_, 70, 66, 24, 28, WELL, 6, LINE2);     // Hals
+  lv_obj_t* flasche = mkBox(gasPanel_, 24, 92, 116, 336, WELL, 38, LINE2);
+  lv_obj_add_flag(flasche, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_style_clip_corner(flasche, true, 0);
+  lv_obj_add_event_cb(flasche, onGasDetail, LV_EVENT_CLICKED, this);
+  gasFill_ = lv_obj_create(flasche);
+  lv_obj_set_style_bg_color(gasFill_, lv_color_hex(AMBER), 0);
+  lv_obj_set_style_bg_opa(gasFill_, LV_OPA_80, 0);
+  lv_obj_set_style_border_width(gasFill_, 0, 0);
+  lv_obj_set_style_radius(gasFill_, 0, 0);
+  lv_obj_remove_flag(gasFill_, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_remove_flag(gasFill_, LV_OBJ_FLAG_CLICKABLE);   // Antippen soll die Flasche treffen
+  lv_obj_set_size(gasFill_, 114, 3);
+  lv_obj_align(gasFill_, LV_ALIGN_BOTTOM_MID, 0, -1);
+  gasBigKg_ = mkLabel(gasPanel_, "-- kg", 160, 72, TXT, &lv_font_montserrat_32);
+  gasPct_ = mkLabel(gasPanel_, "--%", 160, 120, AMBER, &uiFont24);
+  mkLabel(gasPanel_, "Reichweite", 160, 176, MUTED, &uiFont14);
+  gasRange_ = mkLabel(gasPanel_, "-- Tage", 160, 198, CYAN, &uiFont20);
+  gasBigRate_ = mkLabel(gasPanel_, "", 160, 238, MUTED, &uiFont14);
+  gasBigNote_ = mkLabel(gasPanel_, "", 160, 258, MUTED, &uiFont14);
+  gasBigSrc_ = mkLabel(gasPanel_, "", 160, 296, MUTED, &uiFont14);
+  gasBigHint_ = mkLabel(gasPanel_, "", 160, 322, AMBER, &uiFont14);
+  lv_label_set_long_mode(gasBigHint_, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_set_width(gasBigHint_, 148);
+  mkAction(gasPanel_, "Gas einrichten", 160, 392, 148, 48, nullptr, onGasOpen, this);
+
+  lv_obj_t* rt = panelT(page, 664, 0, 320, 222, "Verbrauch heute");
+  wConsumedToday_ = cellV(rt, 12, 48, 144, 78, "Seit 00:00", "-- L", TXT, &uiFont24);
+  wRangeCell_ = cellV(rt, 164, 48, 144, 78, "Reichweite", "--", CYAN, &uiFont24);
+  cellV(rt, 12, 136, 144, 78, "Bedarf/Tag", "11,4 L", MUTED, &uiFont24);
+  cellV(rt, 164, 136, 144, 78, "Sensor", "A02YYUW", TXT, &uiFont16);
+  lv_obj_t* rb = panelT(page, 664, 236, 320, 222, "Kalibrierung");
+  wCalCap_ = cellV(rb, 12, 48, 144, 78, "Tankvolumen", "-- L", TXT, &uiFont20);
+  wCalDist_ = cellV(rb, 164, 48, 144, 78, "Leer-Distanz", "-- mm", TXT, &uiFont20);
+  mkAction(rb, "Tank kalibrieren", 12, 142, 296, 52, nullptr, onWaterCalOpen, this);
+}
+
+void KnausUi::buildEnergyWide(lv_obj_t* page) {
+  // Vier Karten, 2 x 2.
+  lv_obj_t* v = panelT(page, 0, 0, 486, 223, "Victron SmartSolar");
+  mkLabel(v, "Datenquelle", 16, 46, MUTED, &uiFont14);
+  mkLabel(v, "BLE + VE.Direct", 16, 66, CYAN, &uiFont16);
+  eSolW_ = cellV(v, 16, 108, 226, 94, "PV Leistung", "-- W", AMBER, &lv_font_montserrat_32);
+  eSolA_ = cellV(v, 252, 108, 218, 94, "Ladestrom", "-- A", TXT, &lv_font_montserrat_32);
+
+  lv_obj_t* b = panelT(page, 498, 0, 486, 223, "JBD BMS / BLE");
+  eBatGauge_ = mkGaugeSized(b, 0, 22, 60, 52, 142, GREEN);
+  eBmsSoc_ = cellV(b, 100, 46, 180, 74, "SoC", "--%", GREEN, &lv_font_montserrat_32);
+  eBmsV_ = cellV(b, 290, 46, 180, 74, "Spannung", "-- V", TXT, &lv_font_montserrat_32);
+  eBmsA_ = cellV(b, 100, 128, 180, 74, "Strom", "-- A", TXT, &lv_font_montserrat_32);
+  eBmsW_ = cellV(b, 290, 128, 180, 74, "Leistung", "-- W", TXT, &lv_font_montserrat_32);
+  eBmsRuntime_ = mkLabel(b, "Restlaufzeit --", 186, 14, GREEN, &uiFont18);
+  lv_obj_set_width(eBmsRuntime_, 284);
+  lv_obj_set_style_text_align(eBmsRuntime_, LV_TEXT_ALIGN_RIGHT, 0);
+
+  lv_obj_t* s = panelT(page, 0, 235, 486, 223, "Landstrom / Shelly");
+  eShoreW_ = cellV(s, 16, 42, 226, 68, "Leistung", "-- W", TXT, &uiFont24);
+  eShoreV_ = cellV(s, 252, 42, 218, 68, "Spannung", "-- V", TXT, &uiFont24);
+  eShoreA_ = cellV(s, 16, 116, 226, 68, "Strom", "-- A", TXT, &uiFont24);
+  eShoreCost_ = cellV(s, 252, 116, 218, 68, "Kosten heute", "-- EUR", AMBER, &uiFont20);
+  eShoreDayKwh_ = mkLabel(s, "Heute: -- kWh", 16, 192, MUTED, &uiFont14);
+
+  lv_obj_t* u = panelT(page, 498, 235, 486, 223, "Urlaubsmodus");
+  urlaubCost_ = cellV(u, 16, 42, 276, 70, "Gesamtkosten", "-- EUR", AMBER, &lv_font_montserrat_32);
+  urlaubPrice_ = cellV(u, 304, 42, 166, 70, "EUR/kWh", "--", TXT, &uiFont24);
+  urlaubStart_ = mkLabel(u, "Start: --", 16, 118, MUTED, &uiFont14);
+  mkAction(u, "Urlaub starten", 16, 142, 226, 42, nullptr, onResetTrip, this);
+  mkAction(u, "Urlaub stoppen", 252, 142, 218, 42, nullptr, onStopTrip, this);
+  urlaubState_ = mkLabel(u, "Laufender Urlaub", 16, 192, GREEN, &uiFont14);
+}
+
+void KnausUi::buildHistoryWide(lv_obj_t* page) {
+  lv_obj_t* left = panelT(page, 0, 0, 700, 458, "Verlauf / SD-Protokoll");
+  static const char* tabs[5] = {"Temperatur", "Wasser", "Solar", "Landstrom", "Batterie"};
+  for (int i = 0; i < 5; ++i) {
+    histTab_[i] = mkAction(left, tabs[i], 16 + i * 134, 42, 128, 44, nullptr, onHistTab, this);
+    lv_obj_set_user_data(histTab_[i], (void*)(intptr_t)i);
+    if (g_neuerLook) lv_obj_set_style_radius(histTab_[i], 24, 0);
+  }
+  histChart_ = lv_chart_create(left);
+  lv_obj_set_pos(histChart_, 16, 96);
+  lv_obj_set_size(histChart_, 668, 342);
+  lv_obj_set_style_bg_color(histChart_, lv_color_hex(WELL), 0);
+  lv_obj_set_style_bg_opa(histChart_, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_color(histChart_, lv_color_hex(LINE), 0);
+  lv_obj_set_style_border_width(histChart_, 1, 0);
+  lv_obj_set_style_radius(histChart_, g_neuerLook ? 18 : 10, 0);
+  lv_obj_set_style_line_color(histChart_, lv_color_hex(PANEL2), LV_PART_MAIN);
+  lv_obj_remove_flag(histChart_, LV_OBJ_FLAG_SCROLLABLE);
+  lv_chart_set_type(histChart_, LV_CHART_TYPE_LINE);
+  lv_chart_set_div_line_count(histChart_, 4, 6);
+  if (g_neuerLook) {
+    lv_obj_set_style_line_color(histChart_, lv_color_hex(LINE), LV_PART_MAIN);
+    lv_obj_set_style_line_width(histChart_, 1, LV_PART_MAIN);
+    lv_obj_set_style_line_opa(histChart_, LV_OPA_30, LV_PART_MAIN);
+    lv_obj_set_style_line_width(histChart_, 3, LV_PART_ITEMS);
+    lv_obj_set_style_size(histChart_, 0, 0, LV_PART_INDICATOR);
+  }
+  histSeries_ = lv_chart_add_series(histChart_, lv_color_hex(AMBER), LV_CHART_AXIS_PRIMARY_Y);
+  histSeries2_ = lv_chart_add_series(histChart_, lv_color_hex(BLUE), LV_CHART_AXIS_PRIMARY_Y);
+  histEmptyLbl_ = mkLabel(left, "Noch keine Verlaufsdaten (SD/Logging)", 40, 250, MUTED, &uiFont16);
+  showHistory(0);  // echte Daten laden (beim Boot ggf. leer, Refresh beim Seitenaufruf)
+  lv_obj_t* right = panelT(page, 712, 0, 272, 458, "Auswertung");
+  histPeriodBtn_[0] = mkAction(right, "Heute", 16, 42, 112, 44, nullptr, onHistPeriod, this);
+  histPeriodBtn_[1] = mkAction(right, "7 Tage", 144, 42, 112, 44, nullptr, onHistPeriod, this);
+  lv_obj_set_user_data(histPeriodBtn_[0], (void*)(intptr_t)1);
+  lv_obj_set_user_data(histPeriodBtn_[1], (void*)(intptr_t)7);
+  if (g_neuerLook) { lv_obj_set_style_radius(histPeriodBtn_[0], 24, 0); lv_obj_set_style_radius(histPeriodBtn_[1], 24, 0); }
+  const char* names[7] = {"Innen 1 min/max", deviceAwningLabel() ? "Vorzelt min/max" : "Innen 2 min/max",
+                                 "Aussen min/max", "Batterie min/max",
+                                 "Solar", "Landstrom", "Wasser-Delta"};
+  const uint32_t cols[7] = {BLUE, BLUE, BLUE, GREEN, AMBER, AMBER, CYAN};
+  for (int i = 0; i < 7; ++i) {
+    const int32_t y = 98 + i * 46;
+    mkLabel(right, names[i], 16, y, MUTED, &uiFont14);
+    histAgg_[i] = mkLabel(right, "--", 16, y + 20, cols[i], &uiFont18);
+  }
+  mkLabel(right, "Beim Oeffnen aktualisiert", 16, 428, MUTED, &uiFont14);
+}
+
+
+// ===================== Neue Ansichten nach den Vorlagen =====================
+// Jede Ansicht ist eine Seite aus grossen Karten. Die Anzeigen (Beschriftungen, Fuellflaechen,
+// Schaltflaechen) kommen aus der unsichtbaren Datenebene und werden hierher umgehaengt, damit
+// update() unveraendert weiterschreibt.
+static lv_obj_t* vKarte(lv_obj_t* p, int32_t x, int32_t y, int32_t w, int32_t h) {
+  return mkBox(p, x, y, w, h, PANEL, 28, LINE);
+}
+static lv_obj_t* vDurchsichtig(lv_obj_t* p, int32_t x, int32_t y, int32_t w, int32_t h) {
+  lv_obj_t* o = lv_obj_create(p);
+  lv_obj_set_pos(o, x, y); lv_obj_set_size(o, w, h);
+  lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(o, 0, 0);
+  lv_obj_set_style_pad_all(o, 0, 0);
+  lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+  return o;
+}
+// gestrichelte Linie (waagerecht oder senkrecht) aus kurzen Balken
+static void vStrich(lv_obj_t* p, int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t col) {
+  const bool wr = (y1 == y2);
+  const int32_t len = wr ? (x2 - x1) : (y2 - y1);
+  for (int32_t d = 0; d + 8 <= len; d += 14) {
+    lv_obj_t* k = wr ? mkBox(p, x1 + d, y1 - 1, 8, 3, col, 0, col) : mkBox(p, x1 - 1, y1 + d, 3, 8, col, 0, col);
+    lv_obj_remove_flag(k, LV_OBJ_FLAG_CLICKABLE);
+  }
+}
+// Winkelanzeige: grosse Zahl mit Gradzeichen in einer Reihe
+static lv_obj_t* vWinkel(lv_obj_t* karte, int32_t x, int32_t y, lv_obj_t** zahl) {
+  lv_obj_t* z = vDurchsichtig(karte, x, y, 200, 60);
+  lv_obj_set_flex_flow(z, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(z, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+  lv_obj_set_style_pad_column(z, 6, 0);
+  *zahl = mkLabel(z, "--", 0, 0, TXT, &lv_font_montserrat_48);
+  lv_obj_t* ring = mkBox(z, 0, 0, 16, 16, PANEL, 8, MUTED);   // Gradzeichen
+  lv_obj_set_style_border_width(ring, 4, 0);
+  lv_obj_set_style_margin_top(ring, 10, 0);
+  return z;
+}
+
+void KnausUi::buildViewHome(lv_obj_t* page, bool pt) {
+  const int32_t x0 = pt ? 16 : 0, pw = pt ? 568 : 984;
+  // Die Statuszeile entfaellt: der Status steht oben in der Kopfzeile (Tipp darauf oeffnet ihn).
+  // Der alte Kasten bleibt unsichtbar als Datenebene; nur 'Demo-Daten' zieht in den Energiestreifen um.
+  lv_obj_add_flag(lv_obj_get_parent(homeStatusDot_), LV_OBJ_FLAG_HIDDEN);
+
+  // Karte mit drei Formen
+  heroW_ = pt ? 568 : 640; heroH_ = pt ? 372 : 368;
+  lv_obj_t* hero = vKarte(page, x0, 0, heroW_, heroH_);
+  struct Spalte { lv_obj_t* form; lv_obj_t* zahl; const char* titel; lv_obj_t* sub1; lv_obj_t* sub2; lv_event_cb_t cb; void* ud; };
+  const Spalte sp[3] = {
+    {lv_obj_get_parent(lv_obj_get_parent(batFill_)), bmsSoc_, "Batterie", bmsV_, bmsRuntime_, onHotspot, (void*)(intptr_t)ENERGY},
+    {lv_obj_get_parent(lv_obj_get_parent(tankFillHome_)), fwLiters_, "Wasser", fwPct_, fwRange_, onHotspot, (void*)(intptr_t)WATER},
+    {lv_obj_get_parent(lv_obj_get_parent(gasFillHome_)), gasKg_, "Gas", gasPctOv_, gasRangeOv_, onGasDetail, nullptr}};
+  for (int i = 0; i < 3; ++i) {
+    lv_obj_t* col = vDurchsichtig(hero, 0, 0, 100, 100);
+    pressFeedback(col);
+    lv_obj_add_flag(col, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_user_data(col, sp[i].ud);
+    lv_obj_add_event_cb(col, sp[i].cb, LV_EVENT_CLICKED, this);
+    lv_obj_t* in = vDurchsichtig(col, 0, 0, 180, 260);
+    lv_obj_remove_flag(in, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_parent(sp[i].form, in);
+    // feste Masse aus dem Stil lesen: lv_obj_get_width() kennt neue Objekte erst nach dem ersten Layout
+    setBox(sp[i].form, (180 - lv_obj_get_style_width(sp[i].form, LV_PART_MAIN)) / 2,
+           8 + 128 - lv_obj_get_style_height(sp[i].form, LV_PART_MAIN));
+    lv_obj_set_parent(sp[i].zahl, in); setBox(sp[i].zahl, 0, 146, 180);
+    lv_obj_set_style_text_align(sp[i].zahl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_t* tl = mkLabel(in, sp[i].titel, 0, 208, MUTED, &uiFont16);
+    lv_obj_set_width(tl, 180); lv_obj_set_style_text_align(tl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_t* row = vDurchsichtig(in, 0, 232, 180, 26);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, 10, 0);
+    lv_obj_set_parent(sp[i].sub1, row); lv_obj_set_style_text_font(sp[i].sub1, &uiFont16, 0);
+    lv_obj_set_parent(sp[i].sub2, row); lv_obj_set_style_text_font(sp[i].sub2, &uiFont16, 0);
+    heroTile_[i] = col; heroGrp_[i] = in;
+  }
+  layoutHero();
+
+  // Wohnklima als Tabelle
+  const int32_t kx = pt ? 16 : 656, ky = pt ? 384 : 0, kw = pt ? 568 : 328, kh = pt ? 372 : 368;
+  lv_obj_t* kl = vKarte(page, kx, ky, kw, kh);
+  pressFeedback(kl);
+  lv_obj_add_flag(kl, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_user_data(kl, (void*)(intptr_t)200);
+  lv_obj_add_event_cb(kl, onHotspot, LV_EVENT_CLICKED, this);
+  mkIcon(kl, &icon_thermo, 19, 17, BLUE, 288);
+  mkLabel(kl, "Wohnklima", 76, 18, TXT, &uiFont24);
+  mkIcon(kl, &icon_chevron, kw - 44, 23, MUTED, 192);
+  climBaseY_ = 64; climStep_ = pt ? 70 : 62;
+  const char* namen[4] = {"Innen", deviceAwningLabel() ? "Vorzelt" : "Innen 2", "Au\xC3\x9F" "en", "Wetter"};
+  lv_obj_t* werte[4] = {coInside_, coAwning_, coOutside_, nullptr};
+  for (int i = 0; i < 4; ++i) {
+    lv_obj_t* z = vDurchsichtig(kl, 0, climBaseY_ + i * climStep_, kw, 42);
+    lv_obj_remove_flag(z, LV_OBJ_FLAG_CLICKABLE);
+    mkBox(z, 24, 0, kw - 48, 1, LINE, 0, LINE);
+    mkLabel(z, namen[i], 24, 11, MUTED, &uiFont16);
+    lv_obj_t* v = werte[i];
+    if (i == 3) { homeWetter_ = mkLabel(z, "--", 0, 0, TXT, &uiFont18); v = homeWetter_; }
+    else lv_obj_set_parent(v, z);
+    lv_obj_set_style_text_font(v, &uiFont20, 0);
+    lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_RIGHT, 0);
+    setBox(v, kw - 24 - 190, 9, 190);
+    climRow_[i] = z;
+  }
+  if (coInsideRh_) { lv_obj_set_parent(coInsideRh_, climRow_[0]); setBox(coInsideRh_, 96, 14); }
+  if (coHoehe_) {
+    lv_obj_set_parent(coHoehe_, kl); setBox(coHoehe_, 24, kh - 32, kw - 48);
+    lv_obj_set_style_text_align(coHoehe_, LV_TEXT_ALIGN_LEFT, 0);
+  }
+  layoutClimate();
+
+  // Energie als Streifen
+  const int32_t ey = pt ? 768 : 380, eh = pt ? 84 : 78;
+  lv_obj_t* en = vKarte(page, x0, ey, pw, eh);
+  pressFeedback(en);
+  lv_obj_add_flag(en, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_user_data(en, (void*)(intptr_t)ENERGY);
+  lv_obj_add_event_cb(en, onHotspot, LV_EVENT_CLICKED, this);
+  homeCons_ = mkLabel(en, "-- W", 0, 0, TXT, &uiFont24);
+  struct Zelle { lv_obj_t* wert; const char* kopf; };
+  const Zelle ze[4] = {{solW_, "Solar"}, {homeCons_, "Verbrauch"}, {shoreW_, "Landstrom"}, {bmsA_, "Batteriestrom"}};
+  const int32_t cwid = pw / 4;
+  for (int i = 0; i < 4; ++i) {
+    lv_obj_set_parent(ze[i].wert, en);
+    lv_obj_set_style_text_font(ze[i].wert, &uiFont24, 0);
+    lv_obj_set_style_text_align(ze[i].wert, LV_TEXT_ALIGN_CENTER, 0);
+    setBox(ze[i].wert, i * cwid, pt ? 14 : 12, cwid);
+    lv_obj_t* kopf = mkLabel(en, ze[i].kopf, i * cwid, pt ? 50 : 46, MUTED, &uiFont14);
+    lv_obj_set_width(kopf, cwid); lv_obj_set_style_text_align(kopf, LV_TEXT_ALIGN_CENTER, 0);
+  }
+  if (homeFooter_) {   // Demo-/Live-Hinweis klein oben rechts im Streifen
+    lv_obj_set_parent(homeFooter_, en);
+    setBox(homeFooter_, pw - 16 - 190, 2, 190);
+    lv_obj_set_style_text_align(homeFooter_, LV_TEXT_ALIGN_RIGHT, 0);
+  }
+}
+
+void KnausUi::buildViewLevel(lv_obj_t* page, bool pt) {
+  const int32_t cw = pt ? 568 : 484, ch = 300, pw = pt ? 568 : 984;
+  lv_obj_t* a = vKarte(page, pt ? 16 : 0, pt ? 8 : 0, cw, ch);
+  lv_obj_t* b = vKarte(page, pt ? 16 : 500, pt ? 320 : 0, cw, ch);
+  mkLabel(a, "L\xC3\xA4ngs", 24, 20, MUTED, &uiFont16);
+  mkLabel(b, "Quer", 24, 20, MUTED, &uiFont16);
+  lv_obj_t* karten[2] = {a, b};
+  for (lv_obj_t* c : karten) mkBox(c, 24, 154, cw - 48, 3, LINE2, 0, LINE2);   // Boden
+
+  // Laengs: Seitenansicht mit Deichsel rechts, dreht sich um die Achse
+  lvlRotP_ = vDurchsichtig(a, (cw - 250) / 2, 56, 250, 104);
+  lv_obj_set_style_transform_pivot_x(lvlRotP_, 98, 0);
+  lv_obj_set_style_transform_pivot_y(lvlRotP_, 79, 0);
+  lvlBodyP_ = mkBox(lvlRotP_, 10, 14, 180, 66, PANEL2, 24, LINE2);
+  lv_obj_set_style_border_width(lvlBodyP_, 3, 0);
+  mkBox(lvlRotP_, 122, 28, 52, 26, PRESSED, 10, PRESSED);
+  mkBox(lvlRotP_, 190, 52, 48, 6, LINE2, 3, LINE2);
+  mkBox(lvlRotP_, 232, 52, 6, 46, LINE2, 3, LINE2);
+  mkBox(lvlRotP_, 79, 60, 38, 38, WELL, 19, LINE2);
+  vWinkel(a, 24, 182, &lvlAngP_);
+  lvlCapP_ = mkLabel(a, "--", 24, 248, MUTED, &uiFont16);
+
+  // Quer: Ansicht von hinten
+  lvlRotR_ = vDurchsichtig(b, (cw - 200) / 2, 56, 200, 104);
+  lv_obj_set_style_transform_pivot_x(lvlRotR_, 100, 0);
+  lv_obj_set_style_transform_pivot_y(lvlRotR_, 98, 0);
+  lvlBodyR_ = mkBox(lvlRotR_, 24, 8, 152, 84, PANEL2, 26, LINE2);
+  lv_obj_set_style_border_width(lvlBodyR_, 3, 0);
+  mkBox(lvlRotR_, 58, 22, 84, 34, PRESSED, 10, PRESSED);
+  mkBox(lvlRotR_, 10, 62, 36, 36, WELL, 18, LINE2);
+  mkBox(lvlRotR_, 154, 62, 36, 36, WELL, 18, LINE2);
+  vWinkel(b, 24, 182, &lvlAngR_);
+  lvlCapR_ = mkLabel(b, "--", 24, 248, MUTED, &uiFont16);
+
+  // Leiste unten: Hinweis und Knoepfe
+  const int32_t by = pt ? 632 : 316, bh = pt ? 220 : 142;
+  lv_obj_t* bar = vKarte(page, pt ? 16 : 0, by, pw, bh);
+  lvlHint_ = mkLabel(bar, "--", 24, 18, TXT, &uiFont18);
+  lv_obj_set_width(lvlHint_, pw - 48);
+  lv_label_set_long_mode(lvlHint_, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_t* nullp = mkAction(bar, "Nullpunkt setzen", 24, pt ? 100 : 76, pt ? 262 : 300, 54, nullptr, onZeroLevel);
+  lv_obj_set_style_bg_color(nullp, lv_color_hex(BLUE), 0);
+  mkAction(bar, "Einrichten", pt ? 298 : 336, pt ? 100 : 76, pt ? 246 : 260, 54, nullptr, onLevelSetupOpen, this);
+  if (lvlDimLbl_) { lv_obj_set_parent(lvlDimLbl_, bar); lv_obj_set_pos(lvlDimLbl_, pt ? 24 : 620, pt ? 170 : 92); }
+}
+
+void KnausUi::buildViewWater(lv_obj_t* page, bool pt) {
+  const int32_t cw = pt ? 568 : 484, ch = pt ? 380 : 360;
+  waterCardW_ = cw; waterFullW_ = pt ? cw : 984;
+  const int32_t wx = pt ? 16 : 0, wy = pt ? 8 : 0, gx = pt ? 16 : 500, gy = pt ? 8 + ch + 12 : 0;
+  // Gas-Zeiger vor dem Umhaengen holen
+  lv_obj_t* gasBtn = lv_obj_get_child(gasPanel_, 12);
+  // Wasserkarte (Kinder: 0 Titel, 1 Stutzen, 2 Tank, 3 Liter, 4 Prozent, 5 "Reichweite", 6 Wert)
+  lv_obj_set_parent(waterPanel_, page); setBox(waterPanel_, wx, wy, cw, ch);
+  auto W = [&](int i) { return lv_obj_get_child(waterPanel_, i); };
+  const int32_t th = ch - 70 - 28;
+  setBox(W(0), 24, 20);  setBox(W(1), 64, 58);  setBox(W(2), 28, 70, 116, th);
+  setBox(W(3), 176, 64); setBox(W(4), 176, 128); setBox(W(5), 176, 184); setBox(W(6), 176, 206);
+  lv_obj_set_style_text_font(W(3), &lv_font_montserrat_48, 0);
+  for (int i = 1; i <= 3; ++i) setBox(lv_obj_get_child(W(2), i), 114 - 18, (th - 2) * i / 4 - 1);   // Pegelstriche
+  // Gaskarte (Kinder: 0 Titel, 1 Kragen, 2 Hals, 3 Flasche, 4 kg, 5 Prozent, 6 "Reichweite", 7 Wert,
+  // 8 Verbrauch, 9 Hinweis, 10 Quelle, 11 Warnung, 12 Knopf)
+  lv_obj_set_parent(gasPanel_, page); setBox(gasPanel_, gx, gy, cw, ch);
+  auto G = [&](int i) { return lv_obj_get_child(gasPanel_, i); };
+  setBox(G(0), 24, 20);  setBox(G(1), 66, 58);  setBox(G(2), 74, 68);  setBox(G(3), 28, 94, 116, ch - 94 - 28);
+  setBox(G(4), 176, 64); setBox(G(5), 176, 128); setBox(G(6), 176, 184); setBox(G(7), 176, 206);
+  setBox(G(8), 176, 244); setBox(G(9), 176, 264);
+  lv_obj_set_style_text_font(G(4), &lv_font_montserrat_48, 0);
+  setBox(G(10), cw - 24 - 180, 22, 180); lv_obj_set_style_text_align(G(10), LV_TEXT_ALIGN_RIGHT, 0);
+  setBox(G(11), 176, 288, cw - 176 - 24);
+  // Leiste unten
+  const int32_t by = pt ? 8 + ch + 12 + ch + 12 : ch + 16, bh = pt ? 84 : 82;
+  lv_obj_t* bar = vKarte(page, pt ? 16 : 0, by, pt ? 568 : 984, bh);
+  lv_obj_t* rb = lv_obj_get_parent(lv_obj_get_parent(wCalDist_));
+  lv_obj_t* kal = lv_obj_get_child(rb, (int32_t)lv_obj_get_child_count(rb) - 1);
+  lv_obj_set_parent(kal, bar); setBox(kal, 20, 14, pt ? 258 : 300, 54);
+  lv_obj_set_parent(gasBtn, bar); setBox(gasBtn, pt ? 290 : 332, 14, pt ? 258 : 300, 54);
+  if (!pt && wConsumedToday_) {
+    mkLabel(bar, "Heute verbraucht", 680, 14, MUTED, &uiFont14);
+    lv_obj_set_parent(wConsumedToday_, bar);
+    lv_obj_set_style_text_font(wConsumedToday_, &uiFont24, 0);
+    lv_obj_set_pos(wConsumedToday_, 680, 38);
+  }
+}
+
+void KnausUi::buildViewEnergy(lv_obj_t* page, bool pt) {
+  const int32_t fw = pt ? 568 : 596, fh = pt ? 340 : 330;
+  lv_obj_t* flow = vKarte(page, pt ? 16 : 0, pt ? 8 : 0, fw, fh);
+  mkLabel(flow, "Energiefluss", 24, 20, MUTED, &uiFont16);
+  const int32_t cy = pt ? 120 : 112, cxs = pt ? 84 : 90, cxb = fw / 2, cxv = fw - cxs;
+  auto kreis = [&](int32_t cx, int32_t y, int32_t d, uint32_t col, const char* cap, lv_obj_t* val, const lv_font_t* f) {
+    lv_obj_t* c = mkBox(flow, cx - d / 2, y - d / 2, d, d, WELL, d / 2, col);
+    lv_obj_set_style_border_width(c, 3, 0);
+    lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t* l = mkLabel(c, cap, 0, 14, MUTED, &uiFont14);
+    lv_obj_set_width(l, d - 6);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_CLIP);
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    if (val) {
+      lv_obj_set_parent(val, c);
+      lv_obj_set_style_text_font(val, f, 0);
+      lv_obj_align(val, LV_ALIGN_CENTER, 0, 12);
+    }
+    return c;
+  };
+  vStrich(flow, cxs + 62, cy, cxb - 68, cy, DIM);
+  vStrich(flow, cxb + 68, cy, cxv - 62, cy, DIM);
+  vStrich(flow, cxb, cy + 66, cxb, cy + 88, DIM);
+  flowCons_ = mkLabel(flow, "-- W", 0, 0, TXT, &uiFont20);
+  kreis(cxs, cy, 112, AMBER, "Solar", eSolW_, &uiFont20);
+  kreis(cxb, cy, 124, GREEN, "Batterie", eBmsSoc_, &lv_font_montserrat_32);
+  kreis(cxv, cy, 112, LINE2, "Verbrauch", flowCons_, &uiFont20);
+  kreis(cxb, cy + 140, 100, BLUE, "Landstrom", eShoreW_, &uiFont18);
+  if (eBmsRuntime_) { lv_obj_set_parent(eBmsRuntime_, flow); setBox(eBmsRuntime_, fw - 24 - 284, 20); }
+
+  // Werte
+  const int32_t vx = pt ? 16 : 612, vy = pt ? 360 : 0, vw = pt ? 568 : 372, vh = pt ? 300 : 330;
+  lv_obj_t* vk = vKarte(page, vx, vy, vw, vh);
+  mkLabel(vk, "Werte", 24, 20, MUTED, &uiFont16);
+  struct Z { const char* name; lv_obj_t* val; };
+  const Z zeilen[7] = {{"Batterie Spannung", eBmsV_}, {"Batterie Strom", eBmsA_}, {"Batterie Leistung", eBmsW_},
+                       {"Solar Ladestrom", eSolA_}, {"Landstrom Spannung", eShoreV_}, {"Landstrom Strom", eShoreA_},
+                       {"Kosten heute", eShoreCost_}};
+  const int32_t step = pt ? 34 : 38;
+  for (int i = 0; i < 7; ++i) {
+    const int32_t y = 58 + i * step;
+    if (i) mkBox(vk, 24, y - 6, vw - 48, 1, LINE, 0, LINE);
+    mkLabel(vk, zeilen[i].name, 24, y, MUTED, &uiFont16);
+    if (zeilen[i].val) {
+      lv_obj_set_parent(zeilen[i].val, vk);
+      lv_obj_set_style_text_font(zeilen[i].val, &uiFont18, 0);
+      lv_obj_set_style_text_align(zeilen[i].val, LV_TEXT_ALIGN_RIGHT, 0);
+      setBox(zeilen[i].val, vw - 24 - 170, y - 1, 170);
+    }
+  }
+
+  // Streifen unten: Preis, Landstrom heute, Urlaubsmodus
+  const int32_t sy = pt ? 672 : 346, sh = pt ? 200 : 112, sw = pt ? 568 : 984;
+  lv_obj_t* st = vKarte(page, pt ? 16 : 0, sy, sw, sh);
+  mkLabel(st, "Strompreis", 24, 18, MUTED, &uiFont14);
+  if (urlaubPrice_) { lv_obj_set_parent(urlaubPrice_, st); lv_obj_set_style_text_font(urlaubPrice_, &uiFont24, 0); lv_obj_set_pos(urlaubPrice_, 24, 42); }
+  mkLabel(st, "EUR/kWh", 100, 52, MUTED, &uiFont14);
+  const int32_t kx = pt ? 24 : 330, ky = pt ? 86 : 18;
+  mkLabel(st, "Landstrom heute", kx, ky, MUTED, &uiFont14);
+  if (eShoreDayKwh_) { lv_obj_set_parent(eShoreDayKwh_, st); lv_obj_set_style_text_font(eShoreDayKwh_, &uiFont20, 0); lv_obj_set_pos(eShoreDayKwh_, kx, ky + 24); }
+  mkAction(st, "Urlaubsmodus", pt ? 24 : sw - 24 - 260, pt ? 138 : 28, pt ? sw - 48 : 260, 56, nullptr, onVacationOpen, this);
+}
+
+void KnausUi::buildViewHistory(lv_obj_t* page, bool pt) {
+  const int32_t pw = pt ? 568 : 984, x0 = pt ? 16 : 0;
+  for (int i = 0; i < 5; ++i) {
+    lv_obj_set_parent(histTab_[i], page);
+    if (pt) setBox(histTab_[i], x0 + i * 112, 0, 107, 44); else setBox(histTab_[i], i * 144, 0, 136, 44);
+  }
+  for (int k = 0; k < 2; ++k) {
+    lv_obj_set_parent(histPeriodBtn_[k], page);
+    if (pt) setBox(histPeriodBtn_[k], x0 + k * 148, 52, 140, 44); else setBox(histPeriodBtn_[k], 744 + k * 124, 0, 116, 44);
+  }
+  const int32_t cy = pt ? 104 : 56, chh = pt ? 420 : 270;
+  lv_obj_t* ck = vKarte(page, x0, cy, pw, chh);
+  lv_obj_set_parent(histChart_, ck);
+  setBox(histChart_, 16, 16, pw - 32, chh - 32);
+  lv_obj_set_style_bg_opa(histChart_, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(histChart_, 0, 0);
+  lv_obj_set_parent(histEmptyLbl_, ck); setBox(histEmptyLbl_, 40, chh / 2 - 12);
+  // Kennzahlen
+  const int32_t sy = pt ? 536 : 338, sh = pt ? 276 : 120;
+  lv_obj_t* sk = vKarte(page, x0, sy, pw, sh);
+  const char* names[7] = {"Innen 1 min/max", deviceAwningLabel() ? "Vorzelt min/max" : "Innen 2 min/max",
+                          "Aussen min/max", "Batterie min/max", "Solar", "Landstrom", "Wasser-Delta"};
+  const int cols = pt ? 2 : 4;
+  const int32_t cwid = (pw - 48) / cols, rowh = pt ? 64 : 52;
+  for (int i = 0; i < 7; ++i) {
+    const int32_t x = 24 + (i % cols) * cwid, y = 14 + (i / cols) * rowh;
+    mkLabel(sk, names[i], x, y, MUTED, &uiFont14);
+    lv_obj_set_parent(histAgg_[i], sk); setBox(histAgg_[i], x, y + 20);
+  }
+}
+
+// ---- Dialoge: Ausrichten einrichten, Urlaubsmodus ----
+void KnausUi::onLevelSetupOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openLevelSetupModal(); }
+void KnausUi::onLvlSetupMass(lv_event_t* e) {
+  lv_async_call([](void* p) { auto* k = static_cast<KnausUi*>(p); k->closeModal(); k->openLevelCalModal(); }, lv_event_get_user_data(e));
+}
+void KnausUi::onLvlSetupLern(lv_event_t* e) {
+  lv_async_call([](void* p) { auto* k = static_cast<KnausUi*>(p); k->closeModal(); k->openLernModal(); }, lv_event_get_user_data(e));
+}
+void KnausUi::openLevelSetupModal() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  const int32_t pw = g_hochkant ? 520 : 560, ph = 260;
+  lv_obj_t* p = mkBox(modal_, ((g_hochkant ? 600 : 1024) - pw) / 2, 120, pw, ph, PANEL, 28, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Einrichten", 24, 18, TXT, &uiFont20);
+  mkAction(p, "X", pw - 72, 8, 48, 48, nullptr, onCloseModal, this);
+  mkAction(p, "Fahrzeugma\xC3\x9F" "e eingeben", 24, 84, pw - 48, 54, nullptr, onLvlSetupMass, this);
+  mkAction(p, "Einbaulage einlernen", 24, 152, pw - 48, 54, nullptr, onLvlSetupLern, this);
+}
+
+void KnausUi::onVacationOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openVacationModal(); }
+void KnausUi::openVacationModal() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  const int32_t pw = g_hochkant ? 540 : 700, ph = 330;
+  lv_obj_t* p = mkBox(modal_, ((g_hochkant ? 600 : 1024) - pw) / 2, 100, pw, ph, PANEL, 28, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Urlaubsmodus", 24, 18, TXT, &uiFont20);
+  mkAction(p, "X", pw - 72, 8, 48, 48, nullptr, onCloseModal, this);
+  mkLabel(p, "Gesamtkosten", 24, 76, MUTED, &uiFont14);
+  lv_obj_t* teile[3] = {urlaubCost_, urlaubStart_, urlaubState_};
+  for (int i = 0; i < 3; ++i) if (teile[i]) { vacHome_[i] = lv_obj_get_parent(teile[i]); lv_obj_set_parent(teile[i], p); }
+  if (urlaubCost_) { lv_obj_set_style_text_font(urlaubCost_, &lv_font_montserrat_32, 0); lv_obj_set_pos(urlaubCost_, 24, 98); }
+  if (urlaubStart_) lv_obj_set_pos(urlaubStart_, 24, 150);
+  if (urlaubState_) lv_obj_set_pos(urlaubState_, 24, 176);
+  vacOpen_ = true;
+  const int32_t bw = (pw - 64) / 2;
+  mkAction(p, "Urlaub starten", 24, 224, bw, 54, nullptr, onResetTrip, this);
+  mkAction(p, "Urlaub stoppen", 40 + bw, 224, bw, 54, nullptr, onStopTrip, this);
+}
+
 void KnausUi::buildSettings(lv_obj_t* page) {
   // Aufgeraeumt wie auf dem Handy: eine Einstiegsliste, jede Zeile oeffnet eine
   // Unterseite mit hoechstens fuenf Eintraegen; "< Zurueck" fuehrt zur Liste.
@@ -1288,6 +2019,35 @@ void KnausUi::buildSettings(lv_obj_t* page) {
                                          "Zubeh\xC3\xB6r und Zuordnung", "WLAN", "Energie",
                                          "Ger\xC3\xA4t und Diagnose", "Wartung"};
   setHub_ = panelT(page, 101, 8, 644, 503, nullptr);
+  if (g_neuerLook) {
+    // Einstiegsliste als grosse Kacheln: Symbol, Titel, Zustand. Quer 2 x 4, hochkant eine Spalte.
+    const bool pt = portrait_;
+    static const lv_image_dsc_t* const sym[kSetCats] = {&icon_sun, &icon_display, &icon_thermo, &icon_bluetooth,
+                                                       &icon_wifi, &icon_bolt, &icon_cpu, &icon_refresh};
+    static const uint32_t fb[kSetCats] = {AMBER, BLUE, GREEN, BLUE, CYAN, GREEN, MUTED, AMBER};
+    lv_obj_set_style_bg_opa(setHub_, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(setHub_, 0, 0);
+    lv_obj_set_style_pad_all(setHub_, 0, 0);
+    setBox(setHub_, pt ? 16 : 0, 0, pt ? 568 : 984, pt ? 884 : 458);
+    const int32_t kw = pt ? 568 : 486, kh = pt ? 100 : 104, gx = 12, gy = pt ? 12 : 10;
+    for (int i = 0; i < kSetCats; ++i) {
+      const int32_t x = pt ? 0 : (i % 2) * (kw + gx), y = (pt ? i : i / 2) * (kh + gy);
+      lv_obj_t* row = mkBox(setHub_, x, y, kw, kh, PANEL, 24, LINE);
+      pressFeedback(row);
+      lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_user_data(row, (void*)(intptr_t)i);
+      lv_obj_add_event_cb(row, onSettingsCat, LV_EVENT_CLICKED, this);
+      lv_obj_t* kachel = mkBox(row, 18, (kh - 60) / 2, 60, 60, WELL, 18, WELL);
+      lv_obj_remove_flag(kachel, LV_OBJ_FLAG_CLICKABLE);
+      mkIcon(kachel, sym[i], 14, 14, fb[i], 288);
+      mkLabel(row, titles[i], 96, (kh - 62) / 2, TXT, &uiFont20);
+      hubSt_[i] = mkLabel(row, "", 96, (kh - 62) / 2 + 36, MUTED, &uiFont14);
+      lv_obj_set_width(hubSt_[i], kw - 96 - 52);
+      lv_label_set_long_mode(hubSt_[i], LV_LABEL_LONG_MODE_DOTS);
+      mkIcon(row, &icon_chevron, kw - 42, (kh - 28) / 2, MUTED, 192);
+    }
+  } else
+  {
   for (int i = 0; i < kSetCats; ++i) {
     lv_obj_t* row = mkBox(setHub_, 12, 8 + i * 61, 620, 54, PANEL2, 14, LINE);
     pressFeedback(row);
@@ -1299,6 +2059,7 @@ void KnausUi::buildSettings(lv_obj_t* page) {
     lv_obj_set_width(hubSt_[i], 290);
     lv_obj_set_style_text_align(hubSt_[i], LV_TEXT_ALIGN_RIGHT, 0);
     mkIcon(row, &icon_chevron, 620 - 40, 15, MUTED, 192);
+  }
   }
   for (int i = 0; i < kSetCats; ++i) {
     setCat_[i] = panelT(page, 101, 8, 644, 503, nullptr);
@@ -1518,6 +2279,30 @@ void KnausUi::buildSettings(lv_obj_t* page) {
       lv_obj_set_y(c, lv_obj_get_style_y(c, LV_PART_MAIN) + 12);
     }
   }
+  if (g_neuerLook) {
+    // Neuer Look: jeder Abschnitt einer Unterseite steht auf einer eingelassenen, runden Karte.
+    // Die Karten liegen hinter dem Inhalt (Index 2, nach Zurueck-Knopf und Titel).
+    auto karte = [&](int cat, int32_t y, int32_t hh, uint32_t col = WELL, int32_t x = 8, int32_t w = 628) {
+      lv_obj_t* k = mkBox(setCat_[cat], x, y + 12, w, hh, col, 16, col);
+      lv_obj_remove_flag(k, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_move_to_index(k, 2);
+    };
+    karte(0, 44, 70);  karte(0, 124, 184);
+    karte(1, 54, 118); karte(1, 180, 118);
+    for (int i = 0; i < 4; ++i) karte(2, 50 + i * 52, 46);
+    karte(2, 254, 64);
+    karte(3, 52, 70);  karte(3, 132, 70);  karte(3, 212, 70);
+    karte(4, 46, 68);  karte(4, 120, 120); karte(4, 250, 66);
+    karte(5, 46, 122); karte(5, 174, 118); karte(5, 298, 116);
+    karte(kSetGeraet, 46, 262, WELL, 8, 372);
+    karte(kSetGeraet, 46, 318, WELL, 384, 252);
+    karte(7, 54, 82);  karte(7, 138, 82);  karte(7, 222, 82);  karte(7, 306, 56);
+    karte(7, 382, 90, 0x2a1210);
+    for (int i = 0; i < kSetCats; ++i) {   // "Zurueck" als runde Taste
+      lv_obj_t* zurueck = lv_obj_get_child(setCat_[i], 0);
+      if (zurueck) lv_obj_set_style_radius(zurueck, 24, 0);
+    }
+  }
   showSettingsCat(-1);
   refreshSystemInfo();
 }
@@ -1657,14 +2442,14 @@ void KnausUi::showPage(Page page) {
     if (pages_[i]) (i == page) ? lv_obj_remove_flag(pages_[i], LV_OBJ_FLAG_HIDDEN)
                                : lv_obj_add_flag(pages_[i], LV_OBJ_FLAG_HIDDEN);
     const bool act = (i == page);
-    if (navIcons_[i]) lv_obj_set_style_image_recolor(navIcons_[i], lv_color_hex(act ? GREEN : MUTED), 0);
+    if (navIcons_[i]) lv_obj_set_style_image_recolor(navIcons_[i], lv_color_hex(act ? TXT : MUTED), 0);
     if (navLabels_[i]) lv_obj_set_style_text_color(navLabels_[i], lv_color_hex(act ? TXT : MUTED), 0);
     if (navMarkers_[i]) {
       if (act) lv_obj_remove_flag(navMarkers_[i], LV_OBJ_FLAG_HIDDEN);
       else lv_obj_add_flag(navMarkers_[i], LV_OBJ_FLAG_HIDDEN);
     }
     if (navBtns_[i]) {
-      lv_obj_set_style_bg_color(navBtns_[i], lv_color_hex(PRESSED), 0);
+      lv_obj_set_style_bg_color(navBtns_[i], lv_color_hex(g_neuerLook ? BLUE : PRESSED), 0);
       lv_obj_set_style_bg_opa(navBtns_[i], act ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
   }
@@ -1715,6 +2500,12 @@ void KnausUi::closeModal() {
   if (bleList_) {  // strdup'te MACs freigeben
     uint32_t n = lv_obj_get_child_count(bleList_);
     for (uint32_t i = 0; i < n; ++i) { void* ud = lv_obj_get_user_data(lv_obj_get_child(bleList_, i)); if (ud) free(ud); }
+  }
+  if (vacOpen_) {   // die Urlaubsanzeigen gehoeren der Datenebene, nicht dem Dialog
+    if (urlaubCost_ && vacHome_[0]) lv_obj_set_parent(urlaubCost_, vacHome_[0]);
+    if (urlaubStart_ && vacHome_[1]) lv_obj_set_parent(urlaubStart_, vacHome_[1]);
+    if (urlaubState_ && vacHome_[2]) lv_obj_set_parent(urlaubState_, vacHome_[2]);
+    vacOpen_ = false;
   }
   lv_obj_delete(modal_);
   modal_ = nullptr; bleList_ = nullptr; bleStatus_ = nullptr; bleScanning_ = false;
@@ -2719,6 +3510,7 @@ void KnausUi::updateGasPage(const Telemetry& t) {
   } else snprintf(b, sizeof(b), "-- Tage");
   if (gasRange_) { const char* c = lv_label_get_text(gasRange_); if (!c || strcmp(c, b) != 0) lv_label_set_text(gasRange_, b); }
   setNum(gasPctOv_, "%.0f%%", pctOk ? t.gasPercent : NAN, "--%");
+  setGaugeFill(gasFillHome_, pctOk ? t.gasPercent : NAN);
   if (gasRangeOv_) {
     char r[24];
     if (kgOk) { const float tg = t.gasKg / rate; if (tg > 99.0F) snprintf(r, sizeof(r), "> 99 Tage"); else snprintf(r, sizeof(r), tr("%.0f Tage"), (double)tg); }
@@ -2737,7 +3529,8 @@ void KnausUi::updateGasPage(const Telemetry& t) {
   // Flasche fuellen; bei niedrigem Stand rot
   if (gasFill_) {
     const float pct = !pctOk ? 0.0F : (t.gasPercent < 0 ? 0.0F : t.gasPercent > 100 ? 100.0F : t.gasPercent);
-    int32_t hh = (int32_t)(320 * pct / 100.0F); if (hh < 3) hh = 3;
+    const int32_t innen = lv_obj_get_height(lv_obj_get_parent(gasFill_)) - 2;
+    int32_t hh = (int32_t)(innen * pct / 100.0F); if (hh < 3) hh = 3;
     if (lv_obj_get_height(gasFill_) != hh) { lv_obj_set_height(gasFill_, hh); lv_obj_align(gasFill_, LV_ALIGN_BOTTOM_MID, 0, -1); }
     const bool niedrig = pctOk && gasLowPct_ > 0 && t.gasPercent <= (float)gasLowPct_;
     lv_obj_set_style_bg_color(gasFill_, lv_color_hex(niedrig ? REDC : AMBER), 0);
@@ -3265,9 +4058,78 @@ void KnausUi::openPriceModal() {
 }
 
 // ---- Urlaubsmodus (Landstromkosten seit Reisebeginn) ----
-void KnausUi::onResetTrip(lv_event_t*) {
+// Vor dem Start fragt ein Dialog, ob der eingestellte Strompreis fuer diesen Urlaub stimmt.
+// Er zeigt den Wert gross; "Preis aendern" oeffnet die Eingabe, die ihn speichert und startet.
+void KnausUi::onResetTrip(lv_event_t* e) {
+  static_cast<KnausUi*>(lv_event_get_user_data(e))->openTripStartModal(false);
+}
+void KnausUi::onTripStartGo(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
   deviceResetTrip();
+  self->closeModal();
   showToast("Neuer Urlaub gestartet");
+}
+void KnausUi::onTripPriceEdit(lv_event_t* e) {
+  static_cast<KnausUi*>(lv_event_get_user_data(e))->openTripStartModal(true);
+}
+void KnausUi::onTripPriceGo(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  char v[16]; snprintf(v, sizeof(v), "%s", self->priceTA_ ? lv_textarea_get_text(self->priceTA_) : "");
+  for (char* p = v; *p; ++p) if (*p == ',') *p = '.';
+  const float price = atof(v);
+  if (price <= 0 || price > 10 || !deviceSetEnergyPrice(price)) {
+    showToast("Strompreis 0,01 - 10,00 EUR/kWh");
+    return;
+  }
+  deviceResetTrip();
+  self->closeModal();
+  showToast("Neuer Urlaub gestartet");
+}
+void KnausUi::openTripStartModal(bool aendern) {
+  closeModal();
+  bleList_ = nullptr; bleScanning_ = false; wifiScanning_ = false;
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  char pr[16]; snprintf(pr, sizeof(pr), "%.2f", (double)last_.energyPricePerKwh); comma(pr);
+  if (!aendern) {
+    lv_obj_t* p = mkBox(modal_, 112, 130, 800, 330, PANEL, 22, LINE);
+    lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+    mkLabel(p, "Urlaub starten", 24, 16, TXT, &uiFont20);
+    mkAction(p, "X", 736, 7, 48, 48, nullptr, onCloseModal, this);
+    lv_obj_t* fr = mkLabel(p, "Ist der Strompreis f\xC3\xBC" "r diesen Urlaub in Ordnung?", 24, 70, MUTED, &uiFont16);
+    lv_obj_set_width(fr, 752); lv_label_set_long_mode(fr, LV_LABEL_LONG_MODE_WRAP);
+    char big[32]; snprintf(big, sizeof(big), "%s EUR/kWh", pr);
+    mkLabel(p, big, 24, 112, TXT, &lv_font_montserrat_48);
+    lv_obj_t* hi = mkLabel(p, "Damit werden die Stromkosten dieses Urlaubs berechnet.", 24, 182, MUTED, &uiFont14);
+    lv_obj_set_width(hi, 752); lv_label_set_long_mode(hi, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_t* ja = mkAction(p, "Ja, Urlaub starten", 24, 248, 300, 56, nullptr, onTripStartGo, this);
+    lv_obj_set_style_bg_color(ja, lv_color_hex(BLUE), 0); lv_obj_set_style_border_color(ja, lv_color_hex(BLUE), 0);
+    mkAction(p, "Preis \xC3\xA4ndern", 340, 248, 220, 56, nullptr, onTripPriceEdit, this);
+    mkAction(p, "Abbrechen", 576, 248, 200, 56, nullptr, onCloseModal, this);
+    return;
+  }
+  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 190, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Strompreis f\xC3\xBC" "r diesen Urlaub", 24, 14, TXT, &uiFont20);
+  mkAction(p, "X", 880, 7, 48, 48, nullptr, onCloseModal, this);
+  mkLabel(p, "Strompreis (EUR/kWh)", 24, 62, MUTED, &uiFont14);
+  priceTA_ = lv_textarea_create(p);
+  lv_textarea_set_one_line(priceTA_, true);
+  lv_textarea_set_accepted_chars(priceTA_, "0123456789.,");
+  lv_textarea_set_max_length(priceTA_, 5);
+  lv_textarea_set_text(priceTA_, pr);
+  lv_obj_set_pos(priceTA_, 24, 88); lv_obj_set_size(priceTA_, 220, 54);
+  lv_obj_set_style_text_font(priceTA_, &uiFont20, 0);
+  lv_obj_add_event_cb(priceTA_, onKbFocus, LV_EVENT_FOCUSED, this);
+  mkLabel(p, "Erlaubt sind 0,01 bis 10,00", 270, 106, MUTED, &uiFont14);
+  lv_obj_t* go = mkAction(p, "Speichern und starten", 640, 118, 280, 54, nullptr, onTripPriceGo, this);
+  lv_obj_set_style_bg_color(go, lv_color_hex(BLUE), 0); lv_obj_set_style_border_color(go, lv_color_hex(BLUE), 0);
+  kb_ = lv_keyboard_create(modal_);
+  lv_keyboard_set_mode(kb_, LV_KEYBOARD_MODE_NUMBER);
+  lv_obj_set_size(kb_, 944, 300); lv_obj_align(kb_, LV_ALIGN_BOTTOM_MID, 0, -8);
+  lv_keyboard_set_textarea(kb_, priceTA_);
 }
 static void onStopTripGo(lv_event_t*) {
   deviceStopTrip();
@@ -3408,6 +4270,38 @@ void KnausUi::applySensorVisibility() {
   vis(gasTile_, sensorOn_[3]);
   vis(gasPanel_, sensorOn_[3]);
   vis(gasTile2_, sensorOn_[3]);
+  layoutClimate();
+  layoutWaterPage();
+}
+
+// Klima-Karte (Querformat): die eingeschalteten Fuehler teilen sich die Breite.
+void KnausUi::layoutClimate() {
+  if (!climRow_[0]) return;
+  const bool on[3] = {sensorOn_[0], sensorOn_[2], sensorOn_[1]};
+  int k = 0;
+  for (int i = 0; i < 3; ++i) {
+    if (!climRow_[i]) continue;
+    if (on[i]) { lv_obj_remove_flag(climRow_[i], LV_OBJ_FLAG_HIDDEN); lv_obj_set_y(climRow_[i], climBaseY_ + k * climStep_); ++k; }
+    else lv_obj_add_flag(climRow_[i], LV_OBJ_FLAG_HIDDEN);
+  }
+  if (climRow_[3]) lv_obj_set_y(climRow_[3], climBaseY_ + k * climStep_);
+}
+
+// Wasser-Seite (Querformat): ohne Gas wird die Wasser-Karte breit und ihr Inhalt rueckt in die Mitte.
+void KnausUi::layoutWaterPage() {
+  if (!waterPanel_) return;
+  // Ohne Gas wird die Wasserkarte zur ganzen Seite breit (nur im Querformat, im Hochformat
+  // steht sie ohnehin allein in ihrer Zeile) und der Inhalt rueckt in die Mitte.
+  const int soll = (sensorOn_[3] || waterFullW_ <= waterCardW_) ? 0 : (waterFullW_ - waterCardW_) / 2 + 70;
+  if (soll == waterShift_) return;
+  const int dx = soll - waterShift_;
+  const uint32_t n = lv_obj_get_child_count(waterPanel_);
+  for (uint32_t i = 1; i < n; ++i) {   // Kind 0 ist die Ueberschrift
+    lv_obj_t* c = lv_obj_get_child(waterPanel_, i);
+    lv_obj_set_x(c, lv_obj_get_x(c) + dx);
+  }
+  lv_obj_set_width(waterPanel_, soll ? waterFullW_ : waterCardW_);
+  waterShift_ = soll;
 }
 void KnausUi::onToggleSensor(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
@@ -4135,6 +5029,55 @@ void KnausUi::pollLernModal() {
   textWennAnders(lernStatus_, b);
 }
 
+void KnausUi::updateLevelView(float rollMm, float pitchMm, float widthMm, float lenMm) {
+  if (!lvlAngP_ || !lvlAngR_) return;
+  const bool have = isfinite(rollMm) && isfinite(pitchMm);
+  const float w = widthMm > 100.0F ? widthMm : 2300.0F, l = lenMm > 100.0F ? lenMm : 7600.0F;
+  const float rd = have ? atanf(rollMm / w) * 57.2958F : 0.0F;
+  const float pd = have ? atanf(pitchMm / l) * 57.2958F : 0.0F;
+  auto farbe = [](float mm) -> uint32_t { mm = fabsf(mm); return mm <= 5 ? GREEN : mm <= 10 ? AMBER : REDC; };
+  const uint32_t cp = have ? farbe(pitchMm) : MUTED, cr = have ? farbe(rollMm) : MUTED;
+  char b[24];
+  if (have) { snprintf(b, sizeof(b), "%.1f", (double)fabsf(pd)); comma(b); } else snprintf(b, sizeof(b), "--");
+  textWennAnders(lvlAngP_, b);
+  if (have) { snprintf(b, sizeof(b), "%.1f", (double)fabsf(rd)); comma(b); } else snprintf(b, sizeof(b), "--");
+  textWennAnders(lvlAngR_, b);
+  lv_obj_set_style_text_color(lvlAngP_, lv_color_hex(cp), 0);
+  lv_obj_set_style_text_color(lvlAngR_, lv_color_hex(cr), 0);
+  textWennAnders(lvlCapP_, !have ? "Keine Neigungsdaten" : fabsf(pitchMm) <= 5 ? "eben"
+                           : pitchMm > 0 ? "nach hinten geneigt" : "nach vorn geneigt");
+  textWennAnders(lvlCapR_, !have ? "Keine Neigungsdaten" : fabsf(rollMm) <= 5 ? "eben"
+                           : rollMm > 0 ? "nach links geneigt" : "nach rechts geneigt");
+  if (lvlBodyP_) lv_obj_set_style_border_color(lvlBodyP_, lv_color_hex(cp), 0);
+  if (lvlBodyR_) lv_obj_set_style_border_color(lvlBodyR_, lv_color_hex(cr), 0);
+  // Die Zeichnungen neigen sich dreifach uebertrieben (sonst sind 1 Grad nicht zu sehen).
+  auto neige = [](lv_obj_t* o, float deg) {
+    if (!o) return;
+    const int32_t r = (int32_t)(fmaxf(-12.0F, fminf(12.0F, -deg * 3.0F)) * 10.0F);
+    if (lv_obj_get_style_transform_rotation(o, LV_PART_MAIN) != r) lv_obj_set_style_transform_rotation(o, r, 0);
+  };
+  neige(lvlRotP_, pd);
+  neige(lvlRotR_, rd);
+  if (lvlHint_) {
+    char hh[160];
+    const bool ok = have && fabsf(rollMm) <= 5 && fabsf(pitchMm) <= 5;
+    if (!have) snprintf(hh, sizeof(hh), "%s", tr("Warte auf Neigungsdaten"));
+    else if (ok) snprintf(hh, sizeof(hh), "%s", tr("Alles im Lot - beide Achsen im Zielbereich"));
+    else {
+      hh[0] = 0;
+      if (fabsf(pitchMm) > 5) snprintf(hh, sizeof(hh), tr("Deichsel ca. %.0f mm %s"), (double)fabsf(pitchMm), pitchMm > 0 ? "tiefer" : "h\xC3\xB6her");
+      if (fabsf(rollMm) > 5) {
+        char k[80];
+        snprintf(k, sizeof(k), tr("Keil unter %s Rad: ca. %.0f mm"), rollMm > 0 ? "linkes" : "rechtes", (double)fabsf(rollMm));
+        if (hh[0]) strncat(hh, "\n", sizeof(hh) - strlen(hh) - 1);
+        strncat(hh, k, sizeof(hh) - strlen(hh) - 1);
+      }
+    }
+    textWennAnders(lvlHint_, hh);
+    lv_obj_set_style_text_color(lvlHint_, lv_color_hex(!have ? MUTED : ok ? GREEN : AMBER), 0);
+  }
+}
+
 void KnausUi::update(const Telemetry& t) {
   // Verlauf wird im Hintergrund berechnet: sobald neue Werte vorliegen und die Seite
   // offen ist, neu zeichnen. Aufwand hier: nur ein Zaehlervergleich.
@@ -4243,6 +5186,19 @@ void KnausUi::update(const Telemetry& t) {
     if (h != wetter::kHoeheUnbekannt) snprintf(hb, sizeof(hb), tr("H\xC3\xB6he ca. %d m"), h);
     const char* ch = lv_label_get_text(coHoehe_);
     if (!ch || strcmp(ch, hb) != 0) lv_label_set_text(coHoehe_, hb);
+    if (homeWetter_) {   // Wettertendenz in einem Wort
+      const WetterInfo wi = deviceWetter();
+      const char* wt; uint32_t wf = TXT;
+      switch (static_cast<wetter::Tendenz>(wi.tendenz)) {
+        case wetter::Tendenz::Gleich:            wt = "bleibt gleich"; break;
+        case wetter::Tendenz::Besser:            wt = "wird besser"; wf = GREEN; break;
+        case wetter::Tendenz::Schlechter:        wt = "wird schlechter"; wf = AMBER; break;
+        case wetter::Tendenz::SchnellSchlechter: wt = "wird schnell schlechter"; wf = REDC; break;
+        default: wt = std::isfinite(wi.stationHPa) ? "noch unklar" : "kein Luftdruck"; wf = MUTED; break;
+      }
+      textWennAnders(homeWetter_, wt);
+      lv_obj_set_style_text_color(homeWetter_, lv_color_hex(wf), 0);
+    }
   }
   if (coInsideRh_) {   // Luftfeuchte klein darunter; ohne Feuchtefuehler (BMP280) bleibt die Zeile leer
     char rh[24] = "";
@@ -4263,6 +5219,7 @@ void KnausUi::update(const Telemetry& t) {
   setNum(fwPct_, "%.0f%%", waterP, "--%");
   setNum(wPct_, "%.0f%%", waterP, "--%");
   setBarPct(fwBar_, 164, waterP);
+  setGaugeFill(tankFillHome_, waterP);
   setNum(fwRange_, tr("%.1f Tage"), isfinite(waterL) ? waterL / 11.4f : NAN, "-- Tage");
   setNum(wRange_, tr("%.1f Tage"), isfinite(waterL) ? waterL / 11.4f : NAN, "-- Tage");
   // Verbrauch heute: echter Pegel-Rueckgang seit Mitternacht (Reset bei Tageswechsel/Nachfuellen)
@@ -4281,7 +5238,8 @@ void KnausUi::update(const Telemetry& t) {
   setNum(wRangeCell_, tr("%.1f Tage"), isfinite(waterL) ? waterL / 11.4f : NAN, "--");
   // Wasser-Tankfuellung (Hoehe nach Prozent) - nur bei Aenderung
   if (wTankFill_) { float pct = !isfinite(waterP) ? 0 : (waterP < 0 ? 0 : waterP > 100 ? 100 : waterP);
-    int32_t hh = (int32_t)(418 * pct / 100.0f);
+    const int32_t innen = lv_obj_get_height(lv_obj_get_parent(wTankFill_)) - 2;
+    int32_t hh = (int32_t)(innen * pct / 100.0f);
     if (lv_obj_get_height(wTankFill_) != hh) { lv_obj_set_height(wTankFill_, hh); lv_obj_align(wTankFill_, LV_ALIGN_BOTTOM_MID, 0, -1); } }
   // Kalibrierwerte (Wasser-Seite)
   setNum(wCalCap_, "%.0f L", t.tankCapacityL, "-- L");
@@ -4309,6 +5267,7 @@ void KnausUi::update(const Telemetry& t) {
   const float pitchMm = gate(Module::Level, t.pitchMm);
   setNum2(miniLR_, bigLR_, "%+.0f mm", rollMm, "-- mm");
   setNum2(miniFB_, bigFB_, "%+.0f mm", pitchMm, "-- mm");
+  updateLevelView(rollMm, pitchMm, t.vehicleWidthMm, t.vehicleLengthMm);
   { const bool haveLvl = isfinite(rollMm) && isfinite(pitchMm);
     // Ampel: bis 5 mm gruen, bis 10 mm gelb, darueber rot.
     auto lvlColor = [](float mm) -> uint32_t { mm = fabsf(mm); return mm <= 5 ? GREEN : mm <= 10 ? AMBER : REDC; };
@@ -4396,6 +5355,9 @@ void KnausUi::update(const Telemetry& t) {
   const float batteryA = gate(Module::Bms, t.batteryA);
   const float batteryPower = gate(Module::Bms, t.batteryPower);
   setNum2(bmsSoc_, eBmsSoc_, "%.0f%%", batterySoc, "--%");
+  setGaugeFill(batFill_, batterySoc);
+  setGaugeFill(eBatGauge_, batterySoc);
+  if (heroSig_ != ((uint32_t)deviceModulesMask() << 8 | deviceGasSource())) layoutHero();
   setNum2(bmsV_, eBmsV_, "%.2f V", batteryV, "-- V");
   setNum2(bmsA_, eBmsA_, "%+.1f A", batteryA, "-- A");
   setNum2(bmsW_, eBmsW_, "%.0f W", batteryPower, "-- W");
@@ -4442,6 +5404,15 @@ void KnausUi::update(const Telemetry& t) {
 
   // Landstrom
   setNum2(shoreW_, eShoreW_, "%.0f W", gate(Module::Shore, t.shoreW), "-- W");
+  if (flowCons_) {   // Verbrauch = Solar + Landstrom - Ladeleistung der Batterie (laden = positiv)
+    const float sol = gate(Module::Victron, t.solarW), shr = gate(Module::Shore, t.shoreW);
+    if (isfinite(sol) || isfinite(shr) || isfinite(batteryPower)) {
+      float c = (isfinite(sol) ? sol : 0.0F) + (isfinite(shr) ? shr : 0.0F) - (isfinite(batteryPower) ? batteryPower : 0.0F);
+      if (c < 0.0F) c = 0.0F;
+      setNum(flowCons_, "%.0f W", c, "-- W");
+    } else setNum(flowCons_, "%.0f W", NAN, "-- W");
+    if (homeCons_) textWennAnders(homeCons_, lv_label_get_text(flowCons_));
+  }
   // Netzspannung/-frequenz vom Shelly (0 = unbekannt -> "--").
   setNum2(shoreV_, eShoreV_, "%.0f V", gate(Module::Shore, t.shoreVoltage > 1 ? t.shoreVoltage : NAN), "-- V");
   setNum(eShoreA_, "%.2f A", t.shoreCurrentKnown ? gate(Module::Shore, t.shoreCurrent) : NAN, "-- A");
@@ -4465,6 +5436,7 @@ void KnausUi::update(const Telemetry& t) {
     char pb[24]; snprintf(pb, sizeof(pb), "%.2f EUR/kWh", (double)t.energyPricePerKwh); comma(pb);
     lv_label_set_text(priceCurLbl_, pb);
   }
+  if (homePrice_) { char pb[24]; snprintf(pb, sizeof(pb), "%.2f EUR", (double)t.energyPricePerKwh); comma(pb); textWennAnders(homePrice_, pb); }
   if (urlaubStart_) {
     char d[40];
     if (t.tripStartEpoch > 1700000000) {
@@ -4504,9 +5476,9 @@ void KnausUi::showHistory(int tab) {
   if (tab < 0 || tab > 4 || !histChart_ || !histSeries_ || !histSeries2_) return;
   histActive_ = tab;
   for (int k = 0; k < 5; ++k)
-    if (histTab_[k]) lv_obj_set_style_bg_color(histTab_[k], lv_color_hex(k == tab ? SELECTED : PANEL2), 0);
+    if (histTab_[k]) lv_obj_set_style_bg_color(histTab_[k], lv_color_hex(k == tab ? SELECTED : (g_neuerLook ? WELL : PANEL2)), 0);
   for (int k = 0; k < 2; ++k)
-    if (histPeriodBtn_[k]) lv_obj_set_style_bg_color(histPeriodBtn_[k], lv_color_hex(histPeriod_ == (k ? 7 : 1) ? SELECTED : PANEL2), 0);
+    if (histPeriodBtn_[k]) lv_obj_set_style_bg_color(histPeriodBtn_[k], lv_color_hex(histPeriod_ == (k ? 7 : 1) ? SELECTED : (g_neuerLook ? WELL : PANEL2)), 0);
 
   HistoryData h;
   const bool ok = deviceLoadHistoryPeriod(h, histPeriod_) && h.available && h.count > 0;
@@ -4740,6 +5712,13 @@ void KnausUi::buildWizard(lv_obj_t* screen) {
     wizSkip_ = mkAction(wiz_, "\xC3\x9C" "berspringen", 560, 524, 200, 56, nullptr, onWizSkip, this);
     wizNext_ = mkAction(wiz_, "Weiter", 784, 524, 200, 56, nullptr, onWizNext, this);
   }
+  if (g_neuerLook) {   // runde Knoepfe; der Hauptknopf ist blau
+    lv_obj_t* kn[3] = {wizBack_, wizSkip_, wizNext_};
+    for (lv_obj_t* k : kn) lv_obj_set_style_radius(k, 28, 0);
+    lv_obj_set_style_bg_color(wizNext_, lv_color_hex(BLUE), 0);
+    lv_obj_set_style_border_color(wizNext_, lv_color_hex(BLUE), 0);
+    lv_obj_set_style_bg_color(wizProgress_, lv_color_hex(BLUE), 0);
+  }
 }
 
 void KnausUi::startWizard() {
@@ -4855,6 +5834,10 @@ void KnausUi::wizShowStep(int step) {
         const int row = g_hochkant ? i : i % 5;
         const int x = 28 + col * 470;
         const int y = 78 + row * (g_hochkant ? 54 : 58);
+        if (g_neuerLook) {
+          lv_obj_t* kz = mkBox(b, x - 14, y - 6, g_hochkant ? 532 : 458, g_hochkant ? 46 : 48, WELL, 16, WELL);
+          lv_obj_remove_flag(kz, LV_OBJ_FLAG_CLICKABLE);
+        }
         mkLabel(b, moduleName(kWizModuleOrder[i]), x, y + 6, TXT, &uiFont16);
         const bool on = moduleEnabled(wizModules_, kWizModuleOrder[i]);
         wizSw_[i] = mkSwitch(b, x + (g_hochkant ? 450 : 360), y, on);

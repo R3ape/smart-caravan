@@ -74,7 +74,7 @@ Das meiste läuft am echten Gerät. Einiges ist noch nicht ausprobiert oder hat 
 
 | Funktion | Stand |
 |---|---|
-| Neigung und Nivellieren, Temperatur und Klima, Batterie (JBD), Landstrom (Shelly), Verlauf auf der Karte, WLAN und Weboberfläche, Funkupdate, Kopplung, Sprachen, Hoch- und Querformat, Dimmen nach Sonnenstand | **Am Gerät erprobt** |
+| Neigung und Nivellieren, Temperatur und Klima (auch die Temperaturfühler DS18B20), Batterie (JBD), Landstrom (Shelly), Verlauf auf der Karte, WLAN und Weboberfläche, Funkupdate, Kopplung, Sprachen, Hoch- und Querformat, Dimmen nach Sonnenstand | **Am Gerät erprobt** |
 | Gas mit Waage (HX711) | **Am Gerät erprobt** |
 | Zweiter Klimasensor am Display, Wettertendenz und Höhe | **Noch nicht getestet** (Oberfläche läuft, aber noch kein Sensor am Display angeschlossen; die Tendenz braucht Stunden Messung) |
 | Frischwasser (Ultraschallsensor) | **Läuft, aber mit Einschränkung:** der Füllstand wird nicht immer richtig erkannt. Ein Umbau auf einen Lasersensor wird erwogen |

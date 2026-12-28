@@ -5,7 +5,7 @@
 // Nutzt dieselben gesicherten API-Endpunkte wie die Bestands-Firmware.
 static const char CONFIG_WEB_PAGE[] PROGMEM = R"CFGPAGE(<!doctype html>
 <html lang="de"><head>
-<meta charset="utf-8"><meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="utf-8"><meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b1424" media="(prefers-color-scheme: dark)"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Smart Caravan Konfiguration</title>
 <script src="/i18n.js"></script>
 <style>
@@ -71,12 +71,46 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
 .sw input,.mods input{width:51px;height:31px}.mods label,.sw{min-height:48px}
 @media(max-width:430px){.top a,.nav a{padding:0 9px;font-size:12px}.top nav,.nav{gap:2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Look 3: Marine-Palette wie am Display, Handy zuerst */
+:root{--bg:#eef2f8;--panel:#fff;--surface:#fff;--panel2:#e8eef7;--field:#f1f5fb;--line:rgba(20,40,80,.10);--txt:#0f1b2e;--ink:#0f1b2e;--muted:#5d6f88;--tint:#0a84ff;--cyan:#0a84ff;--blue:#0a84ff;--green:#1f9d46;--amber:#c76a00;--red:#d92d20;--soft:rgba(31,157,70,.14);--on:#30d158;--off:#d5dce8;--glass:rgba(255,255,255,.86);--r:24px}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1424;--panel:#1c2433;--surface:#1c2433;--panel2:#2d3543;--field:#0b1424;--line:rgba(255,255,255,.08);--txt:#f4f7fc;--ink:#f4f7fc;--muted:#9fb0c8;--green:#30d158;--amber:#ff9f0a;--red:#ff453a;--soft:rgba(48,209,88,.16);--off:#3a4558;--glass:rgba(17,26,43,.88)}
+body{background:radial-gradient(120% 55% at 50% -8%,#17305a 0,#0b1424 62%) fixed}}
+body{background-color:var(--bg);padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.top,header{position:static;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;max-width:1080px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 18px 6px}
+.top h1{font-size:24px;letter-spacing:-.03em;margin:0 0 4px}
+header .head{padding-bottom:6px}header .mark{border-radius:14px;width:40px;height:40px}
+.status{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px}
+.top nav,.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:20;display:flex;gap:4px;padding:6px;width:min(calc(100vw - 24px),480px);background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border:1px solid var(--line);border-radius:36px;box-shadow:0 12px 34px rgba(0,0,0,.30)}
+.top nav a,.nav a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:60px;padding:0 4px;border-radius:30px;font-size:11px;font-weight:650;line-height:1.15;text-align:center;color:var(--muted);border:0}
+.top nav a svg,.nav a svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.top nav a.active,.nav a.active{background:var(--tint);color:#fff}
+.wrap{gap:12px;padding-top:12px}
+.card{border-radius:var(--r);background:var(--panel);border:1px solid var(--line)}
+.card>summary{min-height:68px;padding:14px 16px;gap:14px;justify-content:flex-start;font-size:17px;font-weight:650}
+.card>summary::after{margin-left:auto;font-size:15px}
+.card>summary>span{flex:1;min-width:0}
+.ico{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--b,rgba(10,132,255,.18));color:var(--c,#0a84ff);flex:none}
+.ico svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.card:first-child{background:linear-gradient(160deg,rgba(10,132,255,.20),var(--panel) 62%)}
+.body{padding:0 16px 18px}
+.kv{padding:13px 0;font-size:15px}
+.pill{padding:5px 12px;border-radius:999px;font-weight:650}
+.btn{border-radius:16px;min-height:52px;font-size:15px}.btn.sm{min-height:48px}
+.btn.cyan{background:var(--tint);color:#fff;border-color:var(--tint)}
+input[type=text],input[type=password],input[type=number],select{border-radius:14px;min-height:52px;background:var(--field)}
+.item{border-radius:14px;padding:12px 14px}
+.hist-plot{border-radius:18px}
+.hero{background:linear-gradient(160deg,#1b3a68,#0f1d36)!important;border:0;border-radius:28px;color:#f4f7fc}
+.intro h1{font-size:28px;letter-spacing:-.03em}
+.value{letter-spacing:-.03em}
+@media(min-width:900px){.top nav,.nav{position:static;transform:none;width:auto;display:inline-flex;margin:10px 0 0;box-shadow:none}.top nav a,.nav a{flex:none;flex-direction:row;min-height:44px;padding:0 18px;gap:8px;font-size:13px}.top nav a svg,.nav a svg{width:20px;height:20px}body{padding-bottom:30px}}
 </style></head>
 <body>
-<div class="top"><h1>Smart Caravan · Web-Konsole</h1><nav aria-label="Bereiche"><a href="/waage">Wasserwaage</a><a href="#historyCard">Verlauf</a><a class="active" href="/konfig">Einstellungen &amp; Geräte</a></nav></div>
+<div class="top"><h1>Smart Caravan · Web-Konsole</h1><nav aria-label="Bereiche"><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 19h18z"/></svg>Wasserwaage</a><a class="active" href="/konfig"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Einstellungen &amp; Ger&auml;te</a></nav></div>
 <div class="wrap">
 
-<details class="card" open><summary>Status</summary><div class="body">
+<details class="card" open><summary><i class="ico" style="--c:#30d158;--b:rgba(48,209,88,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></i><span>Status</span></summary><div class="body">
   <div class="kv"><span>Sensor-Hub</span><span id="stSensor" class="pill">?</span></div>
   <div class="kv"><span>Externes WLAN</span><span id="stWifi" class="pill">?</span></div>
   <div class="kv"><span>Landstrom (Shelly)</span><span id="stShore" class="pill">?</span></div>
@@ -84,13 +118,13 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
   <div class="kv" style="border:0"><span>Uptime / Heap</span><span id="stSys" class="val">?</span></div>
 </div></details>
 
-<details class="card"><summary>Sensor-Hub (BLE)</summary><div class="body">
+<details class="card"><summary><i class="ico" style="--c:#0a84ff;--b:rgba(10,132,255,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg></i><span>Sensor-Hub (BLE)</span></summary><div class="body">
   <p class="hint">Display mit dem Sensor-ESP koppeln.</p>
   <button class="btn cyan" onclick="bleScan()">Ger&auml;te suchen</button>
   <div id="bleList" class="list"></div><div id="bleMsg" class="msg"></div>
 </div></details>
 
-<details class="card"><summary>Batterie (JBD-BMS) &amp; Victron</summary><div class="body">
+<details class="card"><summary><i class="ico" style="--c:#30d158;--b:rgba(48,209,88,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/></svg></i><span>Batterie (JBD-BMS) &amp; Victron</span></summary><div class="body">
   <p class="hint">Geraete am Sensor-ESP koppeln (Suche laeuft dort).</p>
   <div class="row"><button class="btn cyan" onclick="devScan(0)">BMS suchen</button>
     <button class="btn cyan" onclick="devScan(1)">Victron suchen</button></div>
@@ -103,13 +137,13 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
   <div id="devMsg" class="msg"></div>
 </div></details>
 
-<details class="card"><summary>Sensoren / Module</summary><div class="body">
+<details class="card"><summary><i class="ico" style="--c:#32ade6;--b:rgba(50,173,230,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></i><span>Sensoren / Module</span></summary><div class="body">
   <p class="hint">Nur aktivieren, was verbaut ist. Deaktivierte Module werden nicht abgefragt.</p>
   <div class="mods grid2" id="mods"></div>
   <button class="btn" onclick="saveMods()">Module speichern</button><div id="modMsg" class="msg"></div>
 </div></details>
 
-<details class="card"><summary>WLAN</summary><div class="body">
+<details class="card"><summary><i class="ico" style="--c:#32ade6;--b:rgba(50,173,230,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 12.500a10 10 0 0 1 14 0M8.500 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.500" r="1"/></svg></i><span>WLAN</span></summary><div class="body">
   <label class="f">Eigener Access Point &ndash; Name (SSID)</label><input type="text" id="apSsid" maxlength="32">
   <label class="f">AP-Passwort (leer = unver&auml;ndert, sonst 8&ndash;63 Zeichen)</label><input type="password" id="apPass">
   <button class="btn" onclick="saveAp()">Access Point speichern</button>
@@ -120,7 +154,7 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
   <div id="wifiList" class="list"></div><div id="apMsg" class="msg"></div>
 </div></details>
 
-<details class="card"><summary>Frischwassertank</summary><div class="body">
+<details class="card"><summary><i class="ico" style="--c:#0a84ff;--b:rgba(10,132,255,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/></svg></i><span>Frischwassertank</span></summary><div class="body">
   <div class="kv"><span>Aktuell gemessener Abstand</span><b class="val" id="wDist">-- mm</b></div>
   <div class="kv" style="border:0"><span>F&uuml;llstand</span><b class="val" id="wFill">--</b></div>
   <label class="f">Tankvolumen (Liter)</label><input type="number" id="tankCap" min="5" max="1000">
@@ -132,7 +166,7 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
   <button class="btn" onclick="saveTank()">Tank speichern</button><div id="tankMsg" class="msg"></div>
 </div></details>
 
-<details class="card" id="level"><summary>Wasserwaage (Fahrzeugma&szlig;e)</summary><div class="body">
+<details class="card" id="level"><summary><i class="ico" style="--c:#ff9f0a;--b:rgba(255,159,10,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 19h18z"/></svg></i><span>Wasserwaage (Fahrzeugma&szlig;e)</span></summary><div class="body">
   <label class="f">Fahrzeugbreite &ndash; Spurweite (mm)</label><input type="number" id="vWidth" min="1000" max="4000">
   <label class="f">Fahrzeugl&auml;nge &ndash; Achse bis St&uuml;tzrad (mm)</label><input type="number" id="vLen" min="1000" max="20000">
   <button class="btn" onclick="saveLevel()">Ma&szlig;e speichern</button>
@@ -140,7 +174,7 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
   <div id="lvlMsg" class="msg"></div>
 </div></details>
 
-<details class="card"><summary>Gas</summary><div class="body">
+<details class="card"><summary><i class="ico" style="--c:#ff9f0a;--b:rgba(255,159,10,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4 5 5.500 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .5 1.500 1.500 2 2 2 0-3-1-5 1-8z"/></svg></i><span>Gas</span></summary><div class="body">
   <div class="kv" style="border:0"><span>Aktuell</span><b class="val" id="gasNow">--</b></div>
   <label class="f">Quelle</label>
   <select id="gasSrc" onchange="gasSource()"><option value="off">Aus</option><option value="hx711">Waage</option><option value="mopeka">Mopeka (Funk)</option><option value="senso4s">Senso4s (Funk)</option></select>
@@ -191,7 +225,7 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
   <div id="gasMsg" class="msg"></div>
 </div></details>
 
-<details class="card"><summary>Landstrom (Shelly)</summary><div class="body">
+<details class="card"><summary><i class="ico" style="--c:#30d158;--b:rgba(48,209,88,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg></i><span>Landstrom (Shelly)</span></summary><div class="body">
   <p class="hint">IP/Hostname des Shelly (z.B. 192.168.4.3). Leer = deaktiviert.</p>
   <label class="f">Shelly-Host</label><input type="text" id="shelly" maxlength="40" placeholder="192.168.4.3">
   <div class="row"><button class="btn cyan" onclick="detectShelly()">Automatisch suchen</button>
@@ -201,7 +235,7 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
   <div id="shellyMsg" class="msg"></div>
 </div></details>
 
-<details class="card"><summary>Batterie / Restlaufzeit</summary><div class="body">
+<details class="card"><summary><i class="ico" style="--c:#30d158;--b:rgba(48,209,88,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/></svg></i><span>Batterie / Restlaufzeit</span></summary><div class="body">
   <div class="kv"><span>SoC / Spannung</span><b class="val" id="batSoc">--</b></div>
   <div class="kv" style="border:0"><span>Restlaufzeit</span><b class="val" id="batRt">--</b></div>
   <label class="f">Nennkapazit&auml;t (Ah) &ndash; nur Fallback, falls das BMS keine liefert</label>
@@ -211,12 +245,12 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
   <button class="btn" onclick="saveBatt()">Speichern</button><div id="batMsg" class="msg"></div>
 </div></details>
 
-<details class="card"><summary>Strompreis</summary><div class="body">
+<details class="card"><summary><i class="ico" style="--c:#ff9f0a;--b:rgba(255,159,10,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6.500A6 6 0 0 0 7 9v6a6 6 0 0 0 10 2.500M4 10h9M4 14h9"/></svg></i><span>Strompreis</span></summary><div class="body">
   <label class="f">Strompreis (EUR/kWh)</label><input type="number" id="price" step="0.01" min="0" max="10">
   <button class="btn" onclick="savePrice()">Speichern</button><div id="priceMsg" class="msg"></div>
 </div></details>
 
-<details class="card"><summary>Urlaubsverbrauch</summary><div class="body">
+<details class="card"><summary><i class="ico" style="--c:#0a84ff;--b:rgba(10,132,255,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg></i><span>Urlaubsverbrauch</span></summary><div class="body">
   <div class="kv"><span>Status</span><b class="val" id="tripState">--</b></div>
   <div class="kv"><span>Startdatum</span><b class="val" id="tripStart">--</b></div>
   <div class="kv"><span>Enddatum</span><b class="val" id="tripStop">--</b></div>
@@ -227,7 +261,7 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
   <div id="tripMsg" class="msg" role="status"></div>
 </div></details>
 
-<details class="card" id="historyCard"><summary>Verlauf</summary><div class="body">
+<details class="card" id="historyCard"><summary><i class="ico" style="--c:#32ade6;--b:rgba(50,173,230,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg></i><span>Verlauf</span></summary><div class="body">
   <p class="hint">Messwerte der SD-Karte. Leere Abschnitte bedeuten fehlende Messungen.</p>
   <div class="hist-tools"><button class="btn selected" id="histDay" onclick="histSetDays(1)">24 Stunden</button><button class="btn" id="histWeek" onclick="histSetDays(7)">7 Tage</button></div>
   <div class="hist-tools"><button class="btn selected" data-hist="temperature" onclick="histSetSeries('temperature')">Temperatur</button><button class="btn" data-hist="water" onclick="histSetSeries('water')">Wasser</button><button class="btn" data-hist="solar" onclick="histSetSeries('solar')">Solar</button><button class="btn" data-hist="shore" onclick="histSetSeries('shore')">Landstrom</button><button class="btn" data-hist="battery" onclick="histSetSeries('battery')">Batterie</button></div>
@@ -242,7 +276,7 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
   <div id="histMsg" class="msg" role="status"></div>
 </div></details>
 
-<details class="card"><summary>Display</summary><div class="body">
+<details class="card"><summary><i class="ico" style="--c:#0a84ff;--b:rgba(10,132,255,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></i><span>Display</span></summary><div class="body">
   <label class="f">Helligkeit: <b class="val" id="brV">--</b>%</label>
   <input type="range" id="br" min="6" max="100" oninput="document.getElementById('brV').textContent=this.value" onchange="saveBr()">
   <label class="sw"><input type="checkbox" id="demo" onchange="saveDemo()"> Demo-Daten (Testwerte, BMS bleibt echt)</label>
@@ -254,7 +288,7 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
   <div id="dispMsg" class="msg"></div>
 </div></details>
 
-<details class="card"><summary>System</summary><div class="body">
+<details class="card"><summary><i class="ico" style="--c:#8e9bb0;--b:rgba(142,155,176,.20)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></i><span>System</span></summary><div class="body">
   <button class="btn cyan" onclick="setTime()">Uhrzeit vom Handy &uuml;bernehmen</button><div id="timeMsg" class="msg"></div>
   <p class="hint">Zuerst am Touchdisplay unter Setup &rarr; System das Funkupdate
   f&uuml;r 15 Minuten freigeben. Dann signiertes Updatepaket (.scu) laden. Das Display
@@ -535,7 +569,7 @@ setInterval(loadTel,2500);setInterval(loadSys,8000);
 // Anmeldeseite: erscheint statt des Browser-Passwortdialogs (der im Captive-Portal-Fenster
 // fehlt). Schickt das Passwort an /api/login und laedt danach die Konfiguration.
 static const char LOGIN_PAGE[] PROGMEM = R"LOGINPAGE(<!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="de"><head><meta charset="utf-8"><meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b1424" media="(prefers-color-scheme: dark)"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Smart Caravan Anmeldung</title>
 <script src="/i18n.js"></script>
 <style>
@@ -550,6 +584,11 @@ button{width:100%;min-height:48px;padding:13px;border:0;border-radius:12px;backg
 button:active{transform:scale(.97);filter:brightness(.92)}button:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
 #m{min-height:20px;color:var(--red);font-size:14px;margin-top:10px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Look 3 */
+:root{--bg:#eef2f8;--panel:#fff;--field:#f1f5fb;--line:rgba(20,40,80,.10);--txt:#0f1b2e;--muted:#5d6f88;--tint:#0a84ff;--red:#d92d20}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1424;--panel:#1c2433;--field:#0b1424;--line:rgba(255,255,255,.08);--txt:#f4f7fc;--muted:#9fb0c8;--red:#ff453a}body{background:radial-gradient(120% 55% at 50% -8%,#17305a 0,#0b1424 62%) fixed}}
+.box{border-radius:28px;padding:28px 24px}h1{font-size:26px}input,button{border-radius:16px;min-height:54px}
 </style></head><body><div class="box">
 <h1>Smart Caravan</h1><p>Einstellungen - bitte anmelden</p>
 <input id="pw" type="password" placeholder="Passwort" autocomplete="current-password" autofocus>
