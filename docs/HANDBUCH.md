@@ -101,7 +101,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.18.0"]
-    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.58.0"]
+    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 1.58.1"]
     SD[("microSD<br/>Messwertprotokoll")]
     BROWSER["Handy / Notebook<br/>Weboberfläche"]
 
@@ -987,6 +987,7 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](../display-esp-next/
 
 | Version | Inhalt |
 |---|---|
+| Cockpit 1.58.1 | Der Stapel des Hauptprozesses ist von 8 auf 16 KB vergrößert: Beim Aufbau der Oberfläche war er knapp bemessen, und je nach gespeichertem Zustand konnte das Display in einer Neustartschleife hängen bleiben |
 | Cockpit 1.58.0 | Einstellungen neu geordnet wie auf dem Handy (Einstiegsliste mit acht Zeilen und Unterseiten, „< Zurück“); ungefähre Höhe oben rechts auf der Wohnklima-Karte |
 | Cockpit 1.57.0 | Wettertendenz aus dem Luftdruck in Worten, Höhe über Meer einstellbar (Druck auf Meereshöhe), Luftfeuchte unter Innen 1 und je Sensor in der Klima-Übersicht, Druck im Messwertprotokoll (Spalte `pressure_hpa`) |
 | Cockpit 1.56.0 | Klima-Übersicht beim Tipp auf die Wohnklima-Karte (statt direkt der Verlauf); Sensoren-Seite kompakter, Werkseinstellungen-Knopf schmaler; zweiter Innensensor (BME280/BMP280) am I²C-Anschluss des Displays, wählbar: nur Sensor-Box, Mittelwert beider oder nur Display-Sensor; Baustein wird selbst erkannt |

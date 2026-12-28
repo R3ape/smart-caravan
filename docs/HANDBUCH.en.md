@@ -100,7 +100,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.18.0"]
-    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 1.58.0"]
+    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 1.58.1"]
     SD[("microSD<br/>measurement log")]
     BROWSER["Phone / laptop<br/>web interface"]
 
@@ -978,6 +978,7 @@ The versions of the last days (details in the [Cockpit README](../display-esp-ne
 
 | Version | Content |
 |---|---|
+| Cockpit 1.58.1 | the stack of the main task is enlarged from 8 to 16 KB: it was tight while the interface is built, and depending on the stored state the display could get stuck in a restart loop |
 | Cockpit 1.58.0 | settings reorganised like on a phone (a list with eight rows and sub-pages, "< Back"); approximate altitude at the top right of the indoor climate card |
 | Cockpit 1.57.0 | weather trend from the air pressure in words, altitude above sea level can be set (sea-level pressure), humidity under inside 1 and per sensor in the climate overview, pressure in the data log (column `pressure_hpa`) |
 | Cockpit 1.56.0 | climate overview when tapping the indoor climate card (instead of going straight to the history); more compact sensors page, narrower factory-reset button; second indoor sensor (BME280/BMP280) on the display's I²C connector, selectable: sensor box only, average of both or display sensor only; the chip is detected automatically |

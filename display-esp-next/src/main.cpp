@@ -1,4 +1,9 @@
 #include <Arduino.h>
+
+// Der Aufbau der Oberflaeche (alle Seiten, im Hochformat zusaetzlich die zweite Fassung) laeuft
+// im Hauptprozess und brauchte mit dem Standardstapel von 8 KB fast alles; ein Stapelueberlauf
+// war eine Bootschleife. 16 KB geben Luft.
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 #include <ArduinoJson.h>
 #include <esp_heap_caps.h>
 #include <esp_ota_ops.h>
