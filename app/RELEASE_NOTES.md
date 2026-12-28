@@ -1,5 +1,10 @@
 # Caravan Cockpit – Handy-App
 
+## 1.3.2 (Android)
+
+### Neu
+- App-Symbol mit dem Wohnwagen aus dem Smart-Caravan-Logo.
+
 ## 1.3.1 (Android)
 
 ### Behoben
