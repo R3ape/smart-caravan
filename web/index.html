@@ -16,6 +16,7 @@
   .warn { border-left: 4px solid #d29922; padding: 8px 12px; background: #1d1a10; border-radius: 6px; margin: 12px 0; }
   code { background: #1e2733; padding: 1px 5px; border-radius: 4px; }
   a { color: #58a6ff; }
+  .logo { display: block; width: 260px; max-width: 70%; height: auto; margin: 0 0 14px; }
   .sprache { float: right; }
   .sprache button { background: #1e2733; color: inherit; border: 1px solid #2a3441; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
   [data-l] { display: none; }
@@ -23,11 +24,14 @@
   html[lang="de"] span[data-l="de"], html[lang="en"] span[data-l="en"] { display: inline; }
   esp-web-install-button button { background: #238636; color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; font-size: 1rem; cursor: pointer; }
 </style>
+<link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script type="module" src="esp-web-tools/install-button.js"></script>
 </head>
 <body>
 <main>
   <div class="sprache"><button onclick="document.documentElement.lang='de'">DE</button> <button onclick="document.documentElement.lang='en'">EN</button></div>
+  <img class="logo" src="logo.png" alt="Smart Caravan" width="260" height="100">
   <h1>Smart Caravan – Web-Flasher</h1>
 
   <div data-l="de">

@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png">
+    <img src="docs/logo.png" alt="Smart Caravan" width="460">
+  </picture>
+</p>
+
 # Smart Caravan
 
 **Deutsch** · [English](README.en.md)

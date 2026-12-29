@@ -93,7 +93,7 @@ jobs:
           cp -r _npm/node_modules/esp-web-tools/dist/web/. site/esp-web-tools/
           cp _npm/node_modules/esp-web-tools/LICENSE site/esp-web-tools/LICENSE
           test -f site/esp-web-tools/install-button.js
-          cp web/index.html site/index.html
+          cp -r web/. site/
 
       - name: Inhalt der Seite
         run: find site -type f | sort | head -80
