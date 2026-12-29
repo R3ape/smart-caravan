@@ -56,7 +56,7 @@ constexpr uint32_t BAUD = 9600;
 constexpr uint16_t FULL_DISTANCE_MM = 82;
 constexpr uint16_t EMPTY_DISTANCE_MM = 630;
 constexpr float CAPACITY_LITERS = 120.0F;
-constexpr uint16_t MIN_VALID_MM = 40;
+constexpr uint16_t MIN_VALID_MM = 30;   // Beginn der Totzone des A02YYUW; darunter ist der Wert nicht verwertbar
 constexpr uint16_t MAX_VALID_MM = 3000;
 }  // namespace water
 

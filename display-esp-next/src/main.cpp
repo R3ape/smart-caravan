@@ -949,7 +949,14 @@ String combinedTelemetryJson() {
     if (w.hoeheM != wetter::kHoeheUnbekannt) { doc["climate"]["altitude_m"] = w.hoeheM; if (isfinite(w.meeresHPa)) doc["climate"]["pressure_sealevel"] = w.meeresHPa; }
     doc["climate"]["weather_trend"] = w.tendenz;      // 0 unbekannt, 1 schnell schlechter, 2 schlechter, 3 gleich, 4 besser
     if (isfinite(w.dp3)) doc["climate"]["pressure_change_3h"] = w.dp3; }
-  if (t.innenModus != 0) { doc["climate"]["inside_box"] = t.boxInsideC; doc["climate"]["inside_display"] = t.dispInsideC; }
+  if (t.innenModus != 0) {
+    doc["climate"]["inside_box"] = t.boxInsideC; doc["climate"]["inside_display"] = t.dispInsideC;
+    doc["climate"]["display_type"] = t.dispInsideTyp;     // 0 keiner, 1 BMP280, 2 BME280
+    doc["climate"]["display_addr"] = t.dispInsideAdr;     // I2C-Adresse des erkannten Bausteins
+    doc["climate"]["display_ok"] = t.dispInsideOk;
+    if (isfinite(t.dispHumidity)) doc["climate"]["display_humidity"] = t.dispHumidity;
+    if (isfinite(t.dispPressure)) doc["climate"]["display_pressure"] = t.dispPressure;
+  }
   doc["level"]["pitch_deg"] = t.pitchDeg; doc["level"]["roll_deg"] = t.rollDeg;
   doc["gas"]["known"] = t.gasKnown; doc["gas"]["percent"] = t.gasPercent;
   doc["gas"]["kg_known"] = t.gasKgKnown; doc["gas"]["kg"] = t.gasKg;
@@ -2159,7 +2166,7 @@ void beginWeb() {
   // --- Gesammelte Konfiguration fuer die neue Konfig-Seite ---
   server.on("/api/config", HTTP_GET, [] {
     const Telemetry t = snapshotTelemetry();
-    StaticJsonDocument<768> doc;
+    StaticJsonDocument<1024> doc;
     doc["ap_ssid"] = deviceApSsid();
     doc["shelly_host"] = deviceShellyHost();
     doc["energy_price"] = t.energyPricePerKwh;
@@ -2168,6 +2175,8 @@ void beginWeb() {
     doc["awning_label"] = deviceAwningLabel();
     doc["demo"] = t.simulation;
     doc["modules_mask"] = deviceModulesMask();
+    doc["inside_mode"] = deviceInnenModus();         // 0 nur Sensor-Box, 1 Mittelwert, 2 nur Display-Sensor
+    doc["inside_variant"] = deviceInnenVariante();   // zuletzt gewaehlte Variante (1 oder 2)
     doc["victron_prio"] = deviceVictronPrio();
     doc["battery_capacity_ah"] = deviceBatteryCapacityAh();
     doc["battery_reserve_pct"] = deviceBatteryReservePct();
@@ -2194,6 +2203,15 @@ void beginWeb() {
     StaticJsonDocument<96> doc;
     if (deserializeJson(doc, server.arg("plain")) || !doc.containsKey("mask")) { server.send(400, "application/json", "{\"error\":\"mask required\"}"); return; }
     deviceSetModulesMask((uint16_t)(doc["mask"].as<unsigned>())); server.send(200, "application/json", "{\"ok\":true}");
+  });
+  // Sensor am Display (BME280/BMP280): 0 aus, 1 Mittelwert mit der Sensor-Box, 2 nur Display-Sensor.
+  server.on("/api/config/inside", HTTP_PUT, [] {
+    StaticJsonDocument<64> doc;
+    if (deserializeJson(doc, server.arg("plain")) || !doc.containsKey("mode")) { server.send(400, "application/json", "{\"error\":\"mode required\"}"); return; }
+    const int mode = doc["mode"].as<int>();
+    if (mode < 0 || mode >= innen::ModusAnzahl) { server.send(400, "application/json", "{\"error\":\"mode out of range\"}"); return; }
+    deviceSetInnenModus(mode);
+    server.send(200, "application/json", "{\"ok\":true}");
   });
   server.on("/api/config/battery", HTTP_PUT, [] {
     StaticJsonDocument<64> doc;

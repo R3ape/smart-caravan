@@ -6,7 +6,7 @@ Acquisition unit of the [Smart Caravan system](../docs/HANDBUCH.en.md). This dev
 sensors and third-party devices, checks the values for plausibility and sends them once per
 second over Bluetooth to the [display ESP](../display-esp-next/README.en.md).
 
-**Firmware 1.18.0** · BLE protocol version 11
+**Firmware 1.20.1** · BLE protocol version 11
 
 > **This device has no Wi-Fi and no user interface.** It can only be reached over
 > Bluetooth. All settings arrive as a command from the display. For flashing
@@ -224,7 +224,8 @@ every 5000 ms; otherwise the response to hand warmth would take up to 6.5 second
 | Connection | UART2, 9600 baud |
 | Frame | 4 bytes: header byte `0xFF`, two data bytes, checksum |
 | Checksum | sum of the first three bytes, lowest 8 bits |
-| Valid range | 40 to 3000 mm |
+| Valid range | 30 to 3000 mm (the module's blind zone starts below) |
+| Mounting tip | With a foam collar about 40 mm high around the sensor it runs stably and reliably |
 | Timeout | without a valid frame the sensor counts as offline after 5 s |
 
 From the distance the firmware calculates the level in litres and percent using the stored values
@@ -358,9 +359,9 @@ invented zero.
 
 | Check | Effect |
 |---|---|
-| A02YYUW checksum | a faulty frame is discarded |
-| A02YYUW range | distances outside 40…3000 mm count as implausible |
-| A02YYUW timeout | 5 s without a valid frame → offline |
+| A02YYUW checksum | a faulty frame is discarded; it does not count as a sign of life from the sensor |
+| A02YYUW range | distances outside 30…3000 mm count as implausible. Single frames are discarded; if only frames below 30 mm (blind zone) keep coming, the module stays online and the tank counts as full (100 %, the display shows the note "Dead zone: level counts as full"); for values above 3000 mm there is no level and the display shows "Distance above 3000 mm" |
+| A02YYUW timeout | only after 5 s without a frame with a correct checksum → offline |
 | BMS timeout | 15 s without a response → offline |
 | Victron timeout | 15 s without an advertisement → offline |
 | I²C detection | chips not found are reported as offline |

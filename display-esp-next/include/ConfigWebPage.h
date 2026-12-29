@@ -69,6 +69,7 @@ input[type=range]{accent-color:var(--tint);min-height:32px}
 .pill.on{background:var(--soft);color:var(--green)}.pill.off{background:rgba(255,69,58,.16);color:var(--red)}
 .hist-plot{background:var(--field);border-radius:14px}b.val{color:var(--tint)}
 .sw input,.mods input{width:51px;height:31px}.mods label,.sw{min-height:48px}
+@media(max-width:520px){.mods.grid2{grid-template-columns:1fr;gap:0}.mods label{justify-content:space-between;flex-direction:row-reverse;border-bottom:1px solid var(--line)}.mods label:last-child{border-bottom:0}}
 @media(max-width:430px){.top a,.nav a{padding:0 9px;font-size:12px}.top nav,.nav{gap:2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
@@ -118,6 +119,11 @@ input[type=text],input[type=password],input[type=number],select{border-radius:14
   <div class="kv" style="border:0"><span>Uptime / Heap</span><span id="stSys" class="val">?</span></div>
 </div></details>
 
+<details class="card"><summary><i class="ico" style="--c:#ff9f0a;--b:rgba(255,159,10,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/></svg></i><span>Modulstatus</span></summary><div class="body">
+  <p class="hint">Zeigt je Modul, ob die Werte stimmen. Bei „Ungültig“ steht der Grund dabei, die Anzeigen zeigen dann „--“.</p>
+  <div id="modSt"></div>
+</div></details>
+
 <details class="card"><summary><i class="ico" style="--c:#0a84ff;--b:rgba(10,132,255,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg></i><span>Sensor-Hub (BLE)</span></summary><div class="body">
   <p class="hint">Display mit dem Sensor-ESP koppeln.</p>
   <button class="btn cyan" onclick="bleScan()">Ger&auml;te suchen</button>
@@ -141,6 +147,13 @@ input[type=text],input[type=password],input[type=number],select{border-radius:14
   <p class="hint">Nur aktivieren, was verbaut ist. Deaktivierte Module werden nicht abgefragt.</p>
   <div class="mods grid2" id="mods"></div>
   <button class="btn" onclick="saveMods()">Module speichern</button><div id="modMsg" class="msg"></div>
+</div></details>
+<details class="card"><summary><i class="ico" style="--c:#ff9f0a;--b:rgba(255,159,10,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg></i><span>Innen am Display</span></summary><div class="body">
+  <p class="hint">BME280 oder BMP280 am I2C-Anschluss des Displays. Der Baustein wird automatisch erkannt.</p>
+  <label class="sw"><input type="checkbox" id="inSw" onchange="saveInside()"> Sensor am Display verwenden</label>
+  <label for="inVar">Innen 1 zeigt</label>
+  <select id="inVar" onchange="saveInside()"><option value="1">Mittelwert beider</option><option value="2">Nur Display-Sensor</option></select>
+  <p class="hint" id="inState">--</p><p class="hint" id="inNow"></p><div id="inMsg" class="msg"></div>
 </div></details>
 
 <details class="card"><summary><i class="ico" style="--c:#32ade6;--b:rgba(50,173,230,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 12.500a10 10 0 0 1 14 0M8.500 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.500" r="1"/></svg></i><span>WLAN</span></summary><div class="body">
@@ -337,11 +350,29 @@ function syncMods(){var c=$("mods").querySelectorAll("input");for(var i=0;i<c.le
 function saveMods(){var c=$("mods").querySelectorAll("input"),m=0;for(var i=0;i<c.length;i++){if(c[i].checked)m|=+c[i].getAttribute("data-bit")}
  send("/api/config/modules",{mask:m}).then(function(r){modMask=m;msg("modMsg",r.ok?"Gespeichert":"Fehler",r.ok)})}
 
+function saveInside(){var on=$("inSw").checked,m=on?+$("inVar").value:0;
+ send("/api/config/inside",{mode:m}).then(function(r){msg("inMsg",r.ok?"Gespeichert":"Fehler",r.ok);if(r.ok)loadTel()})}
+function fmt1(v){return (Math.round(v*10)/10).toFixed(1).replace(".",",")}
+function showInside(c){var m=c.inside_mode||0,s,n="";
+ if(m==0)s="Aus: es wird nur der Sensor der Sensor-Box benutzt";
+ else if(c.display_type==2)s="Erkannt: BME280 mit Luftfeuchte";
+ else if(c.display_type==1)s="Erkannt: BMP280 ohne Luftfeuchte";
+ else s="Kein Sensor gefunden: Kabel, Anschluss und Adresse 0x76 oder 0x77 pr\u00fcfen";
+ $("inState").textContent=s;
+ $("inVar").disabled=(m==0);
+ if(m!=0&&c.display_type&&c.display_addr)$("inState").textContent=s+" (Adresse 0x"+(+c.display_addr).toString(16).toUpperCase()+")";
+ if(m!=0){if(c.display_ok){n="Jetzt: Innen 1 "+fmt1(c.inside)+" \u00b0C, Display-Sensor "+fmt1(c.inside_display)+" \u00b0C";
+   if(c.display_humidity!=null)n+=", "+Math.round(c.display_humidity)+" %";
+   if(c.display_pressure!=null)n+=", "+Math.round(c.display_pressure)+" hPa"}
+  else n="Display-Sensor liefert noch keine Werte"}
+ $("inNow").textContent=n}
+
 var tEmpty=0,tFull=0;
 function loadCfg(){gj("/api/config").then(function(c){
   $("apSsid").value=c.ap_ssid||"";$("shelly").value=c.shelly_host||"";
   $("price").value=(c.energy_price||0).toFixed(2);$("br").value=c.brightness||80;$("lang").value=c.lang||0;$("awnLbl").value=c.awning_label||0;$("brV").textContent=c.brightness||80;
   $("demo").checked=!!c.demo;modMask=c.modules_mask||511;syncMods();
+  $("inSw").checked=(c.inside_mode||0)!=0;$("inVar").value=String(c.inside_variant||1);
   $("vicPrio").value=c.victron_prio||0;
   $("tankCap").value=Math.round(c.tank_capacity_l||120);tEmpty=c.tank_empty_mm||0;tFull=c.tank_full_mm||0;
   $("tEmpty").textContent=Math.round(tEmpty)+" mm";$("tFull").textContent=Math.round(tFull)+" mm";
@@ -360,12 +391,24 @@ function loadSys(){gj("/api/system").then(function(s){
   $("stFw").textContent=(s.firmware||"?")+" / "+(s.sensor_firmware||"?");
   var up=Math.floor((s.uptime_ms||0)/60000);$("stSys").textContent=up+" min, "+Math.round((s.heap_free||0)/1024)+" KB frei";
   pill($("stSensor"),s.sensor_online,"verbunden","offline")})}
+function loadModSt(){gj("/api/status").then(function(s){
+  var box=$("modSt");if(!box)return;box.textContent="";
+  (s.modules||[]).forEach(function(m){
+    var row=document.createElement("div");row.className="kv";
+    var a=document.createElement("span");a.textContent=m.name;
+    var b=document.createElement("span");b.className="pill "+(m.enabled===false?"":(m.severity==="OK"||m.severity==="Info")?"on":"off");
+    b.textContent=m.enabled===false?"deaktiviert":m.state;
+    var c=document.createElement("span");c.className="val";c.textContent=(m.enabled===false||m.message===m.state)?"":m.message;
+    var r=document.createElement("span");r.style.display="flex";r.style.flexDirection="column";r.style.alignItems="flex-end";r.style.gap="3px";
+    r.appendChild(b);if(c.textContent)r.appendChild(c);
+    row.appendChild(a);row.appendChild(r);box.appendChild(row)})})}
 function loadVic(){gj("/api/victron").then(function(v){if(v.key_configured)$("vicKey").placeholder="hinterlegt"})}
 
 var lastDist=NaN,emaA=null;
 function loadTel(){gj("/api/telemetry").then(function(t){
   var w=t.water||{},g=t.gas||{},sh=t.shore||{};
   lastDist=+w.distance_mm;
+  showInside(t.climate||{});
   $("wDist").textContent=isFinite(lastDist)&&lastDist>0?Math.round(lastDist)+" mm":"-- mm";
   $("wFill").textContent=(w.fresh_liters!=null?Math.round(w.fresh_liters):"--")+" L / "+(w.fresh_percent!=null?Math.round(w.fresh_percent):"--")+" %";
   $("gasNow").textContent=(g.kg_known?(Math.round(g.kg*10)/10+" kg / "+Math.round(g.percent)+" %"):(g.source=="off"?"aus":"kein Messwert"));
@@ -560,7 +603,7 @@ function setTime(){send("/api/time",{epoch:Math.floor(Date.now()/1000)}).then(fu
 $("historyCard").addEventListener("toggle",function(){if(this.open)loadHistory()});
 function openAnchor(){var id=location.hash.slice(1);if(id==="historyCard"||id==="level")$(id).open=true}
 window.addEventListener("hashchange",openAnchor);openAnchor();
-loadCfg();loadNet();loadSys();loadVic();loadTel();
+buildMods();loadCfg();loadNet();loadSys();loadModSt();loadVic();loadTel();
 setInterval(loadTel,2500);setInterval(loadSys,8000);
 </script>
 </body></html>

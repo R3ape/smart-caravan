@@ -1,6 +1,25 @@
 // ERZEUGT von tools/make_i18n.py - nicht von Hand aendern.
-// Weboberflaeche: 319 Texte, 31 Bruchstuecke.
+// Weboberflaeche: 347 Texte, 36 Bruchstuecke.
 static const char* const kWebDict[][3] = {
+  {"Modulstatus", "Module status", "Modulestatus"},
+  {"Zeigt je Modul, ob die Werte stimmen. Bei \342\200\236Ung\303\274ltig\342\200\234 steht der Grund dabei, die Anzeigen zeigen dann \342\200\236--\342\200\234.", "Shows for each module whether its values are plausible. For \"Invalid\" the reason is listed, and the displays then show \"--\".", "Toont per module of de waarden kloppen. Bij \"Ongeldig\" staat de reden erbij, de schermen tonen dan \"--\"."},
+  {"deaktiviert", "disabled", "uitgeschakeld"},
+  {"Totzone: F\303\274llstand gilt als voll", "Dead zone: level counts as full", "Dode zone: niveau geldt als vol"},
+  {"Temperatur au\303\237erhalb -50 bis 125 \302\260C", "Temperature outside -50 to 125 \302\260C", "Temperatuur buiten -50 tot 125 \302\260C"},
+  {"Luftfeuchte au\303\237erhalb 0 bis 100 %", "Humidity outside 0 to 100 %", "Luchtvochtigheid buiten 0 tot 100 %"},
+  {"Luftdruck au\303\237erhalb 300 bis 1100 hPa", "Air pressure outside 300 to 1100 hPa", "Luchtdruk buiten 300 tot 1100 hPa"},
+  {"F\303\274llstand au\303\237erhalb 0 bis 100 %", "Level outside 0 to 100 %", "Niveau buiten 0 tot 100 %"},
+  {"Abstand \303\274ber 3000 mm", "Distance above 3000 mm", "Afstand boven 3000 mm"},
+  {"Neigung \303\274ber 45\302\260", "Tilt above 45\302\260", "Helling boven 45\302\260"},
+  {"Spannung au\303\237erhalb 10 bis 16 V", "Voltage outside 10 to 16 V", "Spanning buiten 10 tot 16 V"},
+  {"Ladestand au\303\237erhalb 0 bis 100 %", "Charge outside 0 to 100 %", "Laadstand buiten 0 tot 100 %"},
+  {"Strom \303\274ber 500 A", "Current above 500 A", "Stroom boven 500 A"},
+  {"Leistung au\303\237erhalb 0 bis 10000 W", "Power outside 0 to 10000 W", "Vermogen buiten 0 tot 10000 W"},
+  {"Panelspannung au\303\237erhalb 0 bis 250 V", "Panel voltage outside 0 to 250 V", "Paneelspanning buiten 0 tot 250 V"},
+  {"Batteriespannung au\303\237erhalb 10 bis 16 V", "Battery voltage outside 10 to 16 V", "Accuspanning buiten 10 tot 16 V"},
+  {"Leistung au\303\237erhalb 0 bis 8000 W", "Power outside 0 to 8000 W", "Vermogen buiten 0 tot 8000 W"},
+  {"Netzspannung au\303\237erhalb 150 bis 280 V", "Mains voltage outside 150 to 280 V", "Netspanning buiten 150 tot 280 V"},
+  {"Gasmenge au\303\237erhalb 0 bis 60 kg", "Gas amount outside 0 to 60 kg", "Gashoeveelheid buiten 0 tot 60 kg"},
   {"Zweiter Temperaturf\303\274hler hei\303\237t:", "Second temperature probe is called:", "Tweede temperatuurvoeler heet:"},
   {"Innen 2", "Inside 2", "Binnen 2"},
   {"Vorzelt", "Awning", "Voortent"},
@@ -320,6 +339,15 @@ static const char* const kWebDict[][3] = {
   {"Aktuelle Fahrzeuglage wirklich als waagerechten Nullpunkt speichern?", "Really save the current vehicle position as the level zero point?", "De huidige voertuigpositie echt als waterpas nulpunt opslaan?"},
   {"Nullpunkt gespeichert.", "Zero point saved.", "Nulpunt opgeslagen."},
   {"Sensor nicht erreichbar.", "Sensor not reachable.", "Sensor niet bereikbaar."},
+  {"Innen am Display", "Inside at the display", "Binnen op het display"},
+  {"BME280 oder BMP280 am I2C-Anschluss des Displays. Der Baustein wird automatisch erkannt.", "BME280 or BMP280 on the display's I2C port. The chip is detected automatically.", "BME280 of BMP280 op de I2C-aansluiting van het display. De chip wordt automatisch herkend."},
+  {"Sensor am Display verwenden", "Use the sensor on the display", "Sensor op het display gebruiken"},
+  {"Innen 1 zeigt", "Inside 1 shows", "Binnen 1 toont"},
+  {"Mittelwert beider", "Average of both", "Gemiddelde van beide"},
+  {"Nur Display-Sensor", "Display sensor only", "Alleen display-sensor"},
+  {"Aus: es wird nur der Sensor der Sensor-Box benutzt", "Off: only the sensor box sensor is used", "Uit: alleen de sensor van de sensorbox wordt gebruikt"},
+  {"Kein Sensor gefunden: Kabel, Anschluss und Adresse 0x76 oder 0x77 pr\303\274fen", "No sensor found: check cable, connector and address 0x76 or 0x77", "Geen sensor gevonden: kabel, aansluiting en adres 0x76 of 0x77 controleren"},
+  {"Display-Sensor liefert noch keine Werte", "Display sensor is not delivering values yet", "Display-sensor levert nog geen waarden"},
 };
 static const char* const kWebFrag[][3] = {
   {" Millimeter; Libelle ", " millimetres; bubble ", " millimeter; libel "},
@@ -353,4 +381,9 @@ static const char* const kWebFrag[][3] = {
   {"rechts", "right", "rechts"},
   {"Demo ", "Demo ", "Demo "},
   {"\302\267 Au\303\237en:", "\302\267 Outside:", "\302\267 Buiten:"},
+  {"Erkannt: BME280 mit Luftfeuchte", "Detected: BME280 with humidity", "Herkend: BME280 met luchtvochtigheid"},
+  {"Erkannt: BMP280 ohne Luftfeuchte", "Detected: BMP280 without humidity", "Herkend: BMP280 zonder luchtvochtigheid"},
+  {" (Adresse 0x", " (address 0x", " (adres 0x"},
+  {"Jetzt: Innen 1 ", "Now: Inside 1 ", "Nu: Binnen 1 "},
+  {", Display-Sensor ", ", display sensor ", ", display-sensor "},
 };

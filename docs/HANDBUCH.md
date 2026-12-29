@@ -8,7 +8,7 @@ im Innenraum und einem **Sensor-ESP**, der die Messfühler und die Fremdgeräte 
 | | |
 |---|---|
 | Display-ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit-Oberfläche 1.50.0**, quer oder hochkant · [Details](../display-esp-next/README.md) · [Gerätedokumentation](../display-esp-next/docs/GERAET.md) |
-| Sensor-ESP | klassischer ESP32 (`esp32dev`) · Firmware **1.18.0** · [Details](../sensor-esp/README.md) |
+| Sensor-ESP | klassischer ESP32 (`esp32dev`) · Firmware **1.20.1** · [Details](../sensor-esp/README.md) |
 | Lizenz | MIT · [Web-Flasher und Releases](#release-und-web-flasher) |
 | Verbindung | Bluetooth Low Energy, Telemetrie im Sekundentakt, Protokollfassung **11** |
 | Sprachen | Deutsch, English, Nederlands (Anzeige und Weboberfläche) |
@@ -100,8 +100,8 @@ flowchart LR
         HX["HX711<br/>Gaswaage"]
     end
 
-    SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.18.0"]
-    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 2.0.1"]
+    SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.20.1"]
+    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 2.0.2"]
     SD[("microSD<br/>Messwertprotokoll")]
     BROWSER["Handy / Notebook<br/>Weboberfläche"]
 
@@ -198,7 +198,7 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 | BME280 **oder** BMP280 Klimasensor | Sensor-ESP | I²C, `0x76` oder `0x77` | implementiert; der Baustein wird beim Start selbst erkannt. Ein BMP280 hat **keinen Feuchtefühler** |
 | BME280 **oder** BMP280 als zweiter Innensensor | Display | I²C-Anschluss des Displays (SDA GPIO 8, SCL GPIO 9), `0x76` oder `0x77` | implementiert, **noch nicht am Gerät erprobt**; ein- und ausschaltbar unter Einstellungen → Sensoren → „Innen am Display“; der Baustein wird selbst erkannt, ein BMP280 hat keinen Feuchtefühler |
 | DS18B20 (2 Stück) | Sensor-ESP | OneWire, GPIO 27 | implementiert, **am Gerät erprobt**; Zuordnung Außen/zweiter Fühler **am Display**, im Sensorspeicher abgelegt; der zweite Fühler heißt wahlweise „Innen 2“ oder „Vorzelt“ |
-| A02YYUW Ultraschall | Sensor-ESP | UART2, 9600 Bd | implementiert und am Gerät in Betrieb; der Füllstand wird **nicht immer richtig erkannt**, ein Umbau auf einen Lasersensor wird erwogen |
+| A02YYUW Ultraschall | Sensor-ESP | UART2, 9600 Bd | implementiert und am Gerät in Betrieb; mit einem ca. 40 mm hohen **Schaumstoff-Kragen** um den Sensor läuft er stabil und zuverlässig |
 | JBD-BMS | Sensor-ESP | BLE (Client) | implementiert |
 | Victron Solar (Instant Readout) | Sensor-ESP | BLE (passiv mitlesend) | implementiert, **noch nicht am Gerät erprobt** |
 | Victron Solar (VE.Direct) | Sensor-ESP | UART1, 19200 Bd, nur Empfang | implementiert, **noch nicht am Gerät erprobt** |
@@ -253,7 +253,7 @@ der Höhe ab. Die Sensoren messen den absoluten Druck nur auf etwa ±1 hPa genau
 ### Zweiter Innensensor am Display
 
 Am freien I²C-Anschluss des Displays (SDA GPIO 8, SCL GPIO 9) kann ein BME280 oder BMP280 hängen. Welcher
-Baustein es ist, erkennt das Display selbst. Unter **Einstellungen → Sensoren → Innen am Display → Einstellen** schaltest du den Sensor ein oder aus, siehst, ob und welcher Baustein erkannt wurde, und wählst:
+Baustein es ist, erkennt das Display selbst. Unter **Einstellungen → Sensoren → Innen am Display → Einstellen** (oder in der Weboberfläche unter **Einstellungen & Geräte → Innen am Display**) schaltest du den Sensor ein oder aus, siehst, ob und welcher Baustein erkannt wurde, und wählst:
 
 | Wahl | Innen 1 zeigt |
 |---|---|
@@ -896,8 +896,8 @@ Ohne Karte läuft alles andere normal weiter.
   Zeitzonen fehlen in der Liste. Die Abweichung der Rechnung liegt bei ein bis zwei Minuten.
 - **Noch nicht am Gerät erprobt:** der Gassensor Senso4s und die Victron-Anbindung (Bluetooth wie VE.Direct). Sie sind
   programmiert und, soweit möglich, am Rechner geprüft, können aber Fehler oder Komplikationen zeigen.
-- **Frischwasser:** Der Ultraschallsensor läuft, erkennt den Füllstand aber nicht immer richtig. Ein Umbau auf einen
-  Lasersensor wird erwogen.
+- **Frischwasser:** Der Ultraschallsensor läuft mit einem ca. 40 mm hohen Schaumstoff-Kragen um den Sensor stabil und
+  zuverlässig.
 - **Gas-Reichweite** beruht erst nach etwa einem Tag Laufzeit auf dem gemessenen Verbrauch; der Verlauf der letzten 24 Stunden
   liegt nur im Arbeitsspeicher und beginnt nach einem Neustart neu.
 - **Sprachen:** Die Schrift der Anzeige kennt keine ë, é und ï. Wo eine Übersetzung fehlt, erscheint der deutsche Text.
@@ -989,6 +989,7 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](../display-esp-next/
 
 | Version | Inhalt |
 |---|---|
+| Cockpit 2.0.2, Sensor 1.20.1 | Weboberfläche: die Modulliste unter „Sensoren / Module“ wird angezeigt (der Aufruf fehlte), neue Karte „Innen am Display“ (Sensor ein/aus, Variante, Erkennung BME280/BMP280, Livewerte); Wassermessung der Sensor-Box toleriert einzelne schlechte Messpakete (Untergrenze 30 statt 40 mm; liefert der Sensor nur Werte außerhalb des Messbereichs, etwa bei vollem Tank, bleibt er online und der Tank gilt als voll: 100 % mit dem Hinweis „Totzone: Füllstand gilt als voll“; offline nur ohne jede Antwort); alle Module prüfen ihre Werte auf Plausibilität, bei einem Verstoß steht im Modulstatus der Grund und die Anzeigen zeigen „--“ (neue Karte „Modulstatus“ in der Weboberfläche); Feuchtewarnung nennt den Taupunkt-Abstand in „Grad“; Doku: Schaumstoff-Kragen am Wassersensor |
 | Cockpit 2.0.1 | Setup-Unterseiten im neuen Look (Kopf mit rundem Zurück-Knopf, Karten, größere Knöpfe; quer kompakt, hochkant eine Spalte mit Wischen); Diagnose mit Zustandskapseln; abgeschaltete Module (Solar, Landstrom, Batteriestrom) verschwinden von Übersicht und Energie-Seite; der Hinweis „Live-Daten“ steht quer unten rechts am Rand |
 | Cockpit 2.0.0 | Neue Bedienoberfläche am Display und in der Weboberfläche: schwebende Navigationsleiste mit Symbolen, Übersicht mit Batterie-, Wasser- und Gasform in einer Karte, Wohnklima als Tabelle mit Wettertendenz, neu gestaltete Seiten Ausrichten, Wasser & Gas, Energie, Verlauf und Setup (Kacheln statt Liste) sowie Einrichtungsassistent; „Urlaub starten“ fragt vorher den Strompreis ab; Weboberfläche mit Navigation unten und Symbolen je Karte; die Auswahl „Klassisch“ entfällt |
 | Cockpit 1.58.1 | Der Stapel des Hauptprozesses ist von 8 auf 16 KB vergrößert: Beim Aufbau der Oberfläche war er knapp bemessen, und je nach gespeichertem Zustand konnte das Display in einer Neustartschleife hängen bleiben |

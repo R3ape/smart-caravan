@@ -73,6 +73,7 @@ lauf test_wetter
 lauf test_level_learning -I sensor-esp/include
 lauf test_mopeka -I sensor-esp/include
 lauf test_senso4s -I sensor-esp/include
+lauf test_wasserpaket -I sensor-esp/include
 lauf test_lagerechnung -I sensor-esp/include
 lauf test_gasverbrauch -I display-esp-next/include
 lauf test_gasprofil -I display-esp-next/include
@@ -89,6 +90,7 @@ lauf test_pos -fsanitize=address -g
 lauf test_a14 -fsanitize=address -g
 lauf test_a03          display-esp-next/src/SystemStatus.cpp
 lauf test_a03_healthy  display-esp-next/src/SystemStatus.cpp
+lauf test_plausibel    display-esp-next/src/SystemStatus.cpp
 
 # VE.Direct: die protokollkonformen Bloecke werden bei jedem Lauf neu erzeugt
 # und gegen die ECHTE VeDirect.cpp gefahren (Dauerregression zu Befund A06).

@@ -3360,7 +3360,7 @@ static void senso4sWarnungen(uint8_t warn, char* out, size_t n) {
 void KnausUi::updateGasTile(const Telemetry& t) {
   if (!gasWarnLoaded_) { deviceLoadGasWarn(gasLowPct_, gasBattPct_); gasWarnLoaded_ = true; }
   const uint8_t quelle = gasQuelleVon(t);
-  const bool bekannt = t.gasKgKnown || t.gasKnown;
+  const bool bekannt = (t.gasKgKnown || t.gasKnown) && !gasBad_;   // unplausible Werte loesen keine Warnung aus
   const bool niedrig = bekannt && gasLowPct_ > 0 && t.gasPercent <= (float)gasLowPct_;
   const int battNow = gasBatteriePct(t, quelle);
   const bool batt = (battNow >= 0 && gasBattPct_ > 0 && battNow <= gasBattPct_) ||
@@ -3582,8 +3582,8 @@ void KnausUi::pollGasDetail() {
 void KnausUi::updateGasPage(const Telemetry& t) {
   if (!gasPanel_) return;
   if (!gasRateLoaded_) { gasRateKgDay_ = deviceGasRate(); gasRateLoaded_ = true; }
-  const bool kgOk = t.gasKgKnown && isfinite(t.gasKg);
-  const bool pctOk = (t.gasKnown || t.gasKgKnown) && isfinite(t.gasPercent);
+  const bool kgOk = t.gasKgKnown && isfinite(t.gasKg) && !gasBad_;
+  const bool pctOk = (t.gasKnown || t.gasKgKnown) && isfinite(t.gasPercent) && !gasBad_;
 
   // Verbrauch aus dem Fuellstandsverlauf der letzten 24 h (siehe GasVerbrauch.h). Die
   // Zeitbasis ist millis(): die Uhr wird nicht gebraucht.
@@ -3980,6 +3980,7 @@ void KnausUi::onWaterCalSetEmpty(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
   const float mm = s->last_.waterDistanceMm;
   if (isnan(mm) || mm <= 0) { showToast("Kein Abstand gemessen (Sensor?)"); return; }
+  if (mm < 30) { showToast("Abstand in der Totzone des Sensors - nicht verwertbar"); return; }
   s->wCalEmptyMm_ = mm;
   wCalFmt(s->wCalEmptyLbl_, "Leer: ", s->wCalEmptyMm_);
   showToast("Leerpunkt uebernommen");
@@ -3988,6 +3989,7 @@ void KnausUi::onWaterCalSetFull(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
   const float mm = s->last_.waterDistanceMm;
   if (isnan(mm) || mm <= 0) { showToast("Kein Abstand gemessen (Sensor?)"); return; }
+  if (mm < 30) { showToast("Abstand in der Totzone des Sensors - nicht verwertbar"); return; }
   s->wCalFullMm_ = mm;
   wCalFmt(s->wCalFullLbl_, "Voll: ", s->wCalFullMm_);
   showToast("Vollpunkt uebernommen");
@@ -4989,7 +4991,7 @@ void KnausUi::feuchteWarnung(const Telemetry& t) {
              zahl(z1, sizeof(z1), "%.1f", l.taupunkt));
   else
     snprintf(kopf, sizeof(kopf),
-             tr("Feuchte wird kritisch - noch %s K bis zum Taupunkt (%s \xC2\xB0""C)"),
+             tr("Feuchte wird kritisch - noch %s Grad bis zum Taupunkt (%s \xC2\xB0""C)"),
              zahl(z1, sizeof(z1), "%.1f", l.reserveK),
              zahl(z2, sizeof(z2), "%.1f", l.taupunkt));
   textWennAnders(feuchteText_, kopf);
@@ -5285,6 +5287,7 @@ void KnausUi::update(const Telemetry& t) {
   // Zentraler Systemstatus einmal pro Takt berechnen -> speist SYS-Indikator,
   // Status-Center und das Ausblenden ungueltiger Messwerte ("—").
   const SystemStatusReport rep = computeSystemStatus(t, deviceModulesMask(), millis());
+  gasBad_ = rep.modules[static_cast<int>(Module::Gas)].state == ModState::InvalidData;
   // Ein Wert wird nur angezeigt, wenn er gueltig (Ok) oder kurzfristig veraltet
   // (Stale, Last-Known-Good) ist; sonst "—" statt z.B. -127 degC.
   auto gate = [&](Module m, float v) -> float {
@@ -5389,7 +5392,7 @@ void KnausUi::update(const Telemetry& t) {
   setNum(wCalDist_, "%.0f mm", t.tankEmptyMm, "-- mm");
 
   // Gas
-  if (t.gasKgKnown || t.gasKnown) {
+  if ((t.gasKgKnown || t.gasKnown) && !gasBad_) {
     setNum(gasKg_, "%.1f kg", t.gasKg, "-- kg");
   } else {
     setNum(gasKg_, "%.1f kg", NAN, "-- kg");
@@ -6344,8 +6347,9 @@ void KnausUi::refreshStatusModal() {
       lv_obj_set_style_text_color(statusRowState_[i], lv_color_hex(c), 0);
     }
     if (statusRowMsg_[i]) {
+      const char* msg = tr(m.message);
       const char* cur = lv_label_get_text(statusRowMsg_[i]);
-      if (!cur || strcmp(cur, m.message) != 0) lv_label_set_text(statusRowMsg_[i], m.message);
+      if (!cur || strcmp(cur, msg) != 0) lv_label_set_text(statusRowMsg_[i], msg);
     }
   }
 

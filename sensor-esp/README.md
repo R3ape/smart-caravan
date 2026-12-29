@@ -6,7 +6,7 @@ Erfassungseinheit des [Smart-Caravan-Systems](../docs/HANDBUCH.md). Dieses Gerä
 Messfühler und Fremdgeräte aus, prüft die Werte auf Plausibilität und schickt sie im
 Sekundentakt über Bluetooth an den [Display-ESP](../display-esp-next/README.md).
 
-**Firmware 1.18.0** · BLE-Protokollfassung 11
+**Firmware 1.20.1** · BLE-Protokollfassung 11
 
 > **Dieses Gerät hat kein WLAN und keine Bedienoberfläche.** Es ist ausschließlich über
 > Bluetooth erreichbar. Alle Einstellungen kommen als Kommando vom Display. Zum Aufspielen
@@ -225,7 +225,8 @@ alle 5000 ms — sonst dauerte die Reaktion auf Handwärme bis zu 6,5 Sekunden.
 | Anschluss | UART2, 9600 Baud |
 | Rahmen | 4 Byte: Kopfbyte `0xFF`, zwei Datenbytes, Prüfsumme |
 | Prüfsumme | Summe der ersten drei Bytes, unterste 8 Bit |
-| Gültiger Bereich | 40 bis 3000 mm |
+| Gültiger Bereich | 30 bis 3000 mm (darunter beginnt die Totzone des Moduls) |
+| Einbauhinweis | Mit einem ca. 40 mm hohen Schaumstoff-Kragen um den Sensor läuft er stabil und zuverlässig |
 | Zeitüberwachung | ohne gültigen Rahmen gilt der Sensor nach 5 s als offline |
 
 Aus dem Abstand rechnet die Firmware über die gespeicherten Werte für „leer", „voll" und
@@ -359,9 +360,9 @@ erfundenen Null.
 
 | Prüfung | Wirkung |
 |---|---|
-| A02YYUW-Prüfsumme | fehlerhafter Rahmen wird verworfen |
-| A02YYUW-Bereich | Abstände außerhalb 40…3000 mm gelten als unplausibel |
-| A02YYUW-Zeitüberwachung | 5 s ohne gültigen Rahmen → offline |
+| A02YYUW-Prüfsumme | fehlerhafter Rahmen wird verworfen; er zählt nicht als Lebenszeichen des Sensors |
+| A02YYUW-Bereich | Abstände außerhalb 30…3000 mm gelten als unplausibel. Einzelne Pakete werden verworfen; kommen länger nur Werte unter 30 mm (Totzone), bleibt das Modul online und der Tank gilt als voll (100 %, das Display zeigt den Hinweis „Totzone: Füllstand gilt als voll“); bei Werten über 3000 mm gibt es keinen Füllstand und das Display zeigt „Abstand über 3000 mm“ |
+| A02YYUW-Zeitüberwachung | erst 5 s ohne einen Rahmen mit richtiger Prüfsumme → offline |
 | BMS-Zeitüberwachung | 15 s ohne Antwort → offline |
 | Victron-Zeitüberwachung | 15 s ohne Rundruf → offline |
 | I²C-Erkennung | nicht gefundene Bausteine werden als offline gemeldet |

@@ -192,7 +192,7 @@ hochladen. Weder Display- noch Sensor-Firmware wird durch das Bauen automatisch 
 
 ## Prüfumfang
 
-Die Version **1.50.0** baut für `waveshare_7` und `waveshare_7_knaus`; auch Sensor 1.18.0 baut. Alle Hosttests laufen
+Die Version **2.0.2** baut für `waveshare_7` und `waveshare_7_knaus`; auch Sensor 1.20.1 baut. Alle Hosttests laufen
 (`./tests/run.sh`).
 
 **Am Gerät bestätigt:** alle Seiten, Dialoge und der Assistent in Hochkant, Gasflasche und Reichweite im Demo-Modus,

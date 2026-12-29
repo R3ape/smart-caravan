@@ -8,7 +8,7 @@ inside the caravan and a **sensor ESP** that collects the sensors and the third-
 | | |
 |---|---|
 | Display ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit UI 1.50.0**, landscape or portrait · [Details](../display-esp-next/README.en.md) · [Device documentation](../display-esp-next/docs/GERAET.en.md) |
-| Sensor ESP | classic ESP32 (`esp32dev`) · firmware **1.18.0** · [Details](../sensor-esp/README.en.md) |
+| Sensor ESP | classic ESP32 (`esp32dev`) · firmware **1.20.1** · [Details](../sensor-esp/README.en.md) |
 | License | MIT · [Web flasher and releases](#release-and-web-flasher) |
 | Link | Bluetooth Low Energy, telemetry once per second, protocol version **11** |
 | Languages | German, English, Dutch (display and web interface) |
@@ -99,8 +99,8 @@ flowchart LR
         HX["HX711<br/>gas scale"]
     end
 
-    SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.18.0"]
-    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 2.0.1"]
+    SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.20.1"]
+    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 2.0.2"]
     SD[("microSD<br/>measurement log")]
     BROWSER["Phone / laptop<br/>web interface"]
 
@@ -198,7 +198,7 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 | BME280 **or** BMP280 climate sensor | sensor ESP | I²C, `0x76` or `0x77` | implemented; the chip is detected automatically at start. A BMP280 has **no humidity sensor** |
 | BME280 **or** BMP280 as a second indoor sensor | display | display I²C connector (SDA GPIO 8, SCL GPIO 9), `0x76` or `0x77` | implemented, **not yet tried on the device**; can be switched on and off under Settings → Sensors → "Inside at the display"; the chip is detected automatically, a BMP280 has no humidity sensor |
 | DS18B20 (2 units) | sensor ESP | OneWire, GPIO 27 | implemented, **tried on the device**; outside/awning assignment **on the display**, stored in the sensor's memory |
-| A02YYUW ultrasonic | sensor ESP | UART2, 9600 baud | implemented and in use on the device; the level is **not always detected correctly**, switching to a laser sensor is being considered |
+| A02YYUW ultrasonic | sensor ESP | UART2, 9600 baud | implemented and in use on the device; with a **foam collar** about 40 mm high around the sensor it runs stably and reliably |
 | JBD BMS | sensor ESP | BLE (client) | implemented |
 | Victron solar (Instant Readout) | sensor ESP | BLE (passive listening) | implemented, **not yet tried on the device** |
 | Victron solar (VE.Direct) | sensor ESP | UART1, 19200 baud, receive only | implemented, **not yet tried on the device** |
@@ -252,7 +252,7 @@ The sensors measure the absolute pressure only to about ±1 hPa, the change much
 ### Second indoor sensor on the display
 
 A BME280 or BMP280 can be connected to the display's free I²C connector (SDA GPIO 8, SCL GPIO 9). The display detects
-which chip it is. Under **Settings → Sensors → Inside at the display → Set up** you switch the sensor on or off, see whether and which chip was detected, and choose:
+which chip it is. Under **Settings → Sensors → Inside at the display → Set up** (or in the web interface under **Settings & devices → Inside at the display**) you switch the sensor on or off, see whether and which chip was detected, and choose:
 
 | Choice | Inside 1 shows |
 |---|---|
@@ -886,8 +886,8 @@ If a card drops out while running, the display tries to mount it again at growin
   time zones are missing from the list. The deviation of the calculation is one to two minutes.
 - **Not yet tried on the device:** the Senso4s gas sensor and the Victron connection (Bluetooth as well as VE.Direct). They
   are programmed and, as far as possible, checked on a computer, but may show errors or complications.
-- **Fresh water:** The ultrasonic sensor works but does not always detect the level correctly. Switching to a laser
-  sensor is being considered.
+- **Fresh water:** The ultrasonic sensor runs stably and reliably with a foam collar about 40 mm high around the
+  sensor.
 - **Gas range** is based on measured consumption only after about a day of running; the history of the last 24 hours
   lives only in working memory and starts again after a restart.
 - **Languages:** the display font has no ë, é and ï. Where a translation is missing, the German text appears.
@@ -979,6 +979,7 @@ The versions of the last days (details in the [Cockpit README](../display-esp-ne
 
 | Version | Content |
 |---|---|
+| Cockpit 2.0.2, Sensor 1.20.1 | web interface: the module list under "Sensors / Modules" is shown (the call was missing), new card "Inside at the display" (sensor on/off, variant, BME280/BMP280 detection, live values); the sensor box's water measurement tolerates single bad readings (lower limit 30 instead of 40 mm; if the sensor only delivers values outside the measuring range, e.g. with a full tank, it stays online and the tank counts as full: 100 % with the note "Dead zone: level counts as full"; offline only without any reply); every module checks its values for plausibility, on a violation the module status gives the reason and the displays show "--" (new card "Module status" in the web interface); the humidity warning gives the dew-point margin in "degrees"; docs: foam collar for the water sensor |
 | Cockpit 2.0.1 | setup sub-pages in the new look (header with a round back button, cards, larger buttons; compact in landscape, one swipeable column in portrait); diagnostics with state capsules; switched-off modules (solar, shore power, battery current) disappear from the overview and the energy page; the "Live data" hint sits at the bottom right edge in landscape |
 | Cockpit 2.0.0 | new interface on the display and in the web interface: floating navigation bar with icons, overview with battery, water and gas shapes in one card, indoor climate as a table with weather trend, redesigned Leveling, Water & Gas, Energy, History and Setup pages (tiles instead of a list) and setup wizard; "Start trip" now asks for the electricity price first; web interface with the navigation at the bottom and an icon on every card; the "Classic" option is gone |
 | Cockpit 1.58.1 | the stack of the main task is enlarged from 8 to 16 KB: it was tight while the interface is built, and depending on the stored state the display could get stuck in a restart loop |

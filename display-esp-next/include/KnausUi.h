@@ -311,6 +311,7 @@ class KnausUi {
   uint32_t mopRefreshAt_ = 0;           // Zeitpunkt, an dem leer/voll neu aus dem Bericht gelesen werden
   int gasLowPct_ = 15, gasBattPct_ = 20;
   bool gasWarnLoaded_ = false, gasWarnLow_ = false, gasWarnBatt_ = false;
+  bool gasBad_ = false;   // Gas-Werte unplausibel (Modulstatus): Anzeige "--", keine Warnung daraus
   lv_obj_t* gasRange_ = nullptr;
   // Wasser-Kalibrier-Dialog: Leer/Voll werden per Knopf aus dem aktuell
   // gemessenen Abstand uebernommen (kein manuelles Eintippen mehr).
