@@ -9,7 +9,7 @@ final class CockpitModel: NSObject, ObservableObject {
     static let host = "192.168.4.1"
     private static let start = URL(string: "http://\(host)/")!
 
-    @Published var status: String? = "Suche das Caravan-Display …"
+    @Published var status: String? = "Wähle das WLAN deines Caravan-Displays."
     @Published var showSetup = false
 
     let webView: WKWebView
@@ -17,6 +17,7 @@ final class CockpitModel: NSObject, ObservableObject {
     var busy: Bool { connecting }
 
     var ssid: String { UserDefaults.standard.string(forKey: "ssid") ?? "CaravanCockpit" }
+    var hasNetwork: Bool { UserDefaults.standard.string(forKey: "ssid") != nil }
     var password: String { Keychain.read("wlan") ?? "" }
 
     override init() {
@@ -35,16 +36,16 @@ final class CockpitModel: NSObject, ObservableObject {
     }
 
     func start() {
-        if UserDefaults.standard.string(forKey: "ssid") == nil {
-            showSetup = true
-        } else {
+        if hasNetwork {
             connect()
+        } else {
+            showSetup = true
         }
     }
 
     /// Nach einem App-Wechsel nur neu verbinden, wenn gerade nichts angezeigt wird.
     func resume() {
-        if status != nil && !showSetup { connect() }
+        if status != nil && !showSetup && hasNetwork { connect() }
     }
 
     func save(ssid: String, password: String) {
@@ -62,6 +63,10 @@ final class CockpitModel: NSObject, ObservableObject {
     }
 
     func connect() {
+        guard hasNetwork else {
+            showSetup = true
+            return
+        }
         if connecting { return }
         connecting = true
         status = "Verbinde mit „\(ssid)“ …"

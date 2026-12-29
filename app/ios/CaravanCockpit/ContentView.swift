@@ -39,12 +39,17 @@ struct ContentView: View {
 
     private func statusView(_ text: String) -> some View {
         ContentUnavailableView {
-            Label(model.busy ? "Verbinde" : "Nicht verbunden", systemImage: model.busy ? "wifi" : "wifi.slash")
+            Label(model.busy ? "Verbinde" : model.hasNetwork ? "Nicht verbunden" : "Willkommen",
+                  systemImage: model.busy || !model.hasNetwork ? "wifi" : "wifi.slash")
         } description: {
             Text(text)
         } actions: {
             if model.busy {
                 ProgressView()
+            } else if !model.hasNetwork {
+                Button("WLAN einrichten") { model.showSetup = true }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
             } else {
                 Button("Erneut verbinden") { model.connect() }
                     .buttonStyle(.borderedProminent)
@@ -65,11 +70,15 @@ struct SetupView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("WLAN des Displays") {
+                Section {
                     TextField("WLAN-Name", text: $ssid)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     SecureField("WLAN-Passwort", text: $password)
+                } header: {
+                    Text("WLAN des Displays")
+                } footer: {
+                    Text("Das WLAN-Passwort hat mindestens 8 Zeichen.")
                 }
                 Section {
                     Button("Speichern und verbinden") {

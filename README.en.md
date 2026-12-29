@@ -135,7 +135,7 @@ the same interface, including settings and wireless update. The app's own screen
 | Phone | Status |
 |---|---|
 | Android (10 or later) | Pick the Wi-Fi from a list; afterwards the app connects by itself when opened. Connection, settings and wireless update are **tried on a phone** |
-| iPhone (iOS 17 or later) | **Not built and not tested yet.** Source code only; connecting automatically needs a paid Apple developer account |
+| iPhone (iOS 17 or later) | Built and checked in the simulator, **not tried on an iPhone or with the display yet.** Build it yourself with Xcode; connecting automatically needs a paid Apple developer account |
 
 The Android app is available in the [releases](https://github.com/R3ape/smart-caravan/releases) under "Handy-App". It reports new versions of the app and the firmware. [Instructions (German)](app/README.md).
 

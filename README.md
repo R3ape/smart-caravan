@@ -137,7 +137,7 @@ des Displays und zeigt dieselbe Oberfläche, mit Einstellungen und Funkupdate.
 | Handy | Stand |
 |---|---|
 | Android (ab 10) | WLAN aus einer Liste wählen, danach verbindet sich die App beim Öffnen von selbst. Verbindung, Einstellungen und Funkupdate sind **am Handy erprobt** |
-| iPhone (ab iOS 17) | **Noch nicht gebaut und nicht getestet.** Nur Quelltext; automatisches Verbinden braucht ein bezahltes Apple-Entwicklerkonto |
+| iPhone (ab iOS 17) | Im Simulator gebaut und geprüft, **noch nicht am iPhone und am Display erprobt.** Selbst bauen mit Xcode; automatisches Verbinden braucht ein bezahltes Apple-Entwicklerkonto |
 
 Die Android-App liegt fertig in den [Releases](https://github.com/R3ape/smart-caravan/releases) unter „Handy-App“. Sie meldet neue Versionen von App und Firmware. [Anleitung](app/README.md).
 
