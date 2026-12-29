@@ -101,7 +101,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.18.0"]
-    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 2.0.0"]
+    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 2.0.1"]
     SD[("microSD<br/>Messwertprotokoll")]
     BROWSER["Handy / Notebook<br/>Weboberfläche"]
 
@@ -280,8 +280,9 @@ Ein Tipp auf die Wohnklima-Karte öffnet eine **Klima-Übersicht** mit Innen 1, 
 Taupunkt und Luftdruck sowie der Kondensationsbewertung; von dort führt ein Knopf zum Verlauf.
 
 Die **Einstellungen** sind wie auf dem Handy aufgebaut: acht große Kacheln mit Symbol und dem aktuellen Zustand,
-und jede öffnet eine Unterseite mit wenigen Einträgen. „< Zurück“ führt zur Liste; ein erneuter Tipp auf
-„Setup“ ebenfalls.
+und jede öffnet eine Unterseite mit wenigen Einträgen. Der runde Zurück-Knopf oben links führt zur Liste; ein erneuter Tipp auf
+„Setup“ ebenfalls. Im Hochformat stehen die Bedienelemente unter ihrem Titel und die Unterseite lässt sich wischen, im
+Querformat sitzen sie rechts in derselben Zeile.
 
 | Zeile | Inhalt |
 |---|---|
@@ -988,6 +989,7 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](../display-esp-next/
 
 | Version | Inhalt |
 |---|---|
+| Cockpit 2.0.1 | Setup-Unterseiten im neuen Look (Kopf mit rundem Zurück-Knopf, Karten, größere Knöpfe; quer kompakt, hochkant eine Spalte mit Wischen); Diagnose mit Zustandskapseln; abgeschaltete Module (Solar, Landstrom, Batteriestrom) verschwinden von Übersicht und Energie-Seite; der Hinweis „Live-Daten“ steht quer unten rechts am Rand |
 | Cockpit 2.0.0 | Neue Bedienoberfläche am Display und in der Weboberfläche: schwebende Navigationsleiste mit Symbolen, Übersicht mit Batterie-, Wasser- und Gasform in einer Karte, Wohnklima als Tabelle mit Wettertendenz, neu gestaltete Seiten Ausrichten, Wasser & Gas, Energie, Verlauf und Setup (Kacheln statt Liste) sowie Einrichtungsassistent; „Urlaub starten“ fragt vorher den Strompreis ab; Weboberfläche mit Navigation unten und Symbolen je Karte; die Auswahl „Klassisch“ entfällt |
 | Cockpit 1.58.1 | Der Stapel des Hauptprozesses ist von 8 auf 16 KB vergrößert: Beim Aufbau der Oberfläche war er knapp bemessen, und je nach gespeichertem Zustand konnte das Display in einer Neustartschleife hängen bleiben |
 | Cockpit 1.58.0 | Einstellungen neu geordnet wie auf dem Handy (Einstiegsliste mit acht Zeilen und Unterseiten, „< Zurück“); ungefähre Höhe oben rechts auf der Wohnklima-Karte |

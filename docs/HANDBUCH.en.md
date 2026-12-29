@@ -100,7 +100,7 @@ flowchart LR
     end
 
     SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.18.0"]
-    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 2.0.0"]
+    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 2.0.1"]
     SD[("microSD<br/>measurement log")]
     BROWSER["Phone / laptop<br/>web interface"]
 
@@ -279,7 +279,7 @@ Tapping the indoor climate card opens a **climate overview** with inside 1, insi
 dew point, air pressure and the condensation assessment; a button leads on to the history.
 
 The **settings** are organised like on a phone: eight large tiles with an icon and the current state,
-and each opening a sub-page with only a few entries. "< Back" returns to the list; tapping "Setup" again does too.
+and each opening a sub-page with only a few entries. The round back button at the top left returns to the list; tapping "Setup" again does too. In portrait the controls sit under their title and the sub-page can be swiped, in landscape they sit on the right in the same row.
 
 | Row | Content |
 |---|---|
@@ -979,6 +979,7 @@ The versions of the last days (details in the [Cockpit README](../display-esp-ne
 
 | Version | Content |
 |---|---|
+| Cockpit 2.0.1 | setup sub-pages in the new look (header with a round back button, cards, larger buttons; compact in landscape, one swipeable column in portrait); diagnostics with state capsules; switched-off modules (solar, shore power, battery current) disappear from the overview and the energy page; the "Live data" hint sits at the bottom right edge in landscape |
 | Cockpit 2.0.0 | new interface on the display and in the web interface: floating navigation bar with icons, overview with battery, water and gas shapes in one card, indoor climate as a table with weather trend, redesigned Leveling, Water & Gas, Energy, History and Setup pages (tiles instead of a list) and setup wizard; "Start trip" now asks for the electricity price first; web interface with the navigation at the bottom and an icon on every card; the "Classic" option is gone |
 | Cockpit 1.58.1 | the stack of the main task is enlarged from 8 to 16 KB: it was tight while the interface is built, and depending on the stored state the display could get stuck in a restart loop |
 | Cockpit 1.58.0 | settings reorganised like on a phone (a list with eight rows and sub-pages, "< Back"); approximate altitude at the top right of the indoor climate card |

@@ -257,6 +257,17 @@ class KnausUi {
   lv_obj_t* tankFillHome_ = nullptr;
   lv_obj_t* gasFillHome_ = nullptr;
   uint32_t heroSig_ = 0xFFFFFFFFu;   // letzte Sensorauswahl, nach der gelegt wurde
+  // Energie: Zellen und Knoten, die bei abgeschaltetem Modul verschwinden (layoutEnergy)
+  lv_obj_t* homeStripCell_[4][2] = {};   // Uebersicht: Wert und Beschriftung je Zelle
+  int32_t homeStripW_ = 0;
+  lv_obj_t* eNodeSolar_ = nullptr; lv_obj_t* eLineSolar_ = nullptr;
+  lv_obj_t* eNodeShore_ = nullptr; lv_obj_t* eLineShore_ = nullptr;
+  lv_obj_t* eShoreDayName_ = nullptr;
+  struct ERow { lv_obj_t* sep; lv_obj_t* name; lv_obj_t* val; uint8_t mod; };
+  ERow eRow_[7] = {};
+  int32_t eRowStep_ = 38;
+  uint32_t energySig_ = 0xFFFFFFFFu;
+  void layoutEnergy();
   void layoutHero();     // untere Gas-Haelfte der Uebersichtskarte
   bool portrait_ = false;            // Hochkant-Oberflaeche aktiv
   lv_obj_t* landPages_[PAGE_COUNT]{};  // Querformat-Seiten (bei Hochkant versteckt)

@@ -345,7 +345,7 @@ void KnausUi::begin() {
   if (!portrait_) {   // Einstellungen: niedrigere Seite, senkrecht wischbar
     auto fit = [](lv_obj_t* o) {
       if (!o) return;
-      lv_obj_set_pos(o, 170, 0); lv_obj_set_height(o, 458);
+      lv_obj_set_pos(o, 0, 0); lv_obj_set_height(o, 458);
       lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLLABLE);
       lv_obj_set_scroll_dir(o, LV_DIR_VER);
       lv_obj_set_scrollbar_mode(o, LV_SCROLLBAR_MODE_OFF);
@@ -638,10 +638,13 @@ static lv_obj_t* mkModal(lv_obj_t* screen) {
 // Start fest).
 void KnausUi::addOrientRow(lv_obj_t* p, int32_t x, int32_t y, int32_t breite) {
   static const char* namen[4] = {"Quer", "Hochkant 90\xC2\xB0", "Quer 180\xC2\xB0", "Hochkant 270\xC2\xB0"};
-  const int32_t abstand = 8, bw = (breite - 3 * abstand) / 4;
+  const bool zwei = breite < 560;   // schmal (Hochkant): 2 x 2, sonst eine Reihe
+  const int32_t abstand = 12, bh = 56;
+  const int32_t bw = zwei ? (breite - abstand) / 2 : (breite - 3 * abstand) / 4;
   const int gewaehlt = deviceSavedOrientation();
   for (int i = 0; i < 4; ++i) {
-    orientBtn_[i] = mkAction(p, namen[i], x + i * (bw + abstand), y, bw, 48, nullptr, onOrient, this);
+    const int32_t bx = x + (zwei ? (i % 2) : i) * (bw + abstand), by = y + (zwei ? (i / 2) * (bh + abstand) : 0);
+    orientBtn_[i] = mkAction(p, namen[i], bx, by, bw, bh, nullptr, onOrient, this);
     lv_obj_set_user_data(orientBtn_[i], (void*)(intptr_t)i);
     if (i == gewaehlt) lv_obj_set_style_bg_color(orientBtn_[i], lv_color_hex(SELECTED), 0);
   }
@@ -667,11 +670,11 @@ void KnausUi::setOrientation(int o) {
 // Drei Knoepfe (Deutsch, English, Nederlands). Die Namen bleiben in der jeweiligen Sprache,
 // damit man sie auch erkennt, wenn man die falsche eingestellt hat. Gilt nach dem Neustart.
 void KnausUi::addLangRow(lv_obj_t* p, int32_t x, int32_t y, int32_t breite, int satz) {
-  const int32_t abstand = 8, bw = (breite - 2 * abstand) / 3;
+  const int32_t abstand = satz == 0 ? 12 : 8, bw = (breite - 2 * abstand) / 3, bh = satz == 0 ? 56 : 48;
   const int gewaehlt = deviceLanguage();
   for (int i = 0; i < LANG_COUNT; ++i) {
     // Namen nicht uebersetzen: eigener Text ohne tr()
-    lv_obj_t* b = mkAction(p, "", x + i * (bw + abstand), y, bw, 48, nullptr, onLang, this);
+    lv_obj_t* b = mkAction(p, "", x + i * (bw + abstand), y, bw, bh, nullptr, onLang, this);
     lv_obj_t* l = lv_obj_get_child(b, 0);
     if (l) lv_label_set_text_static(l, i18nName((uint8_t)i));
     lv_obj_set_user_data(b, (void*)(intptr_t)(satz * 10 + i));
@@ -863,24 +866,10 @@ void KnausUi::portraitHistory(lv_obj_t* page) {
 
 void KnausUi::portraitSettings(lv_obj_t* page) {
   scrollSenkrecht(page);
-  const float f = 568.0F / 644.0F;
   lv_obj_set_parent(setHub_, page);
-  if (!g_neuerLook) { setBox(setHub_, 16, 0, 568, 503); squeezeX(setHub_, f); }
-  for (int i = 0; i < kSetCats; ++i) {
+  for (int i = 0; i < kSetCats; ++i) {   // die Unterseiten sind schon 568 breit gebaut
     lv_obj_set_parent(setCat_[i], page);
-    if (i != kSetGeraet) {
-      setBox(setCat_[i], 16, 0, 568, 503);
-      squeezeX(setCat_[i], f);
-    }
-  }
-  // Geraet und Diagnose: die rechte Spalte (SD, Sensor-ESP, Firmware) rutscht unter die linke.
-  lv_obj_t* sy = setCat_[kSetGeraet];
-  setBox(sy, 16, 0, 568, 660);
-  const uint32_t n = lv_obj_get_child_count(sy);
-  for (uint32_t i = 0; i < n; ++i) {
-    lv_obj_t* c = lv_obj_get_child(sy, i);
-    const int32_t x = lv_obj_get_style_x(c, LV_PART_MAIN);
-    if (x >= 380) setBox(c, x - 376, lv_obj_get_style_y(c, LV_PART_MAIN) + 262);
+    setBox(setCat_[i], 16, 0);
   }
 }
 
@@ -1665,13 +1654,19 @@ static lv_obj_t* vDurchsichtig(lv_obj_t* p, int32_t x, int32_t y, int32_t w, int
   return o;
 }
 // gestrichelte Linie (waagerecht oder senkrecht) aus kurzen Balken
-static void vStrich(lv_obj_t* p, int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t col) {
+static lv_obj_t* vStrich(lv_obj_t* p, int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t col) {
   const bool wr = (y1 == y2);
   const int32_t len = wr ? (x2 - x1) : (y2 - y1);
+  const int32_t l1 = len > 0 ? len : 1;
+  lv_obj_t* hold = mkBox(p, wr ? x1 : x1 - 1, wr ? y1 - 1 : y1, wr ? l1 : 3, wr ? 3 : l1, BG, 0, BG);
+  lv_obj_set_style_bg_opa(hold, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(hold, 0, 0);
+  lv_obj_remove_flag(hold, LV_OBJ_FLAG_CLICKABLE);
   for (int32_t d = 0; d + 8 <= len; d += 14) {
-    lv_obj_t* k = wr ? mkBox(p, x1 + d, y1 - 1, 8, 3, col, 0, col) : mkBox(p, x1 - 1, y1 + d, 3, 8, col, 0, col);
+    lv_obj_t* k = wr ? mkBox(hold, d, 0, 8, 3, col, 0, col) : mkBox(hold, 0, d, 3, 8, col, 0, col);
     lv_obj_remove_flag(k, LV_OBJ_FLAG_CLICKABLE);
   }
+  return hold;
 }
 // Winkelanzeige: grosse Zahl mit Gradzeichen in einer Reihe
 static lv_obj_t* vWinkel(lv_obj_t* karte, int32_t x, int32_t y, lv_obj_t** zahl) {
@@ -1778,10 +1773,17 @@ void KnausUi::buildViewHome(lv_obj_t* page, bool pt) {
     setBox(ze[i].wert, i * cwid, pt ? 14 : 12, cwid);
     lv_obj_t* kopf = mkLabel(en, ze[i].kopf, i * cwid, pt ? 50 : 46, MUTED, &uiFont14);
     lv_obj_set_width(kopf, cwid); lv_obj_set_style_text_align(kopf, LV_TEXT_ALIGN_CENTER, 0);
+    homeStripCell_[i][0] = ze[i].wert; homeStripCell_[i][1] = kopf;
   }
-  if (homeFooter_) {   // Demo-/Live-Hinweis klein oben rechts im Streifen
-    lv_obj_set_parent(homeFooter_, en);
-    setBox(homeFooter_, pw - 16 - 190, 2, 190);
+  homeStripW_ = pw;
+  if (homeFooter_) {   // Demo-/Live-Hinweis
+    if (!pt) {   // Querformat: ganz unten rechts am Displayrand, neben der Navigationspille
+      lv_obj_set_parent(homeFooter_, lv_obj_get_parent(page));
+      setBox(homeFooter_, 1024 - 14 - 190, 600 - 14 - 17, 190);
+    } else {     // Hochformat: klein oben rechts im Energiestreifen
+      lv_obj_set_parent(homeFooter_, en);
+      setBox(homeFooter_, pw - 16 - 190, 2, 190);
+    }
     lv_obj_set_style_text_align(homeFooter_, LV_TEXT_ALIGN_RIGHT, 0);
   }
 }
@@ -1891,29 +1893,34 @@ void KnausUi::buildViewEnergy(lv_obj_t* page, bool pt) {
     }
     return c;
   };
-  vStrich(flow, cxs + 62, cy, cxb - 68, cy, DIM);
+  eLineSolar_ = vStrich(flow, cxs + 62, cy, cxb - 68, cy, DIM);
   vStrich(flow, cxb + 68, cy, cxv - 62, cy, DIM);
-  vStrich(flow, cxb, cy + 66, cxb, cy + 88, DIM);
+  eLineShore_ = vStrich(flow, cxb, cy + 66, cxb, cy + 88, DIM);
   flowCons_ = mkLabel(flow, "-- W", 0, 0, TXT, &uiFont20);
-  kreis(cxs, cy, 112, AMBER, "Solar", eSolW_, &uiFont20);
+  eNodeSolar_ = kreis(cxs, cy, 112, AMBER, "Solar", eSolW_, &uiFont20);
   kreis(cxb, cy, 124, GREEN, "Batterie", eBmsSoc_, &lv_font_montserrat_32);
   kreis(cxv, cy, 112, LINE2, "Verbrauch", flowCons_, &uiFont20);
-  kreis(cxb, cy + 140, 100, BLUE, "Landstrom", eShoreW_, &uiFont18);
+  eNodeShore_ = kreis(cxb, cy + 140, 100, BLUE, "Landstrom", eShoreW_, &uiFont18);
   if (eBmsRuntime_) { lv_obj_set_parent(eBmsRuntime_, flow); setBox(eBmsRuntime_, fw - 24 - 284, 20); }
 
   // Werte
   const int32_t vx = pt ? 16 : 612, vy = pt ? 360 : 0, vw = pt ? 568 : 372, vh = pt ? 300 : 330;
   lv_obj_t* vk = vKarte(page, vx, vy, vw, vh);
   mkLabel(vk, "Werte", 24, 20, MUTED, &uiFont16);
-  struct Z { const char* name; lv_obj_t* val; };
-  const Z zeilen[7] = {{"Batterie Spannung", eBmsV_}, {"Batterie Strom", eBmsA_}, {"Batterie Leistung", eBmsW_},
-                       {"Solar Ladestrom", eSolA_}, {"Landstrom Spannung", eShoreV_}, {"Landstrom Strom", eShoreA_},
-                       {"Kosten heute", eShoreCost_}};
+  struct Z { const char* name; lv_obj_t* val; Module mod; };
+  const Z zeilen[7] = {{"Batterie Spannung", eBmsV_, Module::Bms}, {"Batterie Strom", eBmsA_, Module::Bms},
+                       {"Batterie Leistung", eBmsW_, Module::Bms}, {"Solar Ladestrom", eSolA_, Module::Victron},
+                       {"Landstrom Spannung", eShoreV_, Module::Shore}, {"Landstrom Strom", eShoreA_, Module::Shore},
+                       {"Kosten heute", eShoreCost_, Module::Shore}};
   const int32_t step = pt ? 34 : 38;
+  eRowStep_ = step;
   for (int i = 0; i < 7; ++i) {
     const int32_t y = 58 + i * step;
-    if (i) mkBox(vk, 24, y - 6, vw - 48, 1, LINE, 0, LINE);
-    mkLabel(vk, zeilen[i].name, 24, y, MUTED, &uiFont16);
+    eRow_[i].sep = mkBox(vk, 24, y - 6, vw - 48, 1, LINE, 0, LINE);
+    eRow_[i].name = mkLabel(vk, zeilen[i].name, 24, y, MUTED, &uiFont16);
+    eRow_[i].val = zeilen[i].val;
+    eRow_[i].mod = (uint8_t)zeilen[i].mod;
+    if (!i) lv_obj_add_flag(eRow_[i].sep, LV_OBJ_FLAG_HIDDEN);
     if (zeilen[i].val) {
       lv_obj_set_parent(zeilen[i].val, vk);
       lv_obj_set_style_text_font(zeilen[i].val, &uiFont18, 0);
@@ -1929,7 +1936,7 @@ void KnausUi::buildViewEnergy(lv_obj_t* page, bool pt) {
   if (urlaubPrice_) { lv_obj_set_parent(urlaubPrice_, st); lv_obj_set_style_text_font(urlaubPrice_, &uiFont24, 0); lv_obj_set_pos(urlaubPrice_, 24, 42); }
   mkLabel(st, "EUR/kWh", 100, 52, MUTED, &uiFont14);
   const int32_t kx = pt ? 24 : 330, ky = pt ? 86 : 18;
-  mkLabel(st, "Landstrom heute", kx, ky, MUTED, &uiFont14);
+  eShoreDayName_ = mkLabel(st, "Landstrom heute", kx, ky, MUTED, &uiFont14);
   if (eShoreDayKwh_) { lv_obj_set_parent(eShoreDayKwh_, st); lv_obj_set_style_text_font(eShoreDayKwh_, &uiFont20, 0); lv_obj_set_pos(eShoreDayKwh_, kx, ky + 24); }
   mkAction(st, "Urlaubsmodus", pt ? 24 : sw - 24 - 260, pt ? 138 : 28, pt ? sw - 48 : 260, 56, nullptr, onVacationOpen, this);
 }
@@ -2061,248 +2068,339 @@ void KnausUi::buildSettings(lv_obj_t* page) {
     mkIcon(row, &icon_chevron, 620 - 40, 15, MUTED, 192);
   }
   }
+  // ---------- Unterseiten im neuen Look ----------
+  // Jede Unterseite: Kopf mit rundem Zurueck-Knopf, Symbolkachel und Titel, darunter Karten.
+  // Hochkant stehen Bedienelemente unter dem Titel (eine Spalte, wird gewischt); quer sitzen sie
+  // rechts in derselben Zeile, damit alles ohne Scrollen auf die Flaeche passt.
+  const bool pt = portrait_;
+  const int32_t W = pt ? 568 : 984, IN = 20, CW = W - 2 * IN, BH = 56;
+  static const lv_image_dsc_t* const usym[kSetCats] = {&icon_sun, &icon_display, &icon_thermo, &icon_bluetooth,
+                                                      &icon_wifi, &icon_bolt, &icon_cpu, &icon_refresh};
+  static const uint32_t ufb[kSetCats] = {AMBER, BLUE, GREEN, BLUE, CYAN, GREEN, MUTED, AMBER};
+  int32_t cy[kSetCats];
   for (int i = 0; i < kSetCats; ++i) {
-    setCat_[i] = panelT(page, 101, 8, 644, 503, nullptr);
-    mkAction(setCat_[i], "< Zur\xC3\xBC" "ck", 10, 6, 150, 48, nullptr, onSettingsBack, this);
-    mkLabel(setCat_[i], titles[i], 178, 19, TXT, &uiFont18);
+    cy[i] = pt ? 76 : 70;
+    lv_obj_t* c = mkBox(page, pt ? 16 : 0, 0, W, 458, BG, 0, BG);
+    lv_obj_set_style_bg_opa(c, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(c, 0, 0);
+    setCat_[i] = c;
+    lv_obj_t* zur = mkAction(c, "", 0, 0, BH, BH, nullptr, onSettingsBack, this);
+    lv_obj_set_style_radius(zur, BH / 2, 0);
+    if (lv_obj_t* zl = lv_obj_get_child(zur, 0)) {
+      lv_label_set_text_static(zl, "<");
+      lv_obj_set_style_text_font(zl, &lv_font_montserrat_32, 0);
+    }
+    lv_obj_t* tile = mkBox(c, BH + 14, 0, BH, BH, PANEL, 18, LINE);
+    lv_obj_remove_flag(tile, LV_OBJ_FLAG_CLICKABLE);
+    mkIcon(tile, usym[i], 12, 12, ufb[i], 288);
+    mkLabel(c, titles[i], 2 * BH + 28, 13, TXT, &uiFont24);
+  }
+  const int32_t ky = pt ? 0 : 7;     // in den niedrigen Querformat-Karten sitzt der Kopf etwas tiefer
+  const int32_t RH = pt ? 156 : 88;  // Karte mit Titel, Hinweis und Knoepfen
+  const int32_t GAP = pt ? 14 : 10;
+  auto karte = [&](int cat, int32_t h, uint32_t col = PANEL, uint32_t rand = LINE) {
+    lv_obj_t* k = mkBox(setCat_[cat], 0, cy[cat], W, h, col, 20, rand);
+    lv_obj_remove_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    cy[cat] += h + GAP;
+    return k;
+  };
+  auto kopf = [&](lv_obj_t* k, const char* t, const char* hint, uint32_t hc = MUTED, int32_t dy = -1) -> lv_obj_t* {
+    if (dy < 0) dy = ky;
+    mkLabel(k, t, IN, 16 + dy, TXT, &uiFont18);
+    return hint ? mkLabel(k, hint, IN, 44 + dy, hc, &uiFont14) : nullptr;
+  };
+  auto knopfB = [&](int n) -> int32_t {
+    const int32_t w = (CW - (n - 1) * 12) / n;
+    return (!pt && w > 300) ? 300 : w;
+  };
+  // Knopf idx von n: hochkant unter dem Text ueber die Kartenbreite, quer rechts in der Zeile.
+  auto knopf = [&](lv_obj_t* k, const char* txt, int idx, int n, lv_event_cb_t cb) -> lv_obj_t* {
+    const int32_t w = pt ? knopfB(n) : (n == 1 ? 280 : (n == 2 ? 200 : 150));
+    const int32_t x = pt ? IN + idx * (w + 12) : W - IN - (n * w + (n - 1) * 12) + idx * (w + 12);
+    return mkAction(k, txt, x, pt ? 80 : 16, w, BH, nullptr, cb, this);
+  };
+  auto drop = [&](lv_obj_t* k, int32_t x, int32_t y, int32_t w, const char* o, uint16_t sel, lv_event_cb_t cb) {
+    lv_obj_t* d = mkDrop(k, x, y, w, o, sel, cb, this);
+    lv_obj_set_height(d, BH);
+    return d;
+  };
+
+  // ---------- Unterseite 0: Helligkeit und Abdunkeln ----------
+  {
+    brightnessPct_ = deviceLoadBrightness();
+    autoDimOn_ = deviceLoadAutoDimOn();
+    dimStartMin_ = deviceLoadAutoDimStart();
+    dimEndMin_ = deviceLoadAutoDimEnd();
+    dimNightPct_ = deviceLoadAutoDimNightPct();
+    lv_obj_t* k = karte(0, pt ? 104 : 88);
+    if (pt) kopf(k, "Helligkeit", nullptr); else mkLabel(k, "Helligkeit", IN, 33, TXT, &uiFont18);
+    brightnessSlider_ = lv_slider_create(k);
+    lv_obj_set_pos(brightnessSlider_, pt ? IN + 10 : 270, pt ? 64 : 36);
+    lv_obj_set_size(brightnessSlider_, pt ? CW - 20 : W - IN - 280, 16);
+    lv_slider_set_range(brightnessSlider_, 6, 100);
+    lv_slider_set_value(brightnessSlider_, brightnessPct_, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(brightnessSlider_, lv_color_hex(PANEL2), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(brightnessSlider_, lv_color_hex(BLUE), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(brightnessSlider_, lv_color_hex(0xffffff), LV_PART_KNOB);
+    lv_obj_set_style_pad_all(brightnessSlider_, 10, LV_PART_KNOB);   // groesserer Griff, leichter zu treffen
+    lv_obj_add_event_cb(brightnessSlider_, onBrightness, LV_EVENT_VALUE_CHANGED, this);
+    lv_obj_add_event_cb(brightnessSlider_, onBrightness, LV_EVENT_RELEASED, this);
+    // Automatisch abdunkeln: feste Zeiten oder Sonnenstand
+    dimSun_ = deviceLoadDimSun();
+    dimOrt_ = deviceLoadDimOrt(); if (dimOrt_ < 0 || dimOrt_ >= sonnenstand::kOrtAnzahl) dimOrt_ = 1;
+    dimOff_ = deviceLoadDimOffset(); if (dimOff_ < 0) dimOff_ = 0; if (dimOff_ > 60) dimOff_ = 60;
+    dimOff_ = (dimOff_ / 15) * 15;
+    k = karte(0, pt ? 340 : 180);
+    autoDimHint_ = kopf(k, "Automatisch abdunkeln", "Dimmt im Zeitfenster auf die Nacht-Helligkeit", MUTED, 0);
+    if (autoDimHint_) {   // lange Hinweise werden gekuerzt, damit sie nie unter den Schalter laufen
+      lv_obj_set_size(autoDimHint_, pt ? W - IN - 46 - 2 * IN : 370, 18);
+      lv_label_set_long_mode(autoDimHint_, LV_LABEL_LONG_MODE_DOTS);
+    }
+    autoDimSwitch_ = mkSwitch(k, pt ? W - IN - 46 : 400, 20, autoDimOn_);
+    lv_obj_add_flag(autoDimSwitch_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(autoDimSwitch_, 16);
+    lv_obj_add_event_cb(autoDimSwitch_, onToggleAutoDim, LV_EVENT_CLICKED, this);
+    const int32_t mw = pt ? knopfB(2) : 200;
+    const int32_t mx = pt ? IN : W - IN - (2 * mw + 12), my = pt ? 80 : 10;
+    dimModeBtn_[0] = mkAction(k, "Feste Zeiten", mx, my, mw, BH, nullptr, onDimMode, this);
+    lv_obj_set_user_data(dimModeBtn_[0], (void*)(intptr_t)0);
+    dimModeBtn_[1] = mkAction(k, "Sonnenstand", mx + mw + 12, my, mw, BH, nullptr, onDimMode, this);
+    lv_obj_set_user_data(dimModeBtn_[1], (void*)(intptr_t)1);
+    // 30-Minuten-Raster fuer Start/Ende (48 Eintraege).
+    static char timeOpts[48 * 7] = "";
+    if (!timeOpts[0]) {
+      char* p = timeOpts;
+      for (int m = 0; m < 24 * 60; m += 30)
+        p += snprintf(p, 7, "%02d:%02d%s", m / 60, m % 60, m < 23 * 60 + 30 ? "\n" : "");
+    }
+    // Ortsliste (Gegenden statt Koordinaten), Namen aus sonnenstand::kOrte.
+    static char ortOpts[sonnenstand::kOrtAnzahl * 28] = "";
+    if (!ortOpts[0]) {
+      char* q = ortOpts;
+      for (int i = 0; i < sonnenstand::kOrtAnzahl; ++i)
+        q += snprintf(q, 28, "%s%s", tr(sonnenstand::kOrte[i].name), i + 1 < sonnenstand::kOrtAnzahl ? "\n" : "");
+    }
+    // Hochkant zwei Spalten in zwei Zeilen; quer eine Zeile ueber die ganze Karte.
+    // Die Nacht-Helligkeit steht immer an derselben Stelle (hochkant unten rechts, quer ganz links).
+    const int32_t cwid = (CW - 12) / 2, c0 = IN, c1 = IN + cwid + 12;
+    const int32_t sx = pt ? c0 : IN + 232, sy = pt ? 176 : 106, ex = pt ? c1 : IN + 464;
+    const int32_t ox = sx, ow = pt ? CW : 464;
+    const int32_t vx = pt ? c0 : IN + 708, vy = pt ? 268 : 106;
+    const int32_t nx = pt ? c1 : IN, ny = pt ? 268 : 106, fw = pt ? cwid : 220;
+    dimFestObj_[0] = mkLabel(k, "Startzeit", sx, sy - 22, MUTED, &uiFont14);
+    dimStartDrop_ = dimFestObj_[1] = drop(k, sx, sy, fw, timeOpts, dimStartMin_ / 30, onAutoDimTime);
+    dimFestObj_[2] = mkLabel(k, "Endzeit", ex, sy - 22, MUTED, &uiFont14);
+    dimEndDrop_ = dimFestObj_[3] = drop(k, ex, sy, fw, timeOpts, dimEndMin_ / 30, onAutoDimTime);
+    dimSunObj_[0] = mkLabel(k, "Ort (Gegend)", ox, sy - 22, MUTED, &uiFont14);
+    dimOrtDrop_ = dimSunObj_[1] = drop(k, ox, sy, ow, ortOpts, dimOrt_, onDimSun);
+    dimSunObj_[2] = mkLabel(k, "Vorlauf", vx, vy - 22, MUTED, &uiFont14);
+    dimOffDrop_ = dimSunObj_[3] = drop(k, vx, vy, fw, "0 min\n15 min\n30 min\n45 min\n60 min", dimOff_ / 15, onDimSun);
+    mkLabel(k, "Nacht-Helligkeit", nx, ny - 22, MUTED, &uiFont14);
+    dimNightDrop_ = drop(k, nx, ny, fw, "10%\n20%\n30%\n40%\n50%\n60%", (dimNightPct_ / 10) - 1, onAutoDimTime);
+    showDimMode();
   }
 
-  // ---------- Kategorie 0: Anzeige & Helligkeit ----------
-  lv_obj_t* a = setCat_[0];
-  brightnessPct_ = deviceLoadBrightness();
-  autoDimOn_ = deviceLoadAutoDimOn();
-  dimStartMin_ = deviceLoadAutoDimStart();
-  dimEndMin_ = deviceLoadAutoDimEnd();
-  dimNightPct_ = deviceLoadAutoDimNightPct();
-  mkLabel(a, "Helligkeit", 16, 52, TXT, &uiFont16);
-  brightnessSlider_ = lv_slider_create(a);
-  lv_obj_set_pos(brightnessSlider_, 16, 84); lv_obj_set_size(brightnessSlider_, 610, 14);
-  lv_slider_set_range(brightnessSlider_, 6, 100);
-  lv_slider_set_value(brightnessSlider_, brightnessPct_, LV_ANIM_OFF);
-  lv_obj_set_style_bg_color(brightnessSlider_, lv_color_hex(PANEL2), LV_PART_MAIN);
-  lv_obj_set_style_bg_color(brightnessSlider_, lv_color_hex(BLUE), LV_PART_INDICATOR);
-  lv_obj_set_style_bg_color(brightnessSlider_, lv_color_hex(0xffffff), LV_PART_KNOB);
-  lv_obj_set_style_pad_all(brightnessSlider_, 10, LV_PART_KNOB);   // groesserer Griff, leichter zu treffen
-  lv_obj_add_event_cb(brightnessSlider_, onBrightness, LV_EVENT_VALUE_CHANGED, this);
-  lv_obj_add_event_cb(brightnessSlider_, onBrightness, LV_EVENT_RELEASED, this);
-  // Automatisch abdunkeln: feste Zeiten oder Sonnenstand
-  dimSun_ = deviceLoadDimSun();
-  dimOrt_ = deviceLoadDimOrt(); if (dimOrt_ < 0 || dimOrt_ >= sonnenstand::kOrtAnzahl) dimOrt_ = 1;
-  dimOff_ = deviceLoadDimOffset(); if (dimOff_ < 0) dimOff_ = 0; if (dimOff_ > 60) dimOff_ = 60;
-  dimOff_ = (dimOff_ / 15) * 15;
-  mkLabel(a, "Automatisch abdunkeln", 16, 132, TXT, &uiFont16);
-  autoDimHint_ = mkLabel(a, "Dimmt im Zeitfenster auf die Nacht-Helligkeit", 16, 154, MUTED, &uiFont14);
-  autoDimSwitch_ = mkSwitch(a, 574, 134, autoDimOn_);
-  lv_obj_add_flag(autoDimSwitch_, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(autoDimSwitch_, onToggleAutoDim, LV_EVENT_CLICKED, this);
-  dimModeBtn_[0] = mkAction(a, "Feste Zeiten", 16, 178, 200, 48, nullptr, onDimMode, this);
-  lv_obj_set_user_data(dimModeBtn_[0], (void*)(intptr_t)0);
-  dimModeBtn_[1] = mkAction(a, "Sonnenstand", 226, 178, 200, 48, nullptr, onDimMode, this);
-  lv_obj_set_user_data(dimModeBtn_[1], (void*)(intptr_t)1);
-  // 30-Minuten-Raster fuer Start/Ende (48 Eintraege).
-  static char timeOpts[48 * 7] = "";
-  if (!timeOpts[0]) {
-    char* p = timeOpts;
-    for (int m = 0; m < 24 * 60; m += 30)
-      p += snprintf(p, 7, "%02d:%02d%s", m / 60, m % 60, m < 23 * 60 + 30 ? "\n" : "");
-  }
-  // Ortsliste (Gegenden statt Koordinaten), Namen aus sonnenstand::kOrte.
-  static char ortOpts[sonnenstand::kOrtAnzahl * 28] = "";
-  if (!ortOpts[0]) {
-    char* q = ortOpts;
-    for (int i = 0; i < sonnenstand::kOrtAnzahl; ++i)
-      q += snprintf(q, 28, "%s%s", tr(sonnenstand::kOrte[i].name), i + 1 < sonnenstand::kOrtAnzahl ? "\n" : "");
-  }
-  // Festes Raster ueber alle Modi, damit beim Umschalten nichts verschoben wird
-  // (im Hochkantformat wird einmal gestaucht, spaeteres Umsetzen bliebe unskaliert):
-  // vier Spalten bei x = 16, 166, 316, 466; die Nacht-Helligkeit steht immer rechts.
-  const int32_t ly = 232, dy = 254;
-  dimFestObj_[0] = mkLabel(a, "Startzeit", 16, ly, MUTED, &uiFont14);
-  dimStartDrop_ = dimFestObj_[1] = mkDrop(a, 16, dy, 140, timeOpts, dimStartMin_ / 30, onAutoDimTime, this);
-  dimFestObj_[2] = mkLabel(a, "Endzeit", 166, ly, MUTED, &uiFont14);
-  dimEndDrop_ = dimFestObj_[3] = mkDrop(a, 166, dy, 140, timeOpts, dimEndMin_ / 30, onAutoDimTime, this);
-  dimSunObj_[0] = mkLabel(a, "Ort (Gegend)", 16, ly, MUTED, &uiFont14);
-  dimOrtDrop_ = dimSunObj_[1] = mkDrop(a, 16, dy, 290, ortOpts, dimOrt_, onDimSun, this);
-  dimSunObj_[2] = mkLabel(a, "Vorlauf", 316, ly, MUTED, &uiFont14);
-  dimOffDrop_ = dimSunObj_[3] = mkDrop(a, 316, dy, 140, "0 min\n15 min\n30 min\n45 min\n60 min",
-                                       dimOff_ / 15, onDimSun, this);
-  mkLabel(a, "Nacht-Helligkeit", 466, ly, MUTED, &uiFont14);
-  dimNightDrop_ = mkDrop(a, 466, dy, 146, "10%\n20%\n30%\n40%\n50%\n60%",
-                         (dimNightPct_ / 10) - 1, onAutoDimTime, this);
-  showDimMode();
   // ---------- Unterseite 1: Sprache und Ausrichtung ----------
-  lv_obj_t* sp = setCat_[1];
-  mkLabel(sp, "Ausrichtung", 16, 64, TXT, &uiFont16);
-  mkLabel(sp, "Wirkt nach dem Neustart des Displays", 16, 86, MUTED, &uiFont14);
-  addOrientRow(sp, 16, 114, 612);
-  mkLabel(sp, "Sprache", 16, 190, TXT, &uiFont16);
-  mkLabel(sp, "Wirkt nach dem Neustart des Displays.", 16, 212, MUTED, &uiFont14);
-  addLangRow(sp, 16, 240, 612, 0);
+  {
+    lv_obj_t* k = karte(1, pt ? 228 : 92);
+    kopf(k, "Ausrichtung", "Wirkt nach dem Neustart des Displays");
+    if (pt) addOrientRow(k, IN, 80, CW); else addOrientRow(k, W - IN - 596, 18, 596);
+    k = karte(1, pt ? 164 : 92);
+    kopf(k, "Sprache", "Wirkt nach dem Neustart des Displays.");
+    if (pt) addLangRow(k, IN, 80, CW, 0); else addLangRow(k, W - IN - 534, 18, 534, 0);
+  }
 
   // ---------- Unterseite 2: Sensoren ----------
-  lv_obj_t* sc = setCat_[2];
-  static const char* snm[4] = {"Innen / BME280", "Au\xC3\x9F" "en / DS18B20", "Vorzelt / DS18B20", "Gas"};
-  static const char* ssb[4] = {"I2C / Sensor ESP", "OneWire / Sensor ESP", "OneWire / Sensor ESP", "Waage, Mopeka oder Senso4s"};
-  static const Module kSensorMod[4] = {Module::Inside, Module::Outside, Module::Awning, Module::Gas};
-  { const uint16_t mask = deviceModulesMask();
-    for (int i = 0; i < 4; ++i) sensorOn_[i] = moduleEnabled(mask, kSensorMod[i]); }
-  for (int i = 0; i < 4; ++i) {
-    int32_t y = 56 + i * 52;
-    mkLabel(sc, snm[i], 16, y, TXT, &uiFont16);
-    mkLabel(sc, ssb[i], 16, y + 22, MUTED, &uiFont14);
-    sensorSw_[i] = mkSwitch(sc, 574, y + 4, sensorOn_[i]);
-    lv_obj_add_flag(sensorSw_[i], LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_user_data(sensorSw_[i], (void*)(intptr_t)i);
-    lv_obj_add_event_cb(sensorSw_[i], onToggleSensor, LV_EVENT_CLICKED, this);
+  {
+    static const char* snm[4] = {"Innen / BME280", "Au\xC3\x9F" "en / DS18B20", "Vorzelt / DS18B20", "Gas"};
+    static const char* ssb[4] = {"I2C / Sensor ESP", "OneWire / Sensor ESP", "OneWire / Sensor ESP", "Waage, Mopeka oder Senso4s"};
+    static const Module kSensorMod[4] = {Module::Inside, Module::Outside, Module::Awning, Module::Gas};
+    { const uint16_t mask = deviceModulesMask();
+      for (int i = 0; i < 4; ++i) sensorOn_[i] = moduleEnabled(mask, kSensorMod[i]); }
+    auto sensorSchalter = [&](lv_obj_t* k, int i, int32_t x, int32_t y) {
+      sensorSw_[i] = mkSwitch(k, x, y, sensorOn_[i]);
+      lv_obj_add_flag(sensorSw_[i], LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_ext_click_area(sensorSw_[i], 16);
+      lv_obj_set_user_data(sensorSw_[i], (void*)(intptr_t)i);
+      lv_obj_add_event_cb(sensorSw_[i], onToggleSensor, LV_EVENT_CLICKED, this);
+    };
+    if (pt) {   // eine Karte mit vier Zeilen
+      lv_obj_t* k = karte(2, 4 * 76 + 8);
+      for (int i = 0; i < 4; ++i) {
+        const int32_t y = 8 + i * 76;
+        mkLabel(k, snm[i], IN, y + 14, TXT, &uiFont18);
+        mkLabel(k, ssb[i], IN, y + 42, MUTED, &uiFont14);
+        sensorSchalter(k, i, W - IN - 46, y + 25);
+        if (i < 3) mkBox(k, IN, y + 75, CW, 1, LINE, 0, LINE);
+      }
+    } else {    // 2 x 2 Karten
+      for (int i = 0; i < 4; ++i) {
+        lv_obj_t* k = mkBox(setCat_[2], (i % 2) * 499, cy[2] + (i / 2) * 98, 485, 88, PANEL, 20, LINE);
+        lv_obj_remove_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        mkLabel(k, snm[i], IN, 16, TXT, &uiFont18);
+        mkLabel(k, ssb[i], IN, 44, MUTED, &uiFont14);
+        sensorSchalter(k, i, 485 - IN - 46, 31);
+      }
+      cy[2] += 2 * 98;
+    }
+    // Zweiter Innensensor (BME280/BMP280) am I2C-Anschluss des Displays: eigene Karte,
+    // Einstellungen und Erkennungsstatus liegen im Untermenue.
+    lv_obj_t* k = karte(2, pt ? 160 : 88);
+    kopf(k, "Innen am Display (I2C)", nullptr);
+    innenSub_ = mkLabel(k, "", IN, 44 + ky, MUTED, &uiFont14);
+    if (pt) mkAction(k, "Einstellen", IN, 84, knopfB(1), BH, nullptr, onInnenOpen, this);
+    else mkAction(k, "Einstellen", W - IN - 240, 16, 240, BH, nullptr, onInnenOpen, this);
+    refreshInnenSub();
   }
-  // Zweiter Innensensor (BME280/BMP280) am I2C-Anschluss des Displays: eigene Zeile,
-  // Einstellungen und Erkennungsstatus liegen im Untermenue.
-  mkLabel(sc, "Innen am Display (I2C)", 16, 264, TXT, &uiFont16);
-  innenSub_ = mkLabel(sc, "", 16, 286, MUTED, &uiFont14);
-  mkAction(sc, "Einstellen", 466, 262, 162, 48, nullptr, onInnenOpen, this);
-  refreshInnenSub();
 
   // ---------- Unterseite 3: Zubehoer und Zuordnung ----------
-  lv_obj_t* zu = setCat_[3];
-  mkLabel(zu, "BLE Ger\xC3\xA4te", 16, 64, TXT, &uiFont16);
-  mkLabel(zu, "Sensor-Hub koppeln", 16, 86, MUTED, &uiFont14);
-  mkAction(zu, "Geraete suchen", 466, 62, 162, 48, nullptr, onScanBle, this);
-  // BMS und Victron haengen am Sensor-ESP, nicht am Display - die Suche laeuft dort.
-  mkLabel(zu, "Batterie und Solar", 16, 144, TXT, &uiFont16);
-  mkLabel(zu, "JBD-BMS und Victron dem Sensor zuordnen", 16, 166, MUTED, &uiFont14);
-  mkAction(zu, "BMS suchen", 392, 142, 112, 48, nullptr, onPeriphBms, this);
-  mkAction(zu, "Victron", 516, 142, 112, 48, nullptr, onPeriphVictron, this);
-  // Fuehler und Waage: die DS18B20 sehen gleich aus, die Zuordnung haengt an der ROM-Adresse.
-  mkLabel(zu, "F\xC3\xBChler und Waage", 16, 224, TXT, &uiFont16);
-  mkLabel(zu, "DS18B20 zuordnen, Gas einrichten", 16, 246, MUTED, &uiFont14);
-  mkAction(zu, "Temperatur", 392, 222, 112, 48, nullptr, onRomOpen, this);
-  mkAction(zu, "Gas", 516, 222, 112, 48, nullptr, onGasOpen, this);
+  {
+    lv_obj_t* k = karte(3, RH);
+    kopf(k, "BLE Ger\xC3\xA4te", "Sensor-Hub koppeln");
+    knopf(k, "Geraete suchen", 0, 1, onScanBle);
+    // BMS und Victron haengen am Sensor-ESP, nicht am Display - die Suche laeuft dort.
+    k = karte(3, RH);
+    kopf(k, "Batterie und Solar", "JBD-BMS und Victron dem Sensor zuordnen");
+    knopf(k, "BMS suchen", 0, 2, onPeriphBms);
+    knopf(k, "Victron", 1, 2, onPeriphVictron);
+    // Fuehler und Waage: die DS18B20 sehen gleich aus, die Zuordnung haengt an der ROM-Adresse.
+    k = karte(3, RH);
+    kopf(k, "F\xC3\xBChler und Waage", "DS18B20 zuordnen, Gas einrichten");
+    knopf(k, "Temperatur", 0, 2, onRomOpen);
+    knopf(k, "Gas", 1, 2, onGasOpen);
+  }
 
   // ---------- Unterseite 4: WLAN ----------
-  lv_obj_t* w = setCat_[4];
-  mkLabel(w, "Eigener WLAN Access Point", 16, 56, TXT, &uiFont16);
-  mkLabel(w, "SSID + Passwort \xC3\xA4nderbar", 16, 78, MUTED, &uiFont14);
-  mkAction(w, "\xC3\x84ndern", 466, 54, 162, 48, nullptr, onApOpen, this);
-  mkLabel(w, "Externes WLAN", 16, 130, TXT, &uiFont16);
-  mkLabel(w, "Mit Camping-WiFi verbinden", 16, 152, MUTED, &uiFont14);
-  mkAction(w, "Netz waehlen", 466, 128, 162, 48, nullptr, onWifiOpen, this);
-  mkAction(w, "Trennen", 466, 184, 162, 48, nullptr, onWifiDisconnect, this);
-  mkLabel(w, "Sicherheit", 16, 260, TXT, &uiFont16);
-  mkLabel(w, deviceWebPasswordSet()
-             ? "Konfigurationsseite im Browser ist passwortgesch\xC3\xBCtzt"
-             : "Ohne Passwort ist die Web-Konfiguration gesperrt",
-          16, 282, deviceWebPasswordSet() ? MUTED : AMBER, &uiFont14);
-  mkAction(w, "Passwort", 466, 258, 162, 48, nullptr, onSecurityOpen, this);
+  {
+    lv_obj_t* k = karte(4, RH);
+    kopf(k, "Eigener WLAN Access Point", "SSID + Passwort \xC3\xA4nderbar");
+    knopf(k, "\xC3\x84ndern", 0, 1, onApOpen);
+    k = karte(4, RH);
+    kopf(k, "Externes WLAN", "Mit Camping-WiFi verbinden");
+    knopf(k, "Netz waehlen", 0, 2, onWifiOpen);
+    knopf(k, "Trennen", 1, 2, onWifiDisconnect);
+    k = karte(4, RH);
+    const bool pw = deviceWebPasswordSet();
+    kopf(k, "Sicherheit",
+         pw ? "Konfigurationsseite im Browser ist passwortgesch\xC3\xBCtzt" : "Ohne Passwort ist die Web-Konfiguration gesperrt",
+         pw ? MUTED : AMBER);
+    knopf(k, "Passwort", 0, 1, onSecurityOpen);
+  }
 
   // ---------- Unterseite 5: Energie ----------
-  lv_obj_t* e = setCat_[5];
-  mkLabel(e, "Victron Priorit\xC3\xA4t", 16, 56, TXT, &uiFont16);
-  mkLabel(e, "Quelle f\xC3\xBC" "r Solar-/Batteriewerte", 16, 78, MUTED, &uiFont14);
-  static const char* vl[3] = {"Auto", "VE.Direct", "BLE"};
-  victronSel_ = deviceVictronPrio();
-  if (victronSel_ < 0 || victronSel_ > 2) victronSel_ = 0;
-  for (int i = 0; i < 3; ++i) {
-    vBtn_[i] = mkAction(e, vl[i], 16 + i * 172, 108, 164, 48, nullptr, onVictronSel, this);
-    lv_obj_set_user_data(vBtn_[i], (void*)(intptr_t)i);
-    lv_obj_set_style_bg_color(vBtn_[i], lv_color_hex(i == victronSel_ ? SELECTED : PANEL2), 0);
+  {
+    lv_obj_t* k = karte(5, RH);
+    kopf(k, "Victron Priorit\xC3\xA4t", "Quelle f\xC3\xBC" "r Solar-/Batteriewerte");
+    static const char* vl[3] = {"Auto", "VE.Direct", "BLE"};
+    victronSel_ = deviceVictronPrio();
+    if (victronSel_ < 0 || victronSel_ > 2) victronSel_ = 0;
+    for (int i = 0; i < 3; ++i) {
+      vBtn_[i] = knopf(k, vl[i], i, 3, onVictronSel);
+      lv_obj_set_user_data(vBtn_[i], (void*)(intptr_t)i);
+      lv_obj_set_style_bg_color(vBtn_[i], lv_color_hex(i == victronSel_ ? SELECTED : PANEL2), 0);
+    }
+    k = karte(5, RH);
+    kopf(k, "Landstrom (Shelly)", "Steckdose im AP-Netz automatisch finden");
+    knopf(k, "Shelly automatisch suchen", 0, 1, onShellyDetect);
+    k = karte(5, RH);
+    kopf(k, "Strompreis", "Preis pro kWh f\xC3\xBCr die Landstromkosten");
+    priceCurLbl_ = mkLabel(k, "-- EUR/kWh", pt ? W - IN - 220 : W - IN - 280 - 12 - 200, pt ? 16 : 32, TXT, &uiFont20);
+    lv_obj_set_width(priceCurLbl_, pt ? 220 : 200); lv_obj_set_style_text_align(priceCurLbl_, LV_TEXT_ALIGN_RIGHT, 0);
+    knopf(k, "Strompreis \xC3\xA4ndern", 0, 1, onPriceOpen);
   }
-  mkLabel(e, "Landstrom (Shelly)", 16, 184, TXT, &uiFont16);
-  mkLabel(e, "Steckdose im AP-Netz automatisch finden", 16, 206, MUTED, &uiFont14);
-  mkAction(e, "Shelly automatisch suchen", 16, 234, 508, 48, nullptr, onShellyDetect, this);
-  mkLabel(e, "Strompreis", 16, 306, TXT, &uiFont16);
-  mkLabel(e, "Preis pro kWh f\xC3\xBCr die Landstromkosten", 16, 328, MUTED, &uiFont14);
-  priceCurLbl_ = mkLabel(e, "-- EUR/kWh", 400, 306, TXT, &uiFont16);
-  lv_obj_set_width(priceCurLbl_, 124); lv_obj_set_style_text_align(priceCurLbl_, LV_TEXT_ALIGN_RIGHT, 0);
-  mkAction(e, "Strompreis \xC3\xA4ndern", 16, 356, 508, 48, nullptr, onPriceOpen, this);
 
   // ---------- Unterseite 6: Geraet und Diagnose (nur Anzeige) ----------
-  lv_obj_t* sy = setCat_[kSetGeraet];
-  // Linke Spalte: Display-ESP. Werte werden in refreshSystemInfo() gefuellt.
-  mkLabel(sy, "Display-ESP", 16, 56, CYAN, &uiFont18);
-  mkLabel(sy, "Temperatur", 16, 94, MUTED, &uiFont16);
-  sysTemp_ = mkLabel(sy, "--", 190, 94, TXT, &uiFont16);
-  mkLabel(sy, "CPU-Takt", 16, 128, MUTED, &uiFont16);
-  sysCpu_ = mkLabel(sy, "--", 190, 128, TXT, &uiFont16);
-  mkLabel(sy, "RAM frei", 16, 162, MUTED, &uiFont16);
-  sysRam_ = mkLabel(sy, "--", 190, 162, TXT, &uiFont16);
-  mkLabel(sy, "PSRAM frei", 16, 196, MUTED, &uiFont16);
-  sysPsram_ = mkLabel(sy, "--", 190, 196, TXT, &uiFont16);
-  mkLabel(sy, "Laufzeit", 16, 230, MUTED, &uiFont16);
-  sysUptime_ = mkLabel(sy, "--", 190, 230, TXT, &uiFont16);
-  mkLabel(sy, "WLAN", 16, 264, MUTED, &uiFont16);
-  sysWifi_ = mkLabel(sy, "--", 190, 264, TXT, &uiFont16);
-  // Rechte Spalte: SD-Karte, Sensor-ESP, Firmware.
-  mkLabel(sy, "SD-Karte", 392, 56, CYAN, &uiFont18);
-  mkLabel(sy, "Speicher", 392, 92, MUTED, &uiFont16);
-  sysSd_ = mkLabel(sy, "--", 520, 92, TXT, &uiFont16);
-  mkLabel(sy, "Sensor-ESP", 392, 138, CYAN, &uiFont18);
-  mkLabel(sy, "Status", 392, 172, MUTED, &uiFont16);
-  sysSensorState_ = mkLabel(sy, "--", 520, 172, TXT, &uiFont16);
-  mkLabel(sy, "RAM frei", 392, 204, MUTED, &uiFont16);
-  sysSensorRam_ = mkLabel(sy, "--", 520, 204, TXT, &uiFont16);
-  mkLabel(sy, "Firmware", 392, 236, MUTED, &uiFont16);
-  sysSensorFw_ = mkLabel(sy, "--", 520, 236, TXT, &uiFont16);
-  mkLabel(sy, "Firmware Display", 392, 290, CYAN, &uiFont18);
-  mkLabel(sy, "Version", 392, 326, MUTED, &uiFont16);
-  sysDispFw_ = mkLabel(sy, "--", 520, 326, TXT, &uiFont16);
+  {
+    // Hochkant eine Spalte mit vier Karten; quer zwei Spalten. Die Werte werden in refreshSystemInfo() gefuellt.
+    const int32_t RP = 32, CWc = pt ? W : (W - 14) / 2;
+    lv_obj_t* sy = setCat_[kSetGeraet];
+    auto dk = [&](int32_t x, int32_t y, int rows, const char* t) {
+      lv_obj_t* k = mkBox(sy, x, y, CWc, 64 + rows * RP, PANEL, 20, LINE);
+      lv_obj_remove_flag(k, LV_OBJ_FLAG_CLICKABLE);
+      mkLabel(k, t, IN, 16, CYAN, &uiFont18);
+      return k;
+    };
+    auto dr = [&](lv_obj_t* k, int row, const char* name, bool chip) {
+      const int32_t y = 56 + row * RP, vw = chip ? 210 : 250;
+      mkLabel(k, name, IN, y, MUTED, &uiFont16);
+      lv_obj_t* v = mkLabel(k, "--", CWc - IN - vw, chip ? y - 4 : y, TXT, &uiFont16);
+      lv_obj_set_width(v, vw);
+      lv_obj_set_style_text_align(v, chip ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_RIGHT, 0);
+      if (chip) {   // Zustand als Kapsel
+        lv_obj_set_style_bg_color(v, lv_color_hex(WELL), 0);
+        lv_obj_set_style_bg_opa(v, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(v, 14, 0);
+        lv_obj_set_style_pad_ver(v, 4, 0);
+      }
+      return v;
+    };
+    const int32_t xr = CWc + 14;
+    int32_t y = 76;
+    lv_obj_t* k = dk(0, y, 6, "Display-ESP");
+    sysTemp_ = dr(k, 0, "Temperatur", false);
+    sysCpu_ = dr(k, 1, "CPU-Takt", false);
+    sysRam_ = dr(k, 2, "RAM frei", false);
+    sysPsram_ = dr(k, 3, "PSRAM frei", false);
+    sysUptime_ = dr(k, 4, "Laufzeit", false);
+    sysWifi_ = dr(k, 5, "WLAN", true);
+    y += 64 + 6 * RP + 14;
+    int32_t yr = y;
+    if (!pt) yr = 76;
+    k = dk(pt ? 0 : xr, yr, 1, "SD-Karte");
+    sysSd_ = dr(k, 0, "Speicher", true);
+    yr += 64 + RP + 14;
+    k = dk(pt ? 0 : xr, yr, 3, "Sensor-ESP");
+    sysSensorState_ = dr(k, 0, "Status", true);
+    sysSensorRam_ = dr(k, 1, "RAM frei", false);
+    sysSensorFw_ = dr(k, 2, "Firmware", false);
+    yr += 64 + 3 * RP + 14;
+    if (pt) y = yr;
+    k = dk(0, y, 1, "Firmware Display");
+    sysDispFw_ = dr(k, 0, "Version", false);
+    cy[kSetGeraet] = y + 64 + RP;
+  }
 
   // ---------- Unterseite 7: Wartung ----------
-  lv_obj_t* wa = setCat_[7];
-  mkAction(wa, "Funkupdate 15 Min freigeben", 16, 64, 340, 48, nullptr, onArmOta, this);
-  mkLabel(wa, "Danach in /konfig hochladen", 16, 116, MUTED, &uiFont14);
-  mkAction(wa, "Assistent erneut starten", 16, 148, 340, 48, nullptr, onWizRestart, this);
-  mkLabel(wa, "L\xC3\xB6scht keine bestehenden Einstellungen", 16, 200, MUTED, &uiFont14);
-  mkAction(wa, "SD-Karte neu suchen", 16, 232, 340, 48, nullptr, onSdRescan, this);
-  mkLabel(wa, "Demo-Daten", 16, 308, TXT, &uiFont16);
-  mkLabel(wa, "Testwerte (BMS bleibt echt)", 16, 330, MUTED, &uiFont14);
-  demoSwitch_ = mkSwitch(wa, 574, 310, demoOn_);
-  lv_obj_add_flag(demoSwitch_, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(demoSwitch_, onToggleDemo, LV_EVENT_CLICKED, this);
-  // Rot abgesetzt: unwiderruflich, und die Rueckfrage kommt trotzdem noch.
-  // Abstand zum Assistenten-Knopf bewusst gross, und JEDE Beschriftung steht
-  // unter ihrem eigenen Knopf - sonst las sich "loescht keine bestehenden
-  // Einstellungen" wie eine Zusage fuer das Zuruecksetzen.
   {
-    lv_obj_t* fr = mkAction(wa, "Werkseinstellungen", 16, 392, 220, 48, nullptr, onFactoryReset, this);
+    // Hochkant eine Spalte; quer links Funkupdate, Assistent und SD-Karte, rechts Demo und Werkseinstellungen.
+    const int32_t w1 = pt ? W : 485, bw1 = w1 - 2 * IN;
+    int32_t yL = cy[7], yR = cy[7];
+    auto spalte = [&](bool rechts, int32_t h, uint32_t col = PANEL, uint32_t rand = LINE) {
+      int32_t& yy = (pt || !rechts) ? yL : yR;
+      lv_obj_t* k = mkBox(setCat_[7], (pt || !rechts) ? 0 : 499, yy, w1, h, col, 20, rand);
+      lv_obj_remove_flag(k, LV_OBJ_FLAG_CLICKABLE);
+      yy += h + GAP;
+      return k;
+    };
+    lv_obj_t* k = spalte(false, 120);
+    mkAction(k, "Funkupdate 15 Min freigeben", IN, 16, bw1, BH, nullptr, onArmOta, this);
+    mkLabel(k, "Danach in /konfig hochladen", IN, 84, MUTED, &uiFont14);
+    k = spalte(false, 120);
+    mkAction(k, "Assistent erneut starten", IN, 16, bw1, BH, nullptr, onWizRestart, this);
+    mkLabel(k, "L\xC3\xB6scht keine bestehenden Einstellungen", IN, 84, MUTED, &uiFont14);
+    k = spalte(false, 88);
+    mkAction(k, "SD-Karte neu suchen", IN, 16, bw1, BH, nullptr, onSdRescan, this);
+    k = spalte(true, 88);
+    mkLabel(k, "Demo-Daten", IN, 16, TXT, &uiFont18);
+    mkLabel(k, "Testwerte (BMS bleibt echt)", IN, 44, MUTED, &uiFont14);
+    demoSwitch_ = mkSwitch(k, w1 - IN - 46, 31, demoOn_);
+    lv_obj_add_flag(demoSwitch_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(demoSwitch_, 16);
+    lv_obj_add_event_cb(demoSwitch_, onToggleDemo, LV_EVENT_CLICKED, this);
+    // Rot abgesetzt: unwiderruflich, und die Rueckfrage kommt trotzdem noch. Die Beschriftung
+    // steht unter ihrem eigenen Knopf - sonst las sich "loescht keine bestehenden Einstellungen"
+    // wie eine Zusage fuer das Zuruecksetzen.
+    k = spalte(true, 120, 0x2a1210, REDC);
+    lv_obj_t* fr = mkAction(k, "Werkseinstellungen", IN, 16, bw1, BH, nullptr, onFactoryReset, this);
     lv_obj_set_style_bg_color(fr, lv_color_hex(DANGER), 0);
     lv_obj_set_style_bg_color(fr, lv_color_hex(DANGERP), LV_STATE_PRESSED);
     lv_obj_set_style_border_color(fr, lv_color_hex(REDC), 0);
+    mkLabel(k, "L\xC3\xB6scht ALLES auf beiden Ger\xC3\xA4ten", IN, 84, REDC, &uiFont14);
+    cy[7] = yL > yR ? yL : yR;
   }
-  mkLabel(wa, "L\xC3\xB6scht ALLES auf beiden Ger\xC3\xA4ten", 16, 442, REDC, &uiFont14);
 
-  // Der Inhalt jeder Unterseite beginnt unter dem Kopf mit "< Zurueck" (6 bis 54);
-  // die Koordinaten oben sind ab y = 48 gerechnet, daher alles um 12 nach unten.
-  for (int i = 0; i < kSetCats; ++i) {
-    const uint32_t n = lv_obj_get_child_count(setCat_[i]);
-    for (uint32_t k = 2; k < n; ++k) {            // 0 = Zurueck-Knopf, 1 = Titel
-      lv_obj_t* c = lv_obj_get_child(setCat_[i], k);
-      lv_obj_set_y(c, lv_obj_get_style_y(c, LV_PART_MAIN) + 12);
-    }
-  }
-  if (g_neuerLook) {
-    // Neuer Look: jeder Abschnitt einer Unterseite steht auf einer eingelassenen, runden Karte.
-    // Die Karten liegen hinter dem Inhalt (Index 2, nach Zurueck-Knopf und Titel).
-    auto karte = [&](int cat, int32_t y, int32_t hh, uint32_t col = WELL, int32_t x = 8, int32_t w = 628) {
-      lv_obj_t* k = mkBox(setCat_[cat], x, y + 12, w, hh, col, 16, col);
-      lv_obj_remove_flag(k, LV_OBJ_FLAG_CLICKABLE);
-      lv_obj_move_to_index(k, 2);
-    };
-    karte(0, 44, 70);  karte(0, 124, 184);
-    karte(1, 54, 118); karte(1, 180, 118);
-    for (int i = 0; i < 4; ++i) karte(2, 50 + i * 52, 46);
-    karte(2, 254, 64);
-    karte(3, 52, 70);  karte(3, 132, 70);  karte(3, 212, 70);
-    karte(4, 46, 68);  karte(4, 120, 120); karte(4, 250, 66);
-    karte(5, 46, 122); karte(5, 174, 118); karte(5, 298, 116);
-    karte(kSetGeraet, 46, 262, WELL, 8, 372);
-    karte(kSetGeraet, 46, 318, WELL, 384, 252);
-    karte(7, 54, 82);  karte(7, 138, 82);  karte(7, 222, 82);  karte(7, 306, 56);
-    karte(7, 382, 90, 0x2a1210);
-    for (int i = 0; i < kSetCats; ++i) {   // "Zurueck" als runde Taste
-      lv_obj_t* zurueck = lv_obj_get_child(setCat_[i], 0);
-      if (zurueck) lv_obj_set_style_radius(zurueck, 24, 0);
-    }
-  }
+  // Hochkant waechst die Unterseite mit ihrem Inhalt (die Seite wird gewischt); quer sitzt sie in der Flaeche.
+  for (int i = 0; i < kSetCats; ++i) lv_obj_set_height(setCat_[i], pt ? cy[i] : 458);
   showSettingsCat(-1);
   refreshSystemInfo();
 }
@@ -2316,6 +2414,8 @@ void KnausUi::showSettingsCat(int cat) {
     if (setCat_[i]) (i == cat) ? lv_obj_remove_flag(setCat_[i], LV_OBJ_FLAG_HIDDEN)
                                : lv_obj_add_flag(setCat_[i], LV_OBJ_FLAG_HIDDEN);
   if (cat < 0) refreshHubStatus();
+  if (cat >= 0 && setCat_[cat]) lv_obj_scroll_to_y(setCat_[cat], 0, LV_ANIM_OFF);
+  if (setHub_) { if (lv_obj_t* pg = lv_obj_get_parent(setHub_)) lv_obj_scroll_to_y(pg, 0, LV_ANIM_OFF); }
   // Vollflaechig neu zeichnen: verhindert Geister-/Strichartefakte, wenn die
   // grossen, deckungsgleichen Panels umgeschaltet werden (Direct-Mode,
   // 2 Framebuffer -> ganzen Screen invalidieren, damit beide Puffer aktualisiert).
@@ -4274,6 +4374,49 @@ void KnausUi::applySensorVisibility() {
   layoutWaterPage();
 }
 
+// Energie: abgeschaltete Module (Solar, Landstrom, Batterie) verschwinden von der Uebersicht
+// und der Energie-Seite; die uebrigen ruecken zusammen.
+void KnausUi::layoutEnergy() {
+  const uint16_t mask = deviceModulesMask();
+  energySig_ = mask;
+  auto an = [&](Module m) { return moduleEnabled(mask, m); };
+  auto vis = [](lv_obj_t* o, bool on) {
+    if (!o) return;
+    if (on) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+  };
+  if (homeStripW_ > 0) {   // Streifen unten auf der Uebersicht: Solar, Verbrauch, Landstrom, Batteriestrom
+    const bool on[4] = {an(Module::Victron), true, an(Module::Shore), an(Module::Bms)};
+    const int n = (int)on[0] + (int)on[1] + (int)on[2] + (int)on[3];
+    const int32_t cw = homeStripW_ / (n > 0 ? n : 1);
+    int k = 0;
+    for (int i = 0; i < 4; ++i) {
+      for (int j = 0; j < 2; ++j) {
+        lv_obj_t* o = homeStripCell_[i][j];
+        if (!o) continue;
+        vis(o, on[i]);
+        if (on[i]) { lv_obj_set_x(o, k * cw); lv_obj_set_width(o, cw); }
+      }
+      if (on[i]) ++k;
+    }
+  }
+  vis(eNodeSolar_, an(Module::Victron)); vis(eLineSolar_, an(Module::Victron));
+  vis(eNodeShore_, an(Module::Shore));   vis(eLineShore_, an(Module::Shore));
+  vis(eShoreDayName_, an(Module::Shore)); vis(eShoreDayKwh_, an(Module::Shore));
+  int k = 0;   // Werte-Zeilen ohne Luecken
+  for (int i = 0; i < 7; ++i) {
+    if (!eRow_[i].name) continue;
+    const bool on = an((Module)eRow_[i].mod);
+    vis(eRow_[i].name, on); vis(eRow_[i].val, on); vis(eRow_[i].sep, on && k > 0);
+    if (on) {
+      const int32_t y = 58 + k * eRowStep_;
+      lv_obj_set_y(eRow_[i].name, y);
+      if (eRow_[i].val) lv_obj_set_y(eRow_[i].val, y - 1);
+      if (eRow_[i].sep) lv_obj_set_y(eRow_[i].sep, y - 6);
+      ++k;
+    }
+  }
+}
+
 // Klima-Karte (Querformat): die eingeschalteten Fuehler teilen sich die Breite.
 void KnausUi::layoutClimate() {
   if (!climRow_[0]) return;
@@ -5358,6 +5501,7 @@ void KnausUi::update(const Telemetry& t) {
   setGaugeFill(batFill_, batterySoc);
   setGaugeFill(eBatGauge_, batterySoc);
   if (heroSig_ != ((uint32_t)deviceModulesMask() << 8 | deviceGasSource())) layoutHero();
+  if (energySig_ != (uint32_t)deviceModulesMask()) layoutEnergy();
   setNum2(bmsV_, eBmsV_, "%.2f V", batteryV, "-- V");
   setNum2(bmsA_, eBmsA_, "%+.1f A", batteryA, "-- A");
   setNum2(bmsW_, eBmsW_, "%.0f W", batteryPower, "-- W");
