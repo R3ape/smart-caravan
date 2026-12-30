@@ -12,6 +12,8 @@
 All the important values of your caravan on one touch screen: battery, solar, water, gas, temperature and the tilt
 when you set it up. No cloud, no internet, no account.
 
+> **New: phone app for Android and iPhone (iOS).** The values and settings are now available on your phone too. The **app guide** (with pictures) is in the folder [app](app/ANLEITUNG.md). The Android app is ready to download from the [Releases](https://github.com/R3ape/smart-caravan/releases) under "Handy-App"; for the iPhone the source code is in [app/ios](app/ios) to build yourself with Xcode. More under [Phone app](#phone-app).
+
 ---
 
 ## What can it do?

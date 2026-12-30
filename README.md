@@ -12,6 +12,8 @@
 Alle wichtigen Werte deines Wohnwagens auf einem Touch-Bildschirm: Batterie, Solar, Wasser, Gas,
 Temperatur und die Neigung beim Aufstellen. Ohne Cloud, ohne Internet, ohne Konto.
 
+> **Neu: Handy-App für Android und iPhone (iOS).** Die Werte und Einstellungen gibt es jetzt auch am Handy. Die **Anleitung zur App** (mit Bildern) liegt im Ordner [app](app/ANLEITUNG.md). Die Android-App steht fertig in den [Releases](https://github.com/R3ape/smart-caravan/releases) unter „Handy-App“; für das iPhone liegt der Quelltext in [app/ios](app/ios) zum Selbstbauen mit Xcode. Mehr dazu unter [Handy-App](#handy-app).
+
 ---
 
 ## Was kann es?
