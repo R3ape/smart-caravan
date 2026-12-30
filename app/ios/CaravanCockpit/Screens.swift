@@ -102,7 +102,7 @@ struct OverviewScreen: View {
         Button(action: openLevel) {
             Card(fill: Color.brand.opacity(0.15)) {
                 Text(t.advice).font(.headline).multilineTextAlignment(.leading)
-                Caption("Wasserwaage öffnen")
+                Caption(tr("Wasserwaage öffnen"))
             }
         }
         .buttonStyle(.plain)
@@ -112,46 +112,46 @@ struct OverviewScreen: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10),
                                      count: typeSize >= .accessibility1 ? 1 : 2), spacing: 10) {
                 if on("water") {
-                    Tile(name: "Frischwasser", value: fmt(water, 0, "%"),
+                    Tile(name: tr("Frischwasser"), value: fmt(water, 0, "%"),
                          detail: fmt(t.value("water", "water", "fresh_liters"), 0, "l"), percent: water, bar: true)
                 }
                 if on("gas") {
-                    Tile(name: "Gas", value: fmt(gas, 0, "%"),
-                         detail: fmt(t.value("gas", "gas", "kg"), 1, "kg Rest"), percent: gas, bar: true)
+                    Tile(name: tr("Gas"), value: fmt(gas, 0, "%"),
+                         detail: fmt(t.value("gas", "gas", "kg"), 1, tr("kg Rest")), percent: gas, bar: true)
                 }
                 if on("battery") {
-                    Tile(name: "Batterie", value: fmt(soc, 0, "%"),
+                    Tile(name: tr("Batterie"), value: fmt(soc, 0, "%"),
                          detail: fmt(t.value("battery", "battery", "voltage"), 1, "V"), percent: soc, bar: true)
                 }
                 if on("solar") {
-                    Tile(name: "Solar", value: t.solar("power", 0, "W"), detail: "", phase: t.solarPhase)
+                    Tile(name: tr("Solar"), value: t.solar("power", 0, "W"), detail: "", phase: t.solarPhase)
                 }
                 if on("inside") {
-                    Tile(name: "Innen 1", value: fmt(inside, 1, "°C"),
-                         detail: fmt(t.number("climate", "humidity"), 0, "% Feuchte"))
+                    Tile(name: tr("Innen 1"), value: fmt(inside, 1, "°C"),
+                         detail: fmt(t.number("climate", "humidity"), 0, tr("% Feuchte")))
                 }
                 if probeUsed(t) {
-                    Tile(name: "Display-Sensor", value: probeValue(t), detail: probeDetail(t))
+                    Tile(name: tr("Display-Sensor"), value: probeValue(t), detail: probeDetail(t))
                 }
                 if on("outside") {
-                    Tile(name: "Außen", value: fmt(outside, 1, "°C"), detail: "Wetter \(t.weather)")
+                    Tile(name: tr("Außen"), value: fmt(outside, 1, "°C"), detail: tr("Wetter {0}", t.weather))
                 }
             }
         }
         Card {
             if on("battery") {
-                Row("Batterie", fmt(t.value("battery", "battery", "voltage"), 1, "V") + " · "
+                Row(tr("Batterie"), fmt(t.value("battery", "battery", "voltage"), 1, "V") + " · "
                     + fmt(t.value("battery", "battery", "current"), 1, "A"))
             }
-            if on("shore") { Row("Landstrom", fmt(t.value("shore", "shore", "power"), 0, "W")) }
+            if on("shore") { Row(tr("Landstrom"), fmt(t.value("shore", "shore", "power"), 0, "W")) }
             // In der reinen Wohnwagen-Ansicht gibt es keine Kacheln, dort steht er als Zeile.
-            if layout == 1 && probeUsed(t) { Row("Display-Sensor", probeValue(t)) }
+            if layout == 1 && probeUsed(t) { Row(tr("Display-Sensor"), probeValue(t)) }
             if on("awning") { Row(model.awningName, fmt(t.value("awning", "climate", "awning"), 1, "°C")) }
-            Row("Luftfeuchte innen", fmt(t.number("climate", "humidity"), 0, "%"))
-            Row("Luftdruck", fmt(t.number("climate", "pressure_sealevel") ?? t.number("climate", "pressure"), 0, "hPa"))
-            Row("Wetter", t.weather)
-            if t["door", "known"] as? Bool == true { Row("Tür", t["door", "open"] as? Bool == true ? "offen" : "zu") }
-            if t["fill2", "known"] as? Bool == true { Row("Zweiter Tank", fmt(t.number("fill2", "percent"), 0, "%")) }
+            Row(tr("Luftfeuchte innen"), fmt(t.number("climate", "humidity"), 0, "%"))
+            Row(tr("Luftdruck"), fmt(t.number("climate", "pressure_sealevel") ?? t.number("climate", "pressure"), 0, "hPa"))
+            Row(tr("Wetter"), t.weather)
+            if t["door", "known"] as? Bool == true { Row(tr("Tür"), t["door", "open"] as? Bool == true ? tr("offen") : tr("zu")) }
+            if t["fill2", "known"] as? Bool == true { Row(tr("Zweiter Tank"), fmt(t.number("fill2", "percent"), 0, "%")) }
         }
     }
 
@@ -165,8 +165,8 @@ struct OverviewScreen: View {
     }
 
     private func probeDetail(_ t: Telemetry) -> String {
-        if !probeFound(t) { return "Kein Fühler gefunden" }
-        if let humidity = t.number("climate", "display_humidity") { return fmt(humidity, 0, "% Feuchte") }
+        if !probeFound(t) { return tr("Kein Fühler gefunden") }
+        if let humidity = t.number("climate", "display_humidity") { return fmt(humidity, 0, tr("% Feuchte")) }
         return fmt(t.number("climate", "display_pressure"), 0, "hPa")
     }
 }
@@ -186,22 +186,22 @@ struct LevelScreen: View {
             Text(t.advice).font(.title3.weight(.semibold))
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity)
         }
-        gauge("Quer (Räder), Blick von hinten", rear: true, value: roll)
-        gauge("Längs (Stützrad)", rear: false, value: pitch)
+        gauge(tr("Quer (Räder), Blick von hinten"), rear: true, value: roll)
+        gauge(tr("Längs (Stützrad)"), rear: false, value: pitch)
         Button {
             model.withLogin { confirm = true }
         } label: {
-            Text("Nullpunkt setzen").frame(maxWidth: .infinity)
+            Text(tr("Nullpunkt setzen")).frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
         .tint(Color.brandFill)
         .controlSize(.large)
         .disabled(model.telemetry == nil)
-        .alert("Nullpunkt setzen", isPresented: $confirm) {
-            Button("Speichern") { model.send("/api/level/zero", done: "Nullpunkt gespeichert") }
-            Button("Abbrechen", role: .cancel) {}
+        .alert(tr("Nullpunkt setzen"), isPresented: $confirm) {
+            Button(tr("Speichern")) { model.send("/api/level/zero", done: tr("Nullpunkt gespeichert")) }
+            Button(tr("Abbrechen"), role: .cancel) {}
         } message: {
-            Text("Die aktuelle Lage des Wagens wird als waagerecht gespeichert.")
+            Text(tr("Die aktuelle Lage des Wagens wird als waagerecht gespeichert."))
         }
     }
 
@@ -236,57 +236,56 @@ struct EnergyScreen: View {
         let per = { (value: Double?) in value.flatMap { v in days.map { v / $0 } } }
 
         Card {
-            Caption(start <= 0 ? "Urlaub" : (running ? "Urlaub läuft seit " : "Letzter Urlaub ab ")
-                    + Date(timeIntervalSince1970: start)
-                        .formatted(.dateTime.day(.twoDigits).month(.twoDigits).locale(Locale(identifier: "de_DE"))))
+            Caption(start <= 0 ? tr("Urlaub") : tr(running ? tr("Urlaub läuft seit {0}") : tr("Letzter Urlaub ab {0}"), Date(timeIntervalSince1970: start)
+                        .formatted(.dateTime.day(.twoDigits).month(.twoDigits).locale(Language.locale))))
             Text(fmt(used.flatMap { u in price.map { u * $0 } }, 2, "€")).font(.largeTitle.weight(.semibold))
-            Caption("Landstromkosten im Urlaub")
-            Row("Strom", fmt(used, 2, "kWh"))
-            Row("Wasser", fmt(water, 0, "l"))
-            Row("Gas", fmt(gas, 1, "kg"))
-            Row("Pro Tag", "\(fmt(per(used), 1, "kWh")) · \(fmt(per(water), 0, "l")) · \(fmt(per(gas), 1, "kg"))")
-            Button(running ? "Urlaub beenden" : "Urlaub starten") {
+            Caption(tr("Landstromkosten im Urlaub"))
+            Row(tr("Strom"), fmt(used, 2, "kWh"))
+            Row(tr("Wasser"), fmt(water, 0, "l"))
+            Row(tr("Gas"), fmt(gas, 1, "kg"))
+            Row(tr("Pro Tag"), "\(fmt(per(used), 1, "kWh")) · \(fmt(per(water), 0, "l")) · \(fmt(per(gas), 1, "kg"))")
+            Button(running ? tr("Urlaub beenden") : tr("Urlaub starten")) {
                 model.withLogin { confirm = true }
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .disabled(model.telemetry == nil)
         }
-        .alert(running ? "Urlaub beenden" : "Urlaub starten", isPresented: $confirm) {
-            Button(running ? "Beenden" : "Starten") {
+        .alert(running ? tr("Urlaub beenden") : tr("Urlaub starten"), isPresented: $confirm) {
+            Button(running ? tr("Beenden") : tr("Starten")) {
                 model.send(running ? "/api/trip/stop" : "/api/trip/start",
-                           done: running ? "Urlaub beendet" : "Urlaub gestartet")
+                           done: running ? tr("Urlaub beendet") : tr("Urlaub gestartet"))
             }
-            Button("Abbrechen", role: .cancel) {}
+            Button(tr("Abbrechen"), role: .cancel) {}
         } message: {
-            Text(running ? "Die Urlaubswerte bleiben stehen."
-                 : "Die Urlaubswerte für Strom, Wasser und Gas beginnen wieder bei null.")
+            Text(running ? tr("Die Urlaubswerte bleiben stehen.")
+                 : tr("Die Urlaubswerte für Strom, Wasser und Gas beginnen wieder bei null."))
         }
 
         if t.valid("battery") != nil {
             let value = { (key: String) in t.value("battery", "battery", key) }
             Card {
-                Caption("Batterie")
+                Caption(tr("Batterie"))
                 Text(fmt(value("soc"), 0, "%")).font(.largeTitle.weight(.semibold))
-                Row("Restkapazität", "\(fmt(value("remain_ah"), 0, "")) von \(fmt(value("full_ah"), 0, "Ah"))")
-                Row("Spannung", fmt(value("voltage"), 2, "V"))
-                Row("Strom", fmt(value("current"), 1, "A"))
-                Row("Temperatur", fmt(value("temp"), 0, "°C"))
-                Row("Zellunterschied", fmt(value("cell_diff").map { $0 * 1000 }, 0, "mV"))
+                Row(tr("Restkapazität"), tr("{0} von {1}", fmt(value("remain_ah"), 0, ""), fmt(value("full_ah"), 0, "Ah")))
+                Row(tr("Spannung"), fmt(value("voltage"), 2, "V"))
+                Row(Language.code == "en" ? "Current" : tr("Strom"), fmt(value("current"), 1, "A"))
+                Row(tr("Temperatur"), fmt(value("temp"), 0, "°C"))
+                Row(tr("Zellunterschied"), fmt(value("cell_diff").map { $0 * 1000 }, 0, "mV"))
             }
         }
         Card {
             if t.valid("solar") != nil {
-                Row("Solar", t.solar("power", 0, "W"))
-                LabeledContent("Ladephase") { Phase(phase: t.solarPhase) }.padding(.vertical, 6)
-                Row("Ladestrom", t.solar("current", 1, "A"))
-                Row("Spannung am Regler", t.solar("battery_voltage", 2, "V"))
+                Row(tr("Solar"), t.solar("power", 0, "W"))
+                LabeledContent(tr("Ladephase")) { Phase(phase: t.solarPhase) }.padding(.vertical, 6)
+                Row(tr("Ladestrom"), t.solar("current", 1, "A"))
+                Row(tr("Spannung am Regler"), t.solar("battery_voltage", 2, "V"))
                 // Erreichbar, aber ohne Spannung: dann laeuft der Regler ueber Bluetooth.
-                Row("PV-Spannung", t.valid("solar") == true && t.number("solar", "pv_voltage") == nil
-                    ? "nur mit VE.Direct-Kabel" : t.solar("pv_voltage", 1, "V"))
+                Row(tr("PV-Spannung"), t.valid("solar") == true && t.number("solar", "pv_voltage") == nil
+                    ? tr("nur mit VE.Direct-Kabel") : t.solar("pv_voltage", 1, "V"))
             }
             if t.valid("shore") != nil {
-                Row("Landstrom", fmt(t.value("shore", "shore", "power"), 0, "W"))
-                Row("Landstrom heute", fmt(t.number("shore", "energy_kwh_today"), 2, "kWh"))
+                Row(tr("Landstrom"), fmt(t.value("shore", "shore", "power"), 0, "W"))
+                Row(tr("Landstrom heute"), fmt(t.number("shore", "energy_kwh_today"), 2, "kWh"))
             }
         }
     }
@@ -340,16 +339,16 @@ struct HistoryScreen: View {
     }
 
     var body: some View {
-        Picker("Zeitraum", selection: $days) {
-            Text("24 Stunden").tag(1)
-            Text("7 Tage").tag(7)
+        Picker(tr("Zeitraum"), selection: $days) {
+            Text(tr("24 Stunden")).tag(1)
+            Text(tr("7 Tage")).tag(7)
         }
         .pickerStyle(.segmented)
         // Alle fuenf muessen sichtbar sein, sonst findet niemand die letzte Reihe.
-        Picker("Messwert", selection: $series) {
+        Picker(tr("Messwert"), selection: $series) {
             ForEach(Series.allCases, id: \.self) {
                 // "Temperatur" passt nicht in ein Fuenftel der Breite.
-                Text($0 == .inside ? "Temp." : $0.rawValue).accessibilityLabel($0.rawValue).tag($0)
+                Text($0 == .inside ? tr("Temp.") : $0 == .pressure && Language.code != "de" ? tr("Druck") : tr($0.rawValue)).accessibilityLabel(tr($0.rawValue)).tag($0)
             }
         }
         .pickerStyle(.segmented)
@@ -358,15 +357,15 @@ struct HistoryScreen: View {
         let digits = series == .inside ? 1 : 0
         let range = first.map(\.y)
         Card {
-            Caption(series.rawValue + (series == .pressure && data?["pressure_sealevel"] as? Bool == true
-                ? " (Meereshöhe)" : series == .inside ? " (Innen 1, orange \(model.awningName))" : ""))
+            Caption(tr(series.rawValue) + (series == .pressure && data?["pressure_sealevel"] as? Bool == true
+                ? " " + tr("(Meereshöhe)") : series == .inside ? " " + tr("(Innen 1, orange {0})", model.awningName) : ""))
             Text(fmt(first.last?.y, digits, series.unit)).font(.largeTitle.weight(.semibold))
-            Caption(data == nil ? note : range.isEmpty ? "Für diesen Wert liegt nichts im Protokoll."
-                    : "Von \(fmt(range.min(), digits, "")) bis \(fmt(range.max(), digits, series.unit))")
+            Caption(data == nil ? note : range.isEmpty ? tr("Für diesen Wert liegt nichts im Protokoll.")
+                    : tr("Von {0} bis {1}", fmt(range.min(), digits, ""), fmt(range.max(), digits, series.unit)))
             if data != nil {
                 Chart(first + (series == .inside ? points("awning", second: true) : [])) { point in
-                    LineMark(x: .value("Zeit", point.x), y: .value(series.rawValue, point.y),
-                             series: .value("Reihe", point.line))
+                    LineMark(x: .value(tr("Zeit"), point.x), y: .value(series.rawValue, point.y),
+                             series: .value(tr("Reihe"), point.line))
                         .foregroundStyle(point.second ? Color.warn : Color.brand)
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
@@ -381,9 +380,9 @@ struct HistoryScreen: View {
                     }
                 }
                 .frame(height: 200)
-                Caption(days == 1 ? "Letzte 24 Stunden" : "Letzte 7 Tage")
+                Caption(days == 1 ? tr("Letzte 24 Stunden") : tr("Letzte 7 Tage"))
                 if let csv {
-                    ShareLink(item: csv) { Label("Als CSV sichern", systemImage: "square.and.arrow.down") }
+                    ShareLink(item: csv) { Label(tr("Als CSV sichern"), systemImage: "square.and.arrow.down") }
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
@@ -392,7 +391,7 @@ struct HistoryScreen: View {
             Button {
                 model.withLogin {}
             } label: {
-                Text("Anmelden").frame(maxWidth: .infinity)
+                Text(tr("Anmelden")).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .tint(Color.brandFill)
@@ -405,9 +404,9 @@ struct HistoryScreen: View {
     private func load() async {
         data = nil
         csv = nil
-        guard model.status == nil else { note = "Warte auf das Display …"; return }
-        guard model.loggedIn else { note = "Für den Verlauf brauchst du das Einstellungs-Passwort."; return }
-        note = "Lade …"
+        guard model.status == nil else { note = tr("Warte auf das Display …"); return }
+        guard model.loggedIn else { note = tr("Für den Verlauf brauchst du das Einstellungs-Passwort."); return }
+        note = tr("Lade …")
         do {
             // Das Display rechnet im Hintergrund und antwortet erst mit "loading".
             for _ in 0..<10 {
@@ -420,7 +419,7 @@ struct HistoryScreen: View {
                 if result["loading"] as? Bool != true { break }
                 try await Task.sleep(for: .seconds(2))
             }
-            note = "Das Display hat noch keinen Verlauf."
+            note = tr("Das Display hat noch keinen Verlauf.")
         } catch is CancellationError {
         } catch {
             note = error.localizedDescription
@@ -430,13 +429,12 @@ struct HistoryScreen: View {
     /// Die Verlaufsdaten als Tabelle fuer deutsches Excel: Semikolon und Dezimalkomma.
     private func writeCsv(_ data: Answer) -> URL? {
         let keys = ["inside", "awning", "outside", "battery", "solar", "shore", "water", "pressure"]
-        var text = "\u{FEFF}Zeit;Innen 1 (°C);\(model.awningName) (°C);Außen (°C);Batterie (%);Solar (W);"
-            + "Landstrom (W);Wasser (l);Luftdruck (hPa)\n"
+        var text = "\u{FEFF}" + tr("Zeit;Innen 1 (°C);{0} (°C);Außen (°C);Batterie (%);Solar (W);Landstrom (W);Wasser (l);Luftdruck (hPa)", model.awningName) + "\n"
         let count = (data["inside"] as? [Any])?.count ?? 0
         let from = data.num("chart_start") ?? 0, to = data.num("window_end") ?? 0
         let time = DateFormatter()
-        time.locale = Locale(identifier: "de_DE")
-        time.dateFormat = "dd.MM.yyyy HH:mm"
+        time.locale = Language.locale
+        time.dateFormat = Language.timePattern
         for i in 0..<count {
             // Ohne gestellte Uhr gibt es keine Zeit, nur die Nummer des Messpunkts.
             if from > 1_700_000_000 && to > from {
@@ -447,7 +445,7 @@ struct HistoryScreen: View {
             for key in keys {
                 let values = data[key] as? [Any] ?? []
                 let number = i < values.count ? values[i] as? NSNumber : nil
-                text += ";" + (number.map { String($0.doubleValue).replacingOccurrences(of: ".", with: ",") } ?? "")
+                text += Language.column + (number.map { String($0.doubleValue).replacingOccurrences(of: ".", with: Language.decimal) } ?? "")
             }
             text += "\n"
         }
@@ -471,65 +469,65 @@ struct SettingsScreen: View {
         Form {
             if model.demo {
                 Section {
-                    Text("Demo-Modus: Alle Werte sind erfunden.")
+                    Text(tr("Demo-Modus: Alle Werte sind erfunden."))
                         .font(.footnote.weight(.semibold)).foregroundStyle(Color.warn)
                 }
             }
-            Section("Ansicht der Übersicht") {
-                Picker("Ansicht", selection: $layout) {
-                    Text("Kacheln").tag(0)
-                    Text("Wohnwagen").tag(1)
-                    Text("Wohnwagen und Kacheln").tag(2)
+            Section(tr("Ansicht der Übersicht")) {
+                Picker(tr("Ansicht"), selection: $layout) {
+                    Text(tr("Kacheln")).tag(0)
+                    Text(tr("Wohnwagen")).tag(1)
+                    Text(tr("Wohnwagen und Kacheln")).tag(2)
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
-            Section("Einstellungen des Displays") {
+            Section(tr("Einstellungen des Displays")) {
                 ForEach(Topic.allCases) { topic in
-                    NavigationLink(topic.rawValue) { TopicView(model: model, topic: topic) }
+                    NavigationLink(tr(topic.rawValue)) { TopicView(model: model, topic: topic) }
                 }
-                Button("Funkupdate (Weboberfläche)") { model.openWeb() }
+                Button(tr("Funkupdate (Weboberfläche)")) { model.openWeb() }
             }
             Section {
-                Toggle("Demo-Modus", isOn: Binding(get: { model.demo }, set: { model.setDemo($0) }))
+                Toggle(tr("Demo-Modus"), isOn: Binding(get: { model.demo }, set: { model.setDemo($0) }))
             } footer: {
-                Text("Erfundene Werte zum Ansehen, ohne Display.")
+                Text(tr("Erfundene Werte zum Ansehen, ohne Display."))
             }
-            Section("Verbindung dieses iPhones") {
+            Section(tr("Verbindung dieses iPhones")) {
                 if model.paired {
-                    LabeledContent("Bluetooth", value: model.overBluetooth ? "Verbunden" : "Gekoppelt")
-                    Button("Kopplung entfernen", role: .destructive) { confirmUnpair = true }
+                    LabeledContent(tr("Bluetooth"), value: model.overBluetooth ? tr("Verbunden") : tr("Gekoppelt"))
+                    Button(tr("Kopplung entfernen"), role: .destructive) { confirmUnpair = true }
                 } else {
-                    Button("Mit Bluetooth koppeln") { model.showPairing = true }
+                    Button(tr("Mit Bluetooth koppeln")) { model.showPairing = true }
                 }
-                Button("Caravan-WLAN: \(model.hasNetwork ? model.ssid : "noch keins")") { model.showSetup = true }
+                Button(tr("Caravan-WLAN: {0}", model.hasNetwork ? model.ssid : tr("noch keins"))) { model.showSetup = true }
             }
             if model.savedPassword {
                 Section {
-                    Button("Abmelden", role: .destructive) { model.logOut() }
+                    Button(tr("Abmelden"), role: .destructive) { model.logOut() }
                 }
             }
             Section {
-                Button(checking ? "Suche …" : "Nach Firmware-Updates suchen") { search() }
+                Button(checking ? tr("Suche …") : tr("Nach Firmware-Updates suchen")) { search() }
                     .disabled(checking)
                 ForEach(model.updates) { item in
                     if let file = files[item.file] {
-                        ShareLink(item: file) { Label("\(item.label) sichern", systemImage: "square.and.arrow.down") }
+                        ShareLink(item: file) { Label(tr("{0} sichern", item.label), systemImage: "square.and.arrow.down") }
                     } else {
-                        Button("\(item.label) herunterladen") { load(item) }
+                        Button(tr("{0} herunterladen", item.label)) { load(item) }
                     }
                 }
-                LabeledContent("App-Version", value: WhatsNewView.version)
+                LabeledContent(tr("App-Version"), value: WhatsNewView.version)
             } header: {
-                Text("Updates")
+                Text(tr("Updates"))
             } footer: {
                 Text(updateNote)
             }
         }
-        .confirmationDialog("Kopplung entfernen?", isPresented: $confirmUnpair, titleVisibility: .visible) {
-            Button("Entfernen", role: .destructive) { model.unpair() }
+        .confirmationDialog(tr("Kopplung entfernen?"), isPresented: $confirmUnpair, titleVisibility: .visible) {
+            Button(tr("Entfernen"), role: .destructive) { model.unpair() }
         } message: {
-            Text("Danach verbindet sich das iPhone nur noch über das WLAN.")
+            Text(tr("Danach verbindet sich das iPhone nur noch über das WLAN."))
         }
         .fullScreenCover(isPresented: $model.showWeb) {
             NavigationStack {
@@ -537,12 +535,12 @@ struct SettingsScreen: View {
                     WebView(webView: model.webView)
                     if let text = model.webStatus { ConnectionView(model: model, text: text, web: true) }
                 }
-                .navigationTitle("Display")
+                .navigationTitle(tr("Display"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Fertig") { model.showWeb = false } }
+                    ToolbarItem(placement: .cancellationAction) { Button(tr("Fertig")) { model.showWeb = false } }
                     ToolbarItem(placement: .primaryAction) {
-                        Button("Neu laden", systemImage: "arrow.clockwise") { model.reload() }
+                        Button(tr("Neu laden"), systemImage: "arrow.clockwise") { model.reload() }
                     }
                 }
             }
@@ -554,9 +552,9 @@ struct SettingsScreen: View {
     private var updateNote: String {
         if let note { return note }
         guard let display = model.installedDisplay else {
-            return "Die Versionen deiner Geräte sind noch nicht bekannt. Verbinde dich einmal mit dem Display."
+            return tr("Die Versionen deiner Geräte sind noch nicht bekannt. Verbinde dich einmal mit dem Display.")
         }
-        return "Installiert: Display \(display)" + (model.installedSensor.map { ", Sensor \($0)" } ?? "")
+        return tr("Installiert: Display {0}", display) + (model.installedSensor.map { tr(", Sensor {0}", $0) } ?? "")
     }
 
     private func search() {
@@ -566,8 +564,8 @@ struct SettingsScreen: View {
             do {
                 try await model.checkUpdates()
                 if model.installedDisplay != nil {
-                    note = model.updates.isEmpty ? "Display und Sensor sind auf dem neuesten Stand."
-                        : "Lade die Datei, sichere sie in „Dateien“ und wähle sie dann beim Funkupdate aus."
+                    note = model.updates.isEmpty ? tr("Display und Sensor sind auf dem neuesten Stand.")
+                        : tr("Lade die Datei, sichere sie in „Dateien“ und wähle sie dann beim Funkupdate aus.")
                 }
             } catch {
                 note = error.localizedDescription
@@ -577,11 +575,11 @@ struct SettingsScreen: View {
     }
 
     private func load(_ item: FirmwarePackage) {
-        note = "Lade \(item.file) …"
+        note = tr("Lade {0} …", item.file)
         Task {
             do {
                 files[item.file] = try await Updates.download(item)
-                note = "Jetzt auf „sichern“ tippen und „In Dateien sichern“ wählen."
+                note = tr("Jetzt auf „sichern“ tippen und „In Dateien sichern“ wählen.")
             } catch {
                 note = error.localizedDescription
             }

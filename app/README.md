@@ -60,6 +60,12 @@ Protokoll: `docs/HANDY-PROTOKOLL.md` (ab Cockpit 2.2.0).
 Werten, ohne Display, Funk oder Internet. Änderungen gelten nur bis zum Beenden; Funkupdate und Updatesuche
 sind gesperrt. Die Werte stehen für beide Apps in `ios/CaravanCockpit/demo.json`.
 
+## Sprachen
+
+Deutsch, Englisch und Niederländisch, je nach Sprache des Handys (sonst Englisch). Alle Texte stehen in
+`ios/CaravanCockpit/lang.json` für beide Apps; der deutsche Text ist der Schlüssel. **Neue Texte** im Code in
+`L.t("…")` bzw. `tr("…")` setzen und dort eintragen. Fehlt ein Eintrag, erscheint der deutsche Text.
+
 ## „Was ist neu“
 
 Beim ersten Start einer Version zeigt die App die Änderungen. **Bei jeder neuen Version** die Listen in

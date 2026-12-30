@@ -25,6 +25,9 @@ cp ../ios/CaravanCockpit/demo.json build/assets/
 javac --release 11 -classpath "$JAR" -d build/classes $(find src build/gen -name '*.java')
 "$TOOLS/d8" --min-api 29 --lib "$JAR" --output build/dex $(find build/classes -name '*.class')
 (cd build/dex && zip -q ../unsigned.apk classes.dex)
+# Uebersetzungen, ebenfalls fuer beide Apps dieselbe Datei.
+cp ../ios/CaravanCockpit/lang.json build/
+(cd build && zip -q unsigned.apk lang.json)
 "$TOOLS/zipalign" -f 4 build/unsigned.apk build/aligned.apk
 
 # Ein gleichbleibender Schluessel, sonst laesst sich die App nicht aktualisieren.

@@ -89,7 +89,7 @@ final class Sheet {
     }
 
     void showPassword(EditText input) {
-        toggle("Passwort anzeigen").setOnCheckedChangeListener((v, on) -> {
+        toggle(L.t("Passwort anzeigen")).setOnCheckedChangeListener((v, on) -> {
             int cursor = input.getSelectionEnd();
             input.setInputType(type(!on));
             input.setSelection(Math.max(cursor, 0));

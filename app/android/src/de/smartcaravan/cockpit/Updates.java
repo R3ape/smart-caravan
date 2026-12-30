@@ -62,9 +62,8 @@ final class Updates {
         }
 
         String label() {
-            String name = device.equals("app") ? "App " : device.equals("sensor") ? "Sensor "
-                    : device.equals("bundle") ? "Display und Sensor (eine Datei) " : "Display ";
-            return name + version;
+            String name = device.equals("app") ? L.t("App {0}") : device.equals("sensor") ? L.t("Sensor {0}") : device.equals("bundle") ? L.t("Display und Sensor (eine Datei) {0}") : L.t("Display {0}");
+            return L.t(name, version);
         }
     }
 
@@ -151,7 +150,7 @@ final class Updates {
         values.put(MediaStore.Downloads.IS_PENDING, 1);
         Uri target = context.getContentResolver()
                 .insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-        if (target == null) throw new IOException("Datei konnte nicht angelegt werden");
+        if (target == null) throw new IOException(L.t("Datei konnte nicht angelegt werden"));
         boolean complete = false;
         try {
             HttpURLConnection c = open(context, item.url);
@@ -163,7 +162,7 @@ final class Updates {
             } finally {
                 c.disconnect();
             }
-            if (!complete) throw new IOException("Datei unvollständig");
+            if (!complete) throw new IOException(L.t("Datei unvollständig"));
             ContentValues done = new ContentValues();
             done.put(MediaStore.Downloads.IS_PENDING, 0);
             context.getContentResolver().update(target, done, null, null);
@@ -188,14 +187,14 @@ final class Updates {
         // Ohne Erlaubnis nicht als gemeldet vermerken.
         if (!manager.areNotificationsEnabled()) return;
         manager.createNotificationChannel(new NotificationChannel(
-                CHANNEL, "Updates", NotificationManager.IMPORTANCE_DEFAULT));
+                CHANNEL, L.t("Updates"), NotificationManager.IMPORTANCE_DEFAULT));
         Intent open = new Intent(context, MainActivity.class)
                 .putExtra(EXTRA_DOWNLOAD, true)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         manager.notify(1, new Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.notify)
-                .setContentTitle("Neues Caravan-Update")
-                .setContentText(text + " – antippen zum Laden")
+                .setContentTitle(L.t("Neues Caravan-Update"))
+                .setContentText(L.t("{0} – antippen zum Laden", text))
                 .setContentIntent(PendingIntent.getActivity(context, 0, open,
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
                 .setAutoCancel(true)
@@ -230,10 +229,9 @@ final class Updates {
             }
             if (code == 200) return c;
             c.disconnect();
-            throw new IOException("GitHub antwortet gerade nicht (Code " + code + ").");
+            throw new IOException(L.t("GitHub antwortet gerade nicht (Code {0}).", code));
         }
-        throw new IOException("Keine Internetverbindung. Schalte die mobilen Daten ein "
-                + "oder wechsle in ein WLAN mit Internet.");
+        throw new IOException(L.t("Keine Internetverbindung. Schalte die mobilen Daten ein oder wechsle in ein WLAN mit Internet."));
     }
 
     static String read(HttpURLConnection c) throws IOException {
@@ -251,7 +249,7 @@ final class Updates {
         long total = 0;
         for (int n; (n = in.read(buffer)) > 0; ) {
             total += n;
-            if (total > limit) throw new IOException("Antwort unerwartet gross");
+            if (total > limit) throw new IOException(L.t("Antwort unerwartet gross"));
             out.write(buffer, 0, n);
         }
         return total;

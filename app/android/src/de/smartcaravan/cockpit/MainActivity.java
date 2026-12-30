@@ -166,8 +166,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
             checkUpdates(true);
         }
         if (demo || prefs.contains("ssid") || KeyVault.paired(this)) connect();
-        else showStatus("Willkommen", "Kopple dein Handy per Bluetooth mit dem Display. "
-                + "Ohne Bluetooth geht es auch über das WLAN.", false);
+        else showStatus(L.t("Willkommen"), L.t("Kopple dein Handy per Bluetooth mit dem Display. Ohne Bluetooth geht es auch über das WLAN."), false);
     }
 
     /** Im Hintergrund den Platz am Display freigeben; dort passen nur zwei Handys. */
@@ -244,11 +243,11 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
 
         FrameLayout stack = new FrameLayout(this);
         LinearLayout nativePane = Ui.column(this);
-        offline = Ui.text(this, "Keine Antwort vom Display. Die Werte sind veraltet.", 14, R.color.warn, true);
+        offline = Ui.text(this, L.t("Keine Antwort vom Display. Die Werte sind veraltet."), 14, R.color.warn, true);
         offline.setPadding(dp(20), dp(8), dp(20), dp(8));
         offline.setVisibility(View.GONE);
         nativePane.addView(offline);
-        TextView note = Ui.text(this, "Demo-Modus: Alle Werte sind erfunden.", 14, R.color.warn, true);
+        TextView note = Ui.text(this, L.t("Demo-Modus: Alle Werte sind erfunden."), 14, R.color.warn, true);
         note.setPadding(dp(20), dp(8), dp(20), dp(8));
         note.setVisibility(demo ? View.VISIBLE : View.GONE);
         demoBanner = note;
@@ -260,9 +259,9 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         webPane = Ui.column(this);
         webPane.setBackgroundColor(getColor(R.color.bg));
         LinearLayout head = new LinearLayout(this);
-        head.addView(Ui.button(this, "‹ Zurück", false, v -> closeWeb()));
+        head.addView(Ui.button(this, L.t("‹ Zurück"), false, v -> closeWeb()));
         head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        head.addView(Ui.button(this, "Neu laden", false, v -> {
+        head.addView(Ui.button(this, L.t("Neu laden"), false, v -> {
             if (bound == null) connectWifi();
             else web.reload();
         }));
@@ -309,12 +308,12 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
             updateDot.setVisibility(updateAvailable() ? View.VISIBLE : View.GONE);
         }
         item.addView(symbol, new LinearLayout.LayoutParams(dp(40), dp(28)));
-        TextView caption = Ui.text(this, Screens.TABS[index], 12, R.color.muted, true);
+        TextView caption = Ui.text(this, L.t(Screens.TABS[index]), 12, R.color.muted, true);
         caption.setGravity(Gravity.CENTER);
         caption.setMaxLines(1);
         tabLabels[index] = caption;
         item.addView(caption);
-        item.setContentDescription(Screens.TABS[index]);
+        item.setContentDescription(L.t(Screens.TABS[index]));
         item.setFocusable(true);
         item.setOnClickListener(v -> open(index));
         item.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
@@ -355,7 +354,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     private void showTopic() {
         screen = settings.build(topic);
         LinearLayout page = Ui.column(this);
-        TextView back = Ui.button(this, "‹ Setup", false, v -> open(Screens.SETUP));
+        TextView back = Ui.button(this, L.t("‹ Setup"), false, v -> open(Screens.SETUP));
         page.addView(back, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
         page.addView(screen.root);
@@ -370,9 +369,9 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     public void api(String method, String path, JSONObject body, Consumer<JSONObject> done, Consumer<String> failed) {
         final Api.Link way = link;
         final String secret = password();
-        final Consumer<String> report = failed != null ? failed : problem -> message("Hat nicht geklappt", problem);
+        final Consumer<String> report = failed != null ? failed : problem -> message(L.t("Hat nicht geklappt"), problem);
         if (way == null) {
-            report.accept("Keine Verbindung zum Display");
+            report.accept(L.t("Keine Verbindung zum Display"));
             return;
         }
         io.execute(() -> {
@@ -394,7 +393,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     /** Der zweite Temperaturfuehler heisst wie am Display; 0 "Innen 2", 1 "Vorzelt". */
     @Override
     public String awningName() {
-        return (demo ? demoAwning : view.getInt("awning_label", 0)) == 1 ? "Vorzelt" : "Innen 2";
+        return (demo ? demoAwning : view.getInt("awning_label", 0)) == 1 ? L.t("Vorzelt") : L.t("Innen 2");
     }
 
     @Override
@@ -411,13 +410,13 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
         try {
             Uri target = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-            if (target == null) throw new IOException("Datei konnte nicht angelegt werden");
+            if (target == null) throw new IOException(L.t("Datei konnte nicht angelegt werden"));
             try (OutputStream out = getContentResolver().openOutputStream(target)) {
                 out.write(content.getBytes(StandardCharsets.UTF_8));
             }
-            toast("Unter Downloads gespeichert: " + name);
+            toast(L.t("Unter Downloads gespeichert: {0}", name));
         } catch (Exception e) {
-            message("Speichern ging nicht", String.valueOf(e.getMessage()));
+            message(L.t("Speichern ging nicht"), String.valueOf(e.getMessage()));
         }
     }
 
@@ -426,12 +425,11 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     public void saveCsv(int days, JSONObject data) {
         if (data == null) return;
         String[] keys = {"inside", "awning", "outside", "battery", "solar", "shore", "water", "pressure"};
-        StringBuilder csv = new StringBuilder("\uFEFFZeit;Innen 1 (°C);" + awningName() + " (°C);Außen (°C);"
-                + "Batterie (%);Solar (W);Landstrom (W);Wasser (l);Luftdruck (hPa)\n");
+        StringBuilder csv = new StringBuilder("\uFEFF" + L.t("Zeit;Innen 1 (°C);{0} (°C);Außen (°C);Batterie (%);Solar (W);Landstrom (W);Wasser (l);Luftdruck (hPa)", awningName()) + "\n");
         JSONArray first = data.optJSONArray("inside");
         int count = first == null ? 0 : first.length();
         long from = data.optLong("chart_start"), to = data.optLong("window_end");
-        SimpleDateFormat time = new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY);
+        SimpleDateFormat time = new SimpleDateFormat(L.timePattern(), L.locale());
         for (int i = 0; i < count; i++) {
             // Ohne gestellte Uhr gibt es keine Zeit, nur die Nummer des Messpunkts.
             if (from > 1700000000L && to > from) {
@@ -441,9 +439,9 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
             }
             for (String key : keys) {
                 JSONArray values = data.optJSONArray(key);
-                csv.append(';');
+                csv.append(L.column());
                 if (values != null && !values.isNull(i)) {
-                    csv.append(String.valueOf(values.optDouble(i)).replace('.', ','));
+                    csv.append(String.valueOf(values.optDouble(i)).replace('.', L.decimal()));
                 }
             }
             csv.append('\n');
@@ -470,7 +468,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                 if (modules) {
                     String status = way.get("/api/status", null);
                     Set<String> off = disabledModules(status);
-                    String solar = moduleState(status, "Victron Solar");
+                    String solar = moduleState(status, L.t("Victron Solar"));
                     ui.post(() -> {
                         disabled = off;
                         victron = solar;
@@ -533,14 +531,14 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
 
     /** /api/status nennt die Module mit ihren deutschen Namen. */
     private static Set<String> disabledModules(String json) throws JSONException {
-        String[][] names = {{"Innentemperatur", "inside"}, {"Außentemperatur", "outside"},
-                {"Vorzelttemperatur", "awning"}, {"Frischwassertank", "water"}, {"Wasserwaage", "level"},
-                {"JBD-BMS", "battery"}, {"Victron Solar", "solar"}, {"Landstrom", "shore"}, {"Gas", "gas"}};
+        String[][] names = {{L.t("Innentemperatur"), "inside"}, {L.t("Außentemperatur"), "outside"},
+                {L.t("Vorzelttemperatur"), "awning"}, {L.t("Frischwassertank"), "water"}, {L.t("Wasserwaage"), "level"},
+                {L.t("JBD-BMS"), "battery"}, {L.t("Victron Solar"), "solar"}, {L.t("Landstrom"), "shore"}, {L.t("Gas"), "gas"}};
         JSONArray modules = new JSONObject(json).getJSONArray("modules");
         Set<String> off = new HashSet<>();
         for (int i = 0; i < modules.length(); i++) {
             JSONObject module = modules.getJSONObject(i);
-            if (!"Deaktiviert".equals(module.optString("state"))) continue;
+            if (!L.t("Deaktiviert").equals(module.optString("state"))) continue;
             for (String[] name : names) {
                 if (name[0].equals(module.optString("name"))) off.add(name[1]);
             }
@@ -558,19 +556,19 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
             then.run();
             return;
         }
-        Sheet sheet = new Sheet(this, "Anmelden",
-                "Gib das Passwort für die Einstellungen ein, das am Display gesetzt wurde.");
-        EditText pass = sheet.field("Passwort", "", true);
+        Sheet sheet = new Sheet(this, L.t("Anmelden"),
+                L.t("Gib das Passwort für die Einstellungen ein, das am Display gesetzt wurde."));
+        EditText pass = sheet.field(L.t("Passwort"), "", true);
         sheet.showPassword(pass);
-        sheet.primary("Anmelden", () -> {
+        sheet.primary(L.t("Anmelden"), () -> {
             String secret = pass.getText().toString();
             if (secret.isEmpty()) {
-                pass.setError("Bitte ausfüllen");
+                pass.setError(L.t("Bitte ausfüllen"));
                 return;
             }
             final Api.Link way = link;
             if (way == null) {
-                pass.setError("Keine Verbindung zum Display");
+                pass.setError(L.t("Keine Verbindung zum Display"));
                 return;
             }
             io.execute(() -> {
@@ -586,13 +584,13 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                     ui.post(() -> pass.setError(e.getMessage()));
                 }
             });
-        }).cancel("Abbrechen").show();
+        }).cancel(L.t("Abbrechen")).show();
     }
 
     private void send(String path, String done) {
         final Api.Link way = link;
         if (way == null) {
-            toast("Keine Verbindung zum Display");
+            toast(L.t("Keine Verbindung zum Display"));
             return;
         }
         final String secret = password();
@@ -603,10 +601,10 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
             } catch (Api.Unauthorized e) {
                 ui.post(() -> {
                     logout();
-                    message("Anmeldung nötig", e.getMessage());
+                    message(L.t("Anmeldung nötig"), e.getMessage());
                 });
             } catch (Exception e) {
-                ui.post(() -> message("Hat nicht geklappt", e.getMessage()));
+                ui.post(() -> message(L.t("Hat nicht geklappt"), e.getMessage()));
             }
         });
     }
@@ -617,23 +615,23 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         sheet.primary(label, () -> {
             sheet.dismiss();
             action.run();
-        }).cancel("Abbrechen").show();
+        }).cancel(L.t("Abbrechen")).show();
     }
 
     @Override
     public void zeroLevel() {
-        withLogin(() -> confirm("Nullpunkt setzen",
-                "Die aktuelle Lage des Wagens wird als waagerecht gespeichert.", "Speichern",
-                () -> send("/api/level/zero", "Nullpunkt gespeichert")));
+        withLogin(() -> confirm(L.t("Nullpunkt setzen"),
+                L.t("Die aktuelle Lage des Wagens wird als waagerecht gespeichert."), L.t("Speichern"),
+                () -> send("/api/level/zero", L.t("Nullpunkt gespeichert"))));
     }
 
     @Override
     public void trip(boolean start) {
-        withLogin(() -> confirm(start ? "Urlaub starten" : "Urlaub beenden",
-                start ? "Die Urlaubswerte für Strom, Wasser und Gas beginnen wieder bei null."
-                        : "Die Urlaubswerte bleiben stehen.", start ? "Starten" : "Beenden",
+        withLogin(() -> confirm(start ? L.t("Urlaub starten") : L.t("Urlaub beenden"),
+                start ? L.t("Die Urlaubswerte für Strom, Wasser und Gas beginnen wieder bei null.")
+                        : L.t("Die Urlaubswerte bleiben stehen."), start ? L.t("Starten") : L.t("Beenden"),
                 () -> send(start ? "/api/trip/start" : "/api/trip/stop",
-                        start ? "Urlaub gestartet" : "Urlaub beendet")));
+                        start ? L.t("Urlaub gestartet") : L.t("Urlaub beendet"))));
     }
 
     @Override
@@ -641,7 +639,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         final Api.Link way = link;
         final String secret = password();
         if (way == null) {
-            failed.accept("Keine Verbindung zum Display");
+            failed.accept(L.t("Keine Verbindung zum Display"));
             return;
         }
         io.execute(() -> {
@@ -707,15 +705,14 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         polls = 0;
         release();
         if (on || prefs.contains("ssid") || KeyVault.paired(this)) connect();
-        else showStatus("Willkommen", "Kopple dein Handy per Bluetooth mit dem Display. "
-                + "Ohne Bluetooth geht es auch über das WLAN.", false);
+        else showStatus(L.t("Willkommen"), L.t("Kopple dein Handy per Bluetooth mit dem Display. Ohne Bluetooth geht es auch über das WLAN."), false);
         open(tab);
     }
 
     @Override
     public void webInterface() {
         if (demo) {
-            message("Funkupdate", "In der Demo gibt es kein Display, das aktualisiert werden kann.");
+            message(L.t("Funkupdate"), L.t("In der Demo gibt es kein Display, das aktualisiert werden kann."));
             return;
         }
         webOpen = true;
@@ -749,7 +746,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
 
     @Override
     public String wifiName() {
-        return prefs.getString("ssid", "Noch keins gewählt");
+        return prefs.getString("ssid", L.t("Noch keins gewählt"));
     }
 
     @Override
@@ -782,20 +779,20 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         busy = new ProgressBar(this);
         overlay.addView(busy, new LinearLayout.LayoutParams(dp(40), dp(72)));
 
-        retryButton = Ui.button(this, "Erneut verbinden", true, v -> {
+        retryButton = Ui.button(this, L.t("Erneut verbinden"), true, v -> {
             if (webOpen) connectWifi();
             else connect();
         });
         overlay.addView(retryButton, Ui.wide(this, 32));
-        pairButton = Ui.button(this, "Mit Bluetooth koppeln", true, v -> pairBluetooth());
+        pairButton = Ui.button(this, L.t("Mit Bluetooth koppeln"), true, v -> pairBluetooth());
         overlay.addView(pairButton, Ui.wide(this, 8));
-        demoButton = Ui.button(this, "Demo ansehen", false, v -> demo(true));
+        demoButton = Ui.button(this, L.t("Demo ansehen"), false, v -> demo(true));
         overlay.addView(demoButton, Ui.wide(this, 8));
-        chooseButton = Ui.button(this, "Anderes WLAN wählen", false, v -> showSetup());
+        chooseButton = Ui.button(this, L.t("Anderes WLAN wählen"), false, v -> showSetup());
         overlay.addView(chooseButton, Ui.wide(this, 8));
-        overlay.addView(Ui.button(this, "WLAN-Einstellungen des Handys", false,
+        overlay.addView(Ui.button(this, L.t("WLAN-Einstellungen des Handys"), false,
                 v -> startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS))), Ui.wide(this, 0));
-        backButton = Ui.button(this, "Zurück zur App", false, v -> closeWeb());
+        backButton = Ui.button(this, L.t("Zurück zur App"), false, v -> closeWeb());
         overlay.addView(backButton, Ui.wide(this, 0));
         return overlay;
     }
@@ -844,7 +841,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                                         WebResourceError error) {
                 if (request.isForMainFrame()) {
                     pageLoaded = false;
-                    showStatus("Seite nicht erreichbar", String.valueOf(error.getDescription()), false);
+                    showStatus(L.t("Seite nicht erreichbar"), String.valueOf(error.getDescription()), false);
                 }
             }
 
@@ -872,9 +869,9 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
 
             @Override
             public boolean onJsAlert(WebView view, String url, String text, JsResult result) {
-                Sheet sheet = new Sheet(MainActivity.this, "Hinweis", text);
+                Sheet sheet = new Sheet(MainActivity.this, L.t("Hinweis"), text);
                 sheet.dialog.setOnCancelListener(d -> result.cancel());
-                sheet.primary("OK", () -> {
+                sheet.primary(L.t("OK"), () -> {
                     result.confirm();
                     sheet.dismiss();
                 }).show();
@@ -883,27 +880,27 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
 
             @Override
             public boolean onJsConfirm(WebView view, String url, String text, JsResult result) {
-                Sheet sheet = new Sheet(MainActivity.this, "Bitte bestätigen", text);
+                Sheet sheet = new Sheet(MainActivity.this, L.t("Bitte bestätigen"), text);
                 sheet.dialog.setOnCancelListener(d -> result.cancel());
-                sheet.primary("Fortfahren", () -> {
+                sheet.primary(L.t("Fortfahren"), () -> {
                     result.confirm();
                     sheet.dismiss();
-                }).cancel("Abbrechen").show();
+                }).cancel(L.t("Abbrechen")).show();
                 return true;
             }
 
             @Override
             public boolean onJsPrompt(WebView view, String url, String text, String initial,
                                       JsPromptResult result) {
-                Sheet sheet = new Sheet(MainActivity.this, "Eingabe", null);
-                boolean secret = text.startsWith("Passwort");
+                Sheet sheet = new Sheet(MainActivity.this, L.t("Eingabe"), null);
+                boolean secret = text.startsWith(L.t("Passwort"));
                 EditText input = sheet.field(text, initial == null ? "" : initial, secret);
                 if (secret) sheet.showPassword(input);
                 sheet.dialog.setOnCancelListener(d -> result.cancel());
-                sheet.primary("OK", () -> {
+                sheet.primary(L.t("OK"), () -> {
                     result.confirm(input.getText().toString());
                     sheet.dismiss();
-                }).cancel("Abbrechen").show();
+                }).cancel(L.t("Abbrechen")).show();
                 return true;
             }
         });
@@ -926,20 +923,20 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
             handler.proceed(saved[0], saved[1]);
             return;
         }
-        Sheet sheet = new Sheet(this, "Einstellungen entsperren",
-                "Melde dich mit dem Passwort an, das am Display gesetzt wurde.");
-        EditText user = sheet.field("Benutzername", "admin", false);
-        EditText pass = sheet.field("Passwort", "", true);
+        Sheet sheet = new Sheet(this, L.t("Einstellungen entsperren"),
+                L.t("Melde dich mit dem Passwort an, das am Display gesetzt wurde."));
+        EditText user = sheet.field(L.t("Benutzername"), "admin", false);
+        EditText pass = sheet.field(L.t("Passwort"), "", true);
         sheet.showPassword(pass);
-        Switch keep = sheet.toggle("Auf diesem Handy merken");
+        Switch keep = sheet.toggle(L.t("Auf diesem Handy merken"));
         sheet.dialog.setCancelable(false);
-        sheet.primary("Anmelden", () -> {
+        sheet.primary(L.t("Anmelden"), () -> {
             String u = user.getText().toString();
             String p = pass.getText().toString();
             if (keep.isChecked()) db.setHttpAuthUsernamePassword(host, realm, u, p);
             handler.proceed(u, p);
             sheet.dismiss();
-        }).secondary("Abbrechen", () -> {
+        }).secondary(L.t("Abbrechen"), () -> {
             handler.cancel();
             sheet.dismiss();
             web.loadUrl(START);
@@ -965,7 +962,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
             Runnable then = afterPermission;
             afterPermission = null;
             if (bluetoothAllowed() && then != null) then.run();
-            else message("Bluetooth", "Ohne die Berechtigung geht die Verbindung nur über das WLAN.");
+            else message(L.t("Bluetooth"), L.t("Ohne die Berechtigung geht die Verbindung nur über das WLAN."));
             return;
         }
         if (request != ASK_LOCATION || results.length == 0) return;
@@ -981,16 +978,16 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     private void showPicker() {
         if (picker != null) picker.dismiss();
         WifiManager wifi = getApplicationContext().getSystemService(WifiManager.class);
-        Sheet sheet = new Sheet(this, "Caravan-WLAN", null);
+        Sheet sheet = new Sheet(this, L.t("Caravan-WLAN"), null);
         picker = sheet;
         TextView hint = Ui.text(this, "", 15, R.color.muted, false);
         sheet.body.addView(hint, Ui.wide(this, 8));
         if (!wifi.isWifiEnabled()) {
-            sheet.body.addView(Ui.button(this, "WLAN einschalten", false,
+            sheet.body.addView(Ui.button(this, L.t("WLAN einschalten"), false,
                     v -> startActivity(new Intent(Settings.Panel.ACTION_WIFI))), Ui.wide(this, 4));
         }
         if (!getSystemService(LocationManager.class).isLocationEnabled()) {
-            sheet.body.addView(Ui.button(this, "Standort einschalten", false, v -> startActivity(
+            sheet.body.addView(Ui.button(this, L.t("Standort einschalten"), false, v -> startActivity(
                     new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))), Ui.wide(this, 4));
         }
         LinearLayout list = Ui.column(this);
@@ -1011,15 +1008,15 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
             list.removeAllViews();
             for (String name : names) {
                 int bars = WifiManager.calculateSignalLevel(found.get(name), 4) + 1;
-                sheet.row(list, name, name.equals(saved) ? "Gespeichert" : null, signal(bars), () -> {
+                sheet.row(list, name, name.equals(saved) ? L.t("Gespeichert") : null, signal(bars), () -> {
                     sheet.dismiss();
                     askNetwork(name);
-                }).setContentDescription(name + ", Signal " + bars + " von 4"
-                        + (name.equals(saved) ? ", gespeichert" : ""));
+                }).setContentDescription(name + L.t(", Signal {0} von 4", bars)
+                        + (name.equals(saved) ? L.t(", gespeichert") : ""));
             }
             hint.setText(names.isEmpty()
-                    ? "Suche läuft. WLAN und Standort müssen eingeschaltet sein."
-                    : "Tippe auf das WLAN deines Displays.");
+                    ? L.t("Suche läuft. WLAN und Standort müssen eingeschaltet sein.")
+                    : L.t("Tippe auf das WLAN deines Displays."));
         };
 
         BroadcastReceiver receiver = new BroadcastReceiver() {
@@ -1033,13 +1030,13 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         else registerReceiver(receiver, filter);
         sheet.dialog.setOnDismissListener(d -> unregisterReceiver(receiver));
 
-        sheet.primary("Neu suchen", () -> {
+        sheet.primary(L.t("Neu suchen"), () -> {
             wifi.startScan();   // Android begrenzt das auf vier Suchen in zwei Minuten
             fill.run();
-        }).secondary("Name eintippen", () -> {
+        }).secondary(L.t("Name eintippen"), () -> {
             sheet.dismiss();
             askNetwork(null);
-        }).cancel("Abbrechen");
+        }).cancel(L.t("Abbrechen"));
         fill.run();
         wifi.startScan();
         sheet.show();
@@ -1062,16 +1059,16 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     /** Fragt das Passwort ab; ohne Vorgabe auch den Namen. */
     private void askNetwork(String chosen) {
         String saved = prefs.getString("ssid", DEFAULT_SSID);
-        Sheet sheet = new Sheet(this, chosen != null ? chosen : "Caravan-WLAN", null);
-        EditText ssid = chosen != null ? null : sheet.field("WLAN-Name des Displays", saved, false);
-        EditText pass = sheet.field("WLAN-Passwort",
+        Sheet sheet = new Sheet(this, chosen != null ? chosen : L.t("Caravan-WLAN"), null);
+        EditText ssid = chosen != null ? null : sheet.field(L.t("WLAN-Name des Displays"), saved, false);
+        EditText pass = sheet.field(L.t("WLAN-Passwort"),
                 chosen == null || chosen.equals(saved) ? prefs.getString("pass", "") : "", true);
         sheet.showPassword(pass);
-        sheet.primary("Speichern und verbinden", () -> {
+        sheet.primary(L.t("Speichern und verbinden"), () -> {
             String name = chosen != null ? chosen : ssid.getText().toString().trim();
             String secret = pass.getText().toString();
-            if (name.isEmpty()) ssid.setError("Bitte ausfüllen");
-            else if (secret.length() < 8 || secret.length() > 63) pass.setError("8 bis 63 Zeichen");
+            if (name.isEmpty()) ssid.setError(L.t("Bitte ausfüllen"));
+            else if (secret.length() < 8 || secret.length() > 63) pass.setError(L.t("8 bis 63 Zeichen"));
             else {
                 prefs.edit().putString("ssid", name).putString("pass", secret).apply();
                 sheet.dismiss();
@@ -1080,7 +1077,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                 pageLoaded = false;
                 request(attempt);
             }
-        }).cancel("Abbrechen").show();
+        }).cancel(L.t("Abbrechen")).show();
     }
 
     private void showStatus(String title, String text, boolean working) {
@@ -1092,7 +1089,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         retryButton.setVisibility(!working && known ? View.VISIBLE : View.GONE);
         pairButton.setVisibility(!working && !paired && !webOpen ? View.VISIBLE : View.GONE);
         demoButton.setVisibility(webOpen ? View.GONE : View.VISIBLE);
-        chooseButton.setText(prefs.contains("ssid") ? "Anderes WLAN wählen" : "WLAN wählen");
+        chooseButton.setText(prefs.contains("ssid") ? L.t("Anderes WLAN wählen") : L.t("WLAN wählen"));
         updateOverlay();
     }
 
@@ -1134,7 +1131,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         final int current = attempt;
         final PhoneBle next = phone(current);
         ble = next;
-        showStatus("Suche dein Display", "Über Bluetooth …", true);
+        showStatus(L.t("Suche dein Display"), L.t("Über Bluetooth …"), true);
         new Thread(() -> {
             String problem = null;
             boolean known = true;
@@ -1154,12 +1151,12 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                 }
                 if (!accepted) {
                     KeyVault.forget(this);
-                    message("Neu koppeln", "Das Display kennt dieses Handy nicht mehr.");
+                    message(L.t("Neu koppeln"), L.t("Das Display kennt dieses Handy nicht mehr."));
                 }
                 if (prefs.contains("ssid")) connectWifi();
                 else {
                     release();
-                    showStatus("Keine Verbindung", accepted ? failed : "Kopple dein Handy neu.", false);
+                    showStatus(L.t("Keine Verbindung"), accepted ? failed : L.t("Kopple dein Handy neu."), false);
                 }
             });
         }).start();
@@ -1223,7 +1220,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         }
         BluetoothAdapter adapter = PhoneBle.adapter(this);
         if (adapter == null) {
-            message("Bluetooth", "Dieses Handy hat kein Bluetooth.");
+            message(L.t("Bluetooth"), L.t("Dieses Handy hat kein Bluetooth."));
             return;
         }
         if (!adapter.isEnabled()) {
@@ -1232,23 +1229,21 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         }
         if (Build.VERSION.SDK_INT < 31
                 && !getSystemService(LocationManager.class).isLocationEnabled()) {
-            message("Standort einschalten", "Diese Android-Version sucht Bluetooth-Geräte nur bei "
-                    + "eingeschaltetem Standort.");
+            message(L.t("Standort einschalten"), L.t("Diese Android-Version sucht Bluetooth-Geräte nur bei eingeschaltetem Standort."));
             return;
         }
-        Sheet sheet = new Sheet(this, "Handy koppeln", "Am Display: Einstellungen → WLAN und Handy "
-                + "→ Koppeln. Den sechsstelligen Code hier eingeben, er gilt 2 Minuten.");
-        EditText code = sheet.field("Code vom Display", "", false);
+        Sheet sheet = new Sheet(this, L.t("Handy koppeln"), L.t("Am Display: Einstellungen → WLAN und Handy → Koppeln. Den sechsstelligen Code hier eingeben, er gilt 2 Minuten."));
+        EditText code = sheet.field(L.t("Code vom Display"), "", false);
         code.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        sheet.primary("Koppeln", () -> {
+        sheet.primary(L.t("Koppeln"), () -> {
             String digits = code.getText().toString().trim();
             if (digits.length() != 6) {
-                code.setError("Sechs Ziffern");
+                code.setError(L.t("Sechs Ziffern"));
                 return;
             }
             sheet.dismiss();
             pair(digits);
-        }).cancel("Abbrechen").show();
+        }).cancel(L.t("Abbrechen")).show();
     }
 
     private void pair(String code) {
@@ -1257,7 +1252,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         final PhoneBle next = phone(current);
         ble = next;
         if (tab == Screens.SETUP) open(Screens.OVERVIEW);
-        showStatus("Kopple", "Bestätige die Bluetooth-Anfrage, falls Android fragt.", true);
+        showStatus(L.t("Kopple"), L.t("Bestätige die Bluetooth-Anfrage, falls Android fragt."), true);
         new Thread(() -> {
             String problem = null;
             try {
@@ -1272,19 +1267,19 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                 if (current != attempt) return;
                 if (failed == null) {
                     useBluetooth(next);
-                    toast("Gekoppelt");
+                    toast(L.t("Gekoppelt"));
                     return;
                 }
                 release();
-                showStatus("Nicht gekoppelt", failed, false);
+                showStatus(L.t("Nicht gekoppelt"), failed, false);
             });
         }).start();
     }
 
     @Override
     public void unpairBluetooth() {
-        confirm("Kopplung entfernen", "Dieses Handy verbindet sich danach nur noch über das WLAN.",
-                "Entfernen", () -> {
+        confirm(L.t("Kopplung entfernen"), L.t("Dieses Handy verbindet sich danach nur noch über das WLAN."),
+                L.t("Entfernen"), () -> {
                     final PhoneBle current = overBluetooth() ? ble : null;
                     io.execute(() -> {
                         try {
@@ -1297,7 +1292,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                             if (prefs.contains("ssid")) connectWifi();
                             else {
                                 release();
-                                showStatus("Nicht verbunden", "Die Kopplung ist entfernt.", false);
+                                showStatus(L.t("Nicht verbunden"), L.t("Die Kopplung ist entfernt."), false);
                             }
                             open(Screens.SETUP);
                         });
@@ -1314,7 +1309,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
             return;
         }
         final int current = attempt;
-        showStatus("Suche dein Display", "Einen Moment …", true);
+        showStatus(L.t("Suche dein Display"), L.t("Einen Moment …"), true);
         new Thread(() -> {
             Network found = null;
             for (Network n : cm.getAllNetworks()) {
@@ -1350,7 +1345,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
 
     private void request(int current) {
         String ssid = prefs.getString("ssid", DEFAULT_SSID);
-        showStatus("Verbinde", "Mit „" + ssid + "“. Beim ersten Mal fragt Android um Erlaubnis.", true);
+        showStatus(L.t("Verbinde"), L.t("Mit „{0}“. Beim ersten Mal fragt Android um Erlaubnis.", ssid), true);
         NetworkRequest wanted = new NetworkRequest.Builder()
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                 .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -1379,8 +1374,8 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                 ui.post(() -> {
                     if (current != attempt) return;
                     callback = null;   // nach onUnavailable bereits abgemeldet
-                    showStatus("Keine Verbindung",
-                            "Ist das Display eingeschaltet und das WLAN-Passwort richtig?", false);
+                    showStatus(L.t("Keine Verbindung"),
+                            L.t("Ist das Display eingeschaltet und das WLAN-Passwort richtig?"), false);
                 });
             }
         };
@@ -1428,18 +1423,18 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     /** Von Hand oder aus der Benachrichtigung: pruefen und das Laden anbieten. */
     private void checkUpdates(boolean report) {
         if (demo) {
-            if (report) message("Updates", "In der Demo wird nicht nach Updates gesucht.");
+            if (report) message(L.t("Updates"), L.t("In der Demo wird nicht nach Updates gesucht."));
             return;
         }
         final Context app = getApplicationContext();
-        if (report) toast("Suche nach Updates …");
+        if (report) toast(L.t("Suche nach Updates …"));
         new Thread(() -> {
             try {
                 List<Updates.Package> found = Updates.check(app);
                 Updates.prefs(app).edit().putBoolean("available", !found.isEmpty()).apply();
                 ui.post(() -> offer(found));
             } catch (Exception e) {
-                ui.post(() -> message("Updates", String.valueOf(e.getMessage())));
+                ui.post(() -> message(L.t("Updates"), String.valueOf(e.getMessage())));
             }
         }).start();
     }
@@ -1447,31 +1442,30 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     private void offer(List<Updates.Package> found) {
         if (isFinishing() || isDestroyed()) return;
         updateDot.setVisibility(found.isEmpty() ? View.GONE : View.VISIBLE);
-        String app = "App " + Updates.appVersion(this);
+        String app = L.t("App {0}", Updates.appVersion(this));
         boolean appOutdated = false;
         for (Updates.Package item : found) appOutdated |= item.device.equals("app");
         if (found.isEmpty()) {
             boolean known = Updates.prefs(this).contains("display");
-            message("Updates", app + " ist aktuell.\n\n" + (known
-                    ? "Display und Sensor sind auf dem neuesten Stand."
-                    : "Die Versionen deiner Geräte sind noch nicht bekannt. Verbinde dich einmal "
-                    + "mit dem Display und prüfe dann erneut."));
+            message(L.t("Updates"), L.t("{0} ist aktuell.", app) + "\n\n" + (known
+                    ? L.t("Display und Sensor sind auf dem neuesten Stand.")
+                    : L.t("Die Versionen deiner Geräte sind noch nicht bekannt. Verbinde dich einmal mit dem Display und prüfe dann erneut.")));
             return;
         }
-        StringBuilder text = new StringBuilder("Neu verfügbar:\n");
+        StringBuilder text = new StringBuilder(L.t("Neu verfügbar:") + "\n");
         for (Updates.Package item : found) text.append("• ").append(item.label()).append('\n');
-        if (!appOutdated) text.append('\n').append(app).append(" ist aktuell.\n");
-        text.append("\nDie Dateien werden unter „Downloads“ gespeichert.");
-        Sheet sheet = new Sheet(this, "Caravan-Update", text.toString());
-        sheet.primary("Herunterladen", () -> {
+        if (!appOutdated) text.append('\n').append(L.t("{0} ist aktuell.", app)).append('\n');
+        text.append("\n" + L.t("Die Dateien werden unter „Downloads“ gespeichert."));
+        Sheet sheet = new Sheet(this, L.t("Caravan-Update"), text.toString());
+        sheet.primary(L.t("Herunterladen"), () -> {
             sheet.dismiss();
             download(found);
-        }).cancel("Später").show();
+        }).cancel(L.t("Später")).show();
     }
 
     private void download(List<Updates.Package> found) {
         final Context app = getApplicationContext();
-        toast("Lade herunter …");
+        toast(L.t("Lade herunter …"));
         new Thread(() -> {
             try {
                 StringBuilder firmware = new StringBuilder();
@@ -1484,7 +1478,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                 final Uri installer = apk;
                 ui.post(() -> downloaded(firmware.toString(), installer));
             } catch (Exception e) {
-                ui.post(() -> message("Laden fehlgeschlagen", String.valueOf(e.getMessage())));
+                ui.post(() -> message(L.t("Laden fehlgeschlagen"), String.valueOf(e.getMessage())));
             }
         }).start();
     }
@@ -1493,22 +1487,20 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         if (isFinishing() || isDestroyed()) return;
         StringBuilder text = new StringBuilder();
         if (!firmware.isEmpty()) {
-            text.append(firmware).append("\nFirmware: am Display das Funkupdate freigeben, dann in "
-                    + "den Einstellungen die Datei auswählen.");
+            text.append(firmware).append("\n" + L.t("Firmware: am Display das Funkupdate freigeben, dann in den Einstellungen die Datei auswählen."));
         }
         if (apk != null) {
             if (text.length() > 0) text.append("\n\n");
-            text.append("App: Auf „Installieren“ tippen. Beim ersten Mal fragt Android, ob diese "
-                    + "App andere installieren darf.");
+            text.append(L.t("App: Auf „Installieren“ tippen. Beim ersten Mal fragt Android, ob diese App andere installieren darf."));
         }
-        Sheet sheet = new Sheet(this, "Gespeichert unter „Downloads“", text.toString());
+        Sheet sheet = new Sheet(this, L.t("Gespeichert unter „Downloads“"), text.toString());
         if (apk == null) {
-            sheet.primary("OK", sheet::dismiss);
+            sheet.primary(L.t("OK"), sheet::dismiss);
         } else {
-            sheet.primary("Installieren", () -> {
+            sheet.primary(L.t("Installieren"), () -> {
                 sheet.dismiss();
                 install(apk);
-            }).cancel("Später");
+            }).cancel(L.t("Später"));
         }
         sheet.show();
     }
@@ -1520,14 +1512,14 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                     .setDataAndType(apk, Updates.APK_TYPE)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
         } catch (RuntimeException e) {
-            message("Installieren nicht möglich", "Öffne die APK selbst unter „Downloads“.");
+            message(L.t("Installieren nicht möglich"), L.t("Öffne die APK selbst unter „Downloads“."));
         }
     }
 
     private void message(String title, String text) {
         if (isFinishing() || isDestroyed()) return;
         Sheet sheet = new Sheet(this, title, text);
-        sheet.primary("OK", sheet::dismiss).show();
+        sheet.primary(L.t("OK"), sheet::dismiss).show();
     }
 
     @Override
@@ -1555,7 +1547,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     /** Zum Beispiel beim Neustart des Displays nach einem Update. */
     private void lost() {
         release();
-        showStatus("Verbindung verloren", "Neuer Versuch in wenigen Sekunden.", true);
+        showStatus(L.t("Verbindung verloren"), L.t("Neuer Versuch in wenigen Sekunden."), true);
         ui.postDelayed(retry, 8000);
     }
 }

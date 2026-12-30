@@ -60,7 +60,7 @@ final class SettingsPages {
     Screens.Screen build(int topic) {
         generation++;
         screen = new Screens.Screen(a);
-        TextView title = Ui.text(a, TOPICS[topic], 28, R.color.text, true);
+        TextView title = Ui.text(a, L.t(TOPICS[topic]), 28, R.color.text, true);
         title.setAccessibilityHeading(true);
         screen.root.addView(title, Ui.wide(a, 8));
         root = Ui.column(a);
@@ -132,12 +132,12 @@ final class SettingsPages {
             Sheet sheet = new Sheet(a, name, null);
             for (int i = 0; i < options.length; i++) {
                 final int index = i;
-                sheet.row(sheet.body, options[i], i == current ? "Ausgewählt" : null, null, () -> {
+                sheet.row(sheet.body, options[i], i == current ? L.t("Ausgewählt") : null, null, () -> {
                     sheet.dismiss();
                     if (index != current) chosen.accept(index);
                 });
             }
-            sheet.cancel("Abbrechen").show();
+            sheet.cancel(L.t("Abbrechen")).show();
         });
     }
 
@@ -189,7 +189,7 @@ final class SettingsPages {
             v = Double.NaN;
         }
         if (Double.isNaN(v) || v < min || v > max) {
-            input.setError(plain(min) + " bis " + plain(max));
+            input.setError(L.t("{0} bis {1}", plain(min), plain(max)));
             return Double.NaN;
         }
         return v;
@@ -198,7 +198,7 @@ final class SettingsPages {
     private static String plain(double v) {
         if (Double.isNaN(v)) return "";
         if (v == Math.rint(v)) return String.valueOf((long) v);
-        return String.format(Locale.GERMANY, "%.2f", v);
+        return String.format(L.locale(), "%.2f", v);
     }
 
     private static JSONObject json(Object... pairs) {
@@ -218,7 +218,7 @@ final class SettingsPages {
     /** Holt nacheinander alle Pfade und baut dann die Seite. */
     private void load(Consumer<JSONObject[]> render, String... paths) {
         root.removeAllViews();
-        note(root, "Lade …");
+        note(root, L.t("Lade …"));
         fetch(generation, paths, new JSONObject[paths.length], 0, render);
     }
 
@@ -236,7 +236,7 @@ final class SettingsPages {
             if (mine != generation) return;
             root.removeAllViews();
             note(root, problem);
-            button(root, "Erneut versuchen", true, () -> load(render, paths));
+            button(root, L.t("Erneut versuchen"), true, () -> load(render, paths));
         });
     }
 
@@ -273,14 +273,14 @@ final class SettingsPages {
         load(r -> {
             JSONObject config = r[0], dim = r[1];
             Runnable again = () -> build2(this::display);
-            LinearLayout light = section(root, "Helligkeit");
+            LinearLayout light = section(root, L.t("Helligkeit"));
             int brightness = dim.optInt("brightness", config.optInt("brightness", 80));
-            TextView shown = value(light, "Tag", brightness + " %");
+            TextView shown = value(light, L.t("Tag"), brightness + " %");
             SeekBar slider = new SeekBar(a);
             slider.setMin(6);
             slider.setMax(100);
             slider.setProgress(brightness);
-            slider.setContentDescription("Helligkeit");
+            slider.setContentDescription(L.t("Helligkeit"));
             slider.setMinimumHeight(dp(44));
             slider.setProgressTintList(ColorStateList.valueOf(a.getColor(R.color.tint_text)));
             slider.setThumbTintList(ColorStateList.valueOf(a.getColor(R.color.tint_text)));
@@ -298,47 +298,46 @@ final class SettingsPages {
             });
             light.addView(slider, Ui.wide(a, 0));
 
-            LinearLayout night = section(root, "Automatisch abdunkeln");
-            toggle(night, "Nachts abdunkeln", dim.optBoolean("auto"),
-                    on -> put("/api/config/dimming", json("auto", on), "Gespeichert", again));
+            LinearLayout night = section(root, L.t("Automatisch abdunkeln"));
+            toggle(night, L.t("Nachts abdunkeln"), dim.optBoolean("auto"),
+                    on -> put("/api/config/dimming", json("auto", on), L.t("Gespeichert"), again));
             if (dim.optBoolean("auto")) {
                 String[] levels = {"10 %", "20 %", "30 %", "40 %", "50 %", "60 %"};
-                choice(night, "Helligkeit nachts", levels, dim.optInt("night_pct", 20) / 10 - 1,
-                        i -> put("/api/config/dimming", json("night_pct", (i + 1) * 10), "Gespeichert", again));
-                toggle(night, "Nach Sonnenstand", dim.optBoolean("sun"),
-                        on -> put("/api/config/dimming", json("sun", on), "Gespeichert", again));
+                choice(night, L.t("Helligkeit nachts"), levels, dim.optInt("night_pct", 20) / 10 - 1,
+                        i -> put("/api/config/dimming", json("night_pct", (i + 1) * 10), L.t("Gespeichert"), again));
+                toggle(night, L.t("Nach Sonnenstand"), dim.optBoolean("sun"),
+                        on -> put("/api/config/dimming", json("sun", on), L.t("Gespeichert"), again));
                 if (dim.optBoolean("sun")) {
-                    choice(night, "Gegend", PLACES, dim.optInt("place", 1),
-                            i -> put("/api/config/dimming", json("place", i), "Gespeichert", again));
+                    choice(night, L.t("Gegend"), Screens.translated(PLACES), dim.optInt("place", 1),
+                            i -> put("/api/config/dimming", json("place", i), L.t("Gespeichert"), again));
                     String[] offsets = {"0 min", "15 min", "30 min", "45 min", "60 min"};
-                    choice(night, "Versatz zur Dämmerung", offsets, dim.optInt("offset_min") / 15,
-                            i -> put("/api/config/dimming", json("offset_min", i * 15), "Gespeichert", again));
+                    choice(night, L.t("Versatz zur Dämmerung"), offsets, dim.optInt("offset_min") / 15,
+                            i -> put("/api/config/dimming", json("offset_min", i * 15), L.t("Gespeichert"), again));
                 } else {
                     String[] times = new String[48];
                     for (int i = 0; i < 48; i++) {
-                        times[i] = String.format(Locale.GERMANY, "%02d:%02d Uhr", i / 2, i % 2 * 30);
+                        times[i] = L.t("{0} Uhr", String.format(L.locale(), "%02d:%02d", i / 2, i % 2 * 30));
                     }
-                    choice(night, "Beginn", times, dim.optInt("start_min") / 30,
-                            i -> put("/api/config/dimming", json("start_min", i * 30), "Gespeichert", again));
-                    choice(night, "Ende", times, dim.optInt("end_min") / 30,
-                            i -> put("/api/config/dimming", json("end_min", i * 30), "Gespeichert", again));
+                    choice(night, L.t("Beginn"), times, dim.optInt("start_min") / 30,
+                            i -> put("/api/config/dimming", json("start_min", i * 30), L.t("Gespeichert"), again));
+                    choice(night, L.t("Ende"), times, dim.optInt("end_min") / 30,
+                            i -> put("/api/config/dimming", json("end_min", i * 30), L.t("Gespeichert"), again));
                 }
             }
 
-            LinearLayout names = section(root, "Sprache und Namen");
-            choice(names, "Sprache am Display", new String[]{"Deutsch", "English", "Nederlands"},
+            LinearLayout names = section(root, L.t("Sprache und Namen"));
+            choice(names, L.t("Sprache am Display"), new String[]{"Deutsch", "English", "Nederlands"},
                     config.optInt("lang"), i -> restart("/api/config/language", i, () -> { }));
-            choice(names, "Zweiter Temperaturfühler heißt", new String[]{"Innen 2", "Vorzelt"},
+            choice(names, L.t("Zweiter Temperaturfühler heißt"), new String[]{L.t("Innen 2"), L.t("Vorzelt")},
                     config.optInt("awning_label"),
                     i -> restart("/api/config/awning_label", i, () -> host.awningName(i)));
-            note(names, "Beides startet das Display neu.");
+            note(names, L.t("Beides startet das Display neu."));
         }, "/api/config", "/api/config/dimming");
     }
 
     private void restart(String path, int value, Runnable after) {
-        host.confirm("Display neu starten", "Das Display übernimmt die Änderung und startet neu. "
-                        + "Die App verbindet sich danach von selbst wieder.", "Ändern und neu starten",
-                () -> put(path, json("value", value), "Das Display startet neu", after));
+        host.confirm(L.t("Display neu starten"), L.t("Das Display übernimmt die Änderung und startet neu. Die App verbindet sich danach von selbst wieder."), L.t("Ändern und neu starten"),
+                () -> put(path, json("value", value), L.t("Das Display startet neu"), after));
     }
 
     /** Baut dieselbe Seite neu auf, damit sie die gespeicherten Werte zeigt. */
@@ -354,27 +353,27 @@ final class SettingsPages {
             JSONObject config = r[0], altitude = r[1];
             Runnable again = () -> build2(this::sensors);
 
-            LinearLayout inner = section(root, "Innen 1 mit dem Fühler am Display");
+            LinearLayout inner = section(root, L.t("Innen 1 mit dem Fühler am Display"));
             int mode = config.optInt("inside_mode");
-            choice(inner, "Quelle für Innen 1", new String[]{"Nur Sensor-Box", "Mittelwert beider",
-                    "Nur Display-Fühler"}, mode, i -> put("/api/config/inside", json("mode", i), "Gespeichert", again));
+            choice(inner, L.t("Quelle für Innen 1"), new String[]{L.t("Nur Sensor-Box"), L.t("Mittelwert beider"),
+                    L.t("Nur Display-Fühler")}, mode, i -> put("/api/config/inside", json("mode", i), L.t("Gespeichert"), again));
             TextView state = note(inner, "");
             screen.update = t -> {
                 JSONObject c = t == null ? null : t.optJSONObject("climate");
-                if (mode == 0) state.setText("Der Fühler am Display wird nicht gelesen.");
-                else if (c == null) state.setText("Warte auf das Display …");
+                if (mode == 0) state.setText(L.t("Der Fühler am Display wird nicht gelesen."));
+                else if (c == null) state.setText(L.t("Warte auf das Display …"));
                 else if (!c.optBoolean("display_ok")) {
-                    state.setText("Kein Fühler am Display gefunden: Kabel, Anschluss und Adresse 0x76 oder 0x77 prüfen.");
+                    state.setText(L.t("Kein Fühler am Display gefunden: Kabel, Anschluss und Adresse 0x76 oder 0x77 prüfen."));
                 } else {
-                    state.setText((c.optInt("display_type") == 2 ? "BME280" : "BMP280 ohne Luftfeuchte") + " · "
+                    state.setText((c.optInt("display_type") == 2 ? L.t("BME280") : L.t("BMP280 ohne Luftfeuchte")) + " · "
                             + Screens.fmt(c.optDouble("inside_display"), 1, "°C"));
                 }
             };
 
-            LinearLayout modules = section(root, "Module");
+            LinearLayout modules = section(root, L.t("Module"));
             String second = host.awningName();
-            String[] labels = {"Innen 1", "Außentemperatur", second, "Frischwassertank", "Wasserwaage",
-                    "JBD-BMS", "Victron", "Landstrom", "Gaswaage"};
+            String[] labels = {L.t("Innen 1"), L.t("Außentemperatur"), second, L.t("Frischwassertank"), L.t("Wasserwaage"),
+                    L.t("JBD-BMS"), L.t("Victron"), L.t("Landstrom"), L.t("Gaswaage")};
             int[] mask = {config.optInt("modules_mask", 511)};
             for (int i = 0; i < labels.length; i++) {
                 final int bit = MODULE_BITS[i];
@@ -384,23 +383,23 @@ final class SettingsPages {
                 });
             }
 
-            LinearLayout height = section(root, "Höhe über dem Meer");
-            EditText meters = number(height, "Meter",
+            LinearLayout height = section(root, L.t("Höhe über dem Meer"));
+            EditText meters = number(height, L.t("Meter"),
                     altitude.isNull("meters") ? "" : String.valueOf(altitude.optInt("meters")));
-            note(height, "Damit rechnet das Display den Luftdruck auf Meereshöhe um. Leer löscht die Höhe.");
-            button(height, "Höhe speichern", true, () -> {
+            note(height, L.t("Damit rechnet das Display den Luftdruck auf Meereshöhe um. Leer löscht die Höhe."));
+            button(height, L.t("Höhe speichern"), true, () -> {
                 if (meters.getText().toString().trim().isEmpty()) {
-                    put("/api/config/altitude", json("meters", null), "Höhe gelöscht", again);
+                    put("/api/config/altitude", json("meters", null), L.t("Höhe gelöscht"), again);
                     return;
                 }
                 double v = read(meters, -400, 5000);
-                if (!Double.isNaN(v)) put("/api/config/altitude", json("meters", (int) Math.round(v)), "Gespeichert", again);
+                if (!Double.isNaN(v)) put("/api/config/altitude", json("meters", (int) Math.round(v)), L.t("Gespeichert"), again);
             });
 
-            LinearLayout demo = section(root, "Test");
-            toggle(demo, "Demo-Daten", config.optBoolean("demo"),
-                    on -> put("/api/config/demo", json("enabled", on), "Gespeichert", null));
-            note(demo, "Testwerte statt Messwerten; das BMS bleibt echt.");
+            LinearLayout demo = section(root, L.t("Test"));
+            toggle(demo, L.t("Demo-Daten"), config.optBoolean("demo"),
+                    on -> put("/api/config/demo", json("enabled", on), L.t("Gespeichert"), null));
+            note(demo, L.t("Testwerte statt Messwerten; das BMS bleibt echt."));
         }, "/api/config", "/api/config/altitude");
     }
 
@@ -416,61 +415,61 @@ final class SettingsPages {
             Runnable again = () -> build2(this::gas);
             String source = g.optString("source", config.optString("gas_source", "off"));
 
-            LinearLayout pick = section(root, "Messung");
+            LinearLayout pick = section(root, L.t("Messung"));
             int current = 0;
             for (int i = 0; i < SOURCES.length; i++) if (SOURCES[i].equals(source)) current = i;
-            choice(pick, "Quelle", new String[]{"Aus", "Waage", "Mopeka (Funk)", "Senso4s (Funk)"}, current,
+            choice(pick, L.t("Quelle"), new String[]{L.t("Aus"), L.t("Waage"), L.t("Mopeka (Funk)"), L.t("Senso4s (Funk)")}, current,
                     i -> host.api("PUT", "/api/gas/source", json("source", SOURCES[i]),
                             ok -> again.run(), problem -> {
-                                host.toast("Gespeichert, die Sensor-Box übernimmt es beim Verbinden.");
+                                host.toast(L.t("Gespeichert, die Sensor-Box übernimmt es beim Verbinden."));
                                 again.run();
                             }));
             if (source.equals("mopeka") || source.equals("senso4s")) {
-                choice(pick, "Gelesen von", new String[]{"Sensor-Box", "Display"},
+                choice(pick, L.t("Gelesen von"), new String[]{L.t("Sensor-Box"), L.t("Display")},
                         "display".equals(g.optString("reader")) ? 1 : 0,
                         i -> put("/api/gas/reader", json("reader", i == 1 ? "display" : "sensorbox"),
-                                "Gespeichert", again));
+                                L.t("Gespeichert"), again));
             }
-            TextView now = value(pick, "Aktuell", "–");
+            TextView now = value(pick, L.t("Aktuell"), "–");
             if (source.equals("hx711")) scale(again);
             else if (source.equals("mopeka")) mopeka(g.optJSONObject("mopeka"), now, again);
             else if (source.equals("senso4s")) senso(g.optJSONObject("senso4s"), now);
-            else screen.update = x -> now.setText("aus");
+            else screen.update = x -> now.setText(L.t("aus"));
             if (source.equals("hx711")) screen.update = x -> now.setText(gasNow(x));
         }, "/api/config", "/api/telemetry");
     }
 
     private static String gasNow(JSONObject t) {
         JSONObject g = t == null ? null : t.optJSONObject("gas");
-        if (g == null || !g.optBoolean("kg_known")) return "kein Messwert";
+        if (g == null || !g.optBoolean("kg_known")) return L.t("kein Messwert");
         return Screens.fmt(g.optDouble("kg"), 1, "kg") + " · " + Screens.fmt(g.optDouble("percent"), 0, "%");
     }
 
     private void scale(Runnable again) {
-        LinearLayout card = section(root, "Waage");
-        button(card, "Waage leeren (Tara)", false, () -> host.confirm("Tara setzen",
-                "Die Flasche muss von der Waage genommen sein.", "Tara setzen",
-                () -> send("POST", "/api/gas/tare", null, "Tara gesetzt", null)));
-        EditText tare = number(card, "Leergewicht der Flasche (kg)", "");
+        LinearLayout card = section(root, L.t("Waage"));
+        button(card, L.t("Waage leeren (Tara)"), false, () -> host.confirm(L.t("Tara setzen"),
+                L.t("Die Flasche muss von der Waage genommen sein."), L.t("Tara setzen"),
+                () -> send("POST", "/api/gas/tare", null, L.t("Tara gesetzt"), null)));
+        EditText tare = number(card, L.t("Leergewicht der Flasche (kg)"), "");
         int[] size = {11};
         TextView[] picked = new TextView[1];
-        picked[0] = Ui.button(a, "Flaschengröße: 11 kg", false, v -> {
+        picked[0] = Ui.button(a, L.t("Flaschengröße: 11 kg"), false, v -> {
             size[0] = size[0] == 11 ? 5 : 11;
-            picked[0].setText("Flaschengröße: " + size[0] + " kg");
+            picked[0].setText(L.t("Flaschengröße: {0} kg", size[0]));
         });
         card.addView(picked[0], Ui.wide(a, 4));
-        button(card, "Gasflasche speichern", true, () -> {
+        button(card, L.t("Gasflasche speichern"), true, () -> {
             double kg = read(tare, 0.1, 60);
             if (!Double.isNaN(kg)) {
-                put("/api/gas/bottle", json("tare_kg", kg, "capacity_kg", size[0]), "Gespeichert", again);
+                put("/api/gas/bottle", json("tare_kg", kg, "capacity_kg", size[0]), L.t("Gespeichert"), again);
             }
         });
     }
 
     private void mopeka(JSONObject m, TextView now, Runnable again) {
-        LinearLayout card = section(root, "Mopeka");
-        TextView height = value(card, "Füllhöhe", "–"), temp = value(card, "Temperatur", "–"),
-                battery = value(card, "Sensorbatterie", "–"), quality = value(card, "Qualität", "–");
+        LinearLayout card = section(root, L.t("Mopeka"));
+        TextView height = value(card, L.t("Füllhöhe"), "–"), temp = value(card, L.t("Temperatur"), "–"),
+                battery = value(card, L.t("Sensorbatterie"), "–"), quality = value(card, L.t("Qualität"), "–");
         screen.update = t -> {
             now.setText(gasNow(t));
             JSONObject g = t == null ? null : t.optJSONObject("gas");
@@ -478,60 +477,59 @@ final class SettingsPages {
             if (x == null) return;
             boolean seen = x.optBoolean("seen");
             height.setText(x.optBoolean("valid") ? Screens.fmt(x.optDouble("height_mm"), 0, "mm")
-                    : !x.optBoolean("paired") ? "kein Sensor gewählt" : seen ? "keine gültige Messung" : "noch kein Paket");
+                    : !x.optBoolean("paired") ? L.t("kein Sensor gewählt") : seen ? L.t("keine gültige Messung") : L.t("noch kein Paket"));
             temp.setText(seen ? x.optInt("temp_c") + " °C" : "–");
             battery.setText(seen ? Screens.fmt(x.optDouble("battery_v"), 2, "V") : "–");
-            quality.setText(seen ? x.optInt("quality") + " von 3" : "–");
+            quality.setText(seen ? L.t("{0} von 3", x.optInt("quality")) : "–");
         };
         if (m == null) {
-            note(card, "Die Werte erscheinen, sobald Sensor-Box oder Display einen Bericht geliefert haben. "
-                    + "Den Sensor wählst du unter Verbindungen.");
+            note(card, L.t("Die Werte erscheinen, sobald Sensor-Box oder Display einen Bericht geliefert haben. Den Sensor wählst du unter Verbindungen."));
             return;
         }
-        EditText fill = number(card, "Füllgewicht (kg)", m.optDouble("fill_kg") > 0 ? plain(m.optDouble("fill_kg")) : "");
-        EditText empty = number(card, "Höhe leer (mm)", plain((double) Math.round(m.optDouble("empty_mm", 0))));
-        EditText full = number(card, "Höhe voll (mm)", plain((double) Math.round(m.optDouble("full_mm", 0))));
+        EditText fill = number(card, L.t("Füllgewicht (kg)"), m.optDouble("fill_kg") > 0 ? plain(m.optDouble("fill_kg")) : "");
+        EditText empty = number(card, L.t("Höhe leer (mm)"), plain((double) Math.round(m.optDouble("empty_mm", 0))));
+        EditText full = number(card, L.t("Höhe voll (mm)"), plain((double) Math.round(m.optDouble("full_mm", 0))));
         JSONArray profiles = m.optJSONArray("profiles");
         for (int kg : new int[]{5, 11}) {
-            button(card, "Werte für " + kg + "-kg-Flasche eintragen", false, () -> {
+            button(card, L.t("Werte für {0}-kg-Flasche eintragen", kg), false, () -> {
                 fill.setText(String.valueOf(kg));
                 for (int i = 0; profiles != null && i < profiles.length(); i++) {
                     JSONObject p = profiles.optJSONObject(i);
                     if (p == null || p.optInt("kg") != kg) continue;
                     empty.setText(String.valueOf(Math.round(p.optDouble("empty_mm"))));
                     full.setText(String.valueOf(Math.round(p.optDouble("full_mm"))));
-                    host.toast(p.optBoolean("learned") ? "Gemerkte Werte, mit Speichern übernehmen"
-                            : "Grobe Startwerte, mit Leer und Voll nachstellen");
+                    host.toast(p.optBoolean("learned") ? L.t("Gemerkte Werte, mit Speichern übernehmen")
+                            : L.t("Grobe Startwerte, mit Leer und Voll nachstellen"));
                 }
             });
         }
-        button(card, "Jetzt als LEER merken", false, () -> mark("empty", again));
-        button(card, "Jetzt als VOLL merken", false, () -> mark("full", again));
-        button(card, "Speichern", true, () -> {
+        button(card, L.t("Jetzt als LEER merken"), false, () -> mark("empty", again));
+        button(card, L.t("Jetzt als VOLL merken"), false, () -> mark("full", again));
+        button(card, L.t("Speichern"), true, () -> {
             double f = read(fill, 0.5, 60), e = read(empty, 0, 2000), v = read(full, 0, 2000);
             if (Double.isNaN(f) || Double.isNaN(e) || Double.isNaN(v)) return;
             if (!(e == 0 && v == 0) && v <= e + 1) {
-                full.setError("Voll muss höher als leer liegen");
+                full.setError(L.t("Voll muss höher als leer liegen"));
                 return;
             }
-            put("/api/gas/mopeka", json("fill_kg", f, "empty_mm", e, "full_mm", v), "Gespeichert", again);
+            put("/api/gas/mopeka", json("fill_kg", f, "empty_mm", e, "full_mm", v), L.t("Gespeichert"), again);
         });
     }
 
     private void mark(String point, Runnable again) {
-        host.confirm(point.equals("empty") ? "Als leer merken" : "Als voll merken",
-                "Die aktuelle Füllhöhe wird übernommen.", "Merken",
-                () -> send("POST", "/api/gas/mark", json("point", point), "Höhe gespeichert", again));
+        host.confirm(point.equals("empty") ? L.t("Als leer merken") : L.t("Als voll merken"),
+                L.t("Die aktuelle Füllhöhe wird übernommen."), L.t("Merken"),
+                () -> send("POST", "/api/gas/mark", json("point", point), L.t("Höhe gespeichert"), again));
     }
 
     private static String sensorState(String status) {
         switch (status) {
-            case "ok": return "in Ordnung";
-            case "not_ready": return "Nullabgleich fehlt";
-            case "battery_empty": return "Batterie leer";
-            case "setup_error": return "Einrichtungsfehler";
-            case "startup": return "startet";
-            default: return "unbekannt";
+            case "ok": return L.t("in Ordnung");
+            case "not_ready": return L.t("Nullabgleich fehlt");
+            case "battery_empty": return L.t("Batterie leer");
+            case "setup_error": return L.t("Einrichtungsfehler");
+            case "startup": return L.t("startet");
+            default: return L.t("unbekannt");
         }
     }
 
@@ -542,9 +540,9 @@ final class SettingsPages {
             "Fehlgeschlagen"};
 
     private void senso(JSONObject s, TextView now) {
-        LinearLayout card = section(root, "Senso4s");
-        TextView level = value(card, "Füllstand", "–"), battery = value(card, "Sensorbatterie", "–"),
-                state = value(card, "Zustand", "–"), warn = value(card, "Warnung", "–");
+        LinearLayout card = section(root, L.t("Senso4s"));
+        TextView level = value(card, L.t("Füllstand"), "–"), battery = value(card, L.t("Sensorbatterie"), "–"),
+                state = value(card, L.t("Zustand"), "–"), warn = value(card, L.t("Warnung"), "–");
         TextView result = note(card, "");
         int[] seen = {-1};
         screen.update = t -> {
@@ -554,48 +552,48 @@ final class SettingsPages {
             if (x == null) return;
             boolean heard = x.optBoolean("seen");
             level.setText(x.optBoolean("valid") ? Screens.fmt(g.optDouble("percent"), 0, "%")
-                    : !x.optBoolean("paired") ? "kein Sensor gewählt" : heard ? "keine gültige Messung" : "noch nicht abgefragt");
+                    : !x.optBoolean("paired") ? L.t("kein Sensor gewählt") : heard ? L.t("keine gültige Messung") : L.t("noch nicht abgefragt"));
             int pct = x.optInt("battery_pct", -1);
             battery.setText(heard && pct >= 0 ? pct + " %" : "–");
             state.setText(heard ? sensorState(x.optString("status")) : "–");
             int w = x.optInt("warn");
-            String text = ((w & 1) != 0 ? "Temperatur " : "") + ((w & 2) != 0 ? "Neigung " : "")
-                    + ((w & 4) != 0 ? "Bewegung" : "");
-            warn.setText(!heard ? "–" : text.isEmpty() ? "keine" : text.trim());
+            String text = ((w & 1) != 0 ? L.t("Temperatur") + " " : "") + ((w & 2) != 0 ? L.t("Neigung") + " " : "")
+                    + ((w & 4) != 0 ? L.t("Bewegung") : "");
+            warn.setText(!heard ? "–" : text.isEmpty() ? L.t("keine") : text.trim());
             JSONObject op = x.optJSONObject("op");
             if (op != null) {
                 if (seen[0] >= 0 && op.optInt("seq") != seen[0] && !op.optBoolean("busy")) {
                     int code = op.optInt("code");
-                    result.setText(code > 0 && code < RESULTS.length ? RESULTS[code] : "");
+                    result.setText(code > 0 && code < RESULTS.length ? L.t(RESULTS[code]) : "");
                 }
                 seen[0] = op.optInt("seq");
             }
         };
         boolean known = s != null && s.optBoolean("config_known");
-        EditText empty = number(card, "Leergewicht der Flasche (kg)", known ? plain(s.optDouble("empty_kg")) : "");
-        EditText capacity = number(card, "Gasmenge (kg)", known ? plain(s.optDouble("capacity_kg")) : "");
-        String[] uses = {"BBQ", "Camping", "Caravanning", "Heizung", "Haushalt"};
+        EditText empty = number(card, L.t("Leergewicht der Flasche (kg)"), known ? plain(s.optDouble("empty_kg")) : "");
+        EditText capacity = number(card, L.t("Gasmenge (kg)"), known ? plain(s.optDouble("capacity_kg")) : "");
+        String[] uses = {"BBQ", L.t("Camping"), L.t("Caravanning"), L.t("Heizung"), L.t("Haushalt")};
         int[] usage = {s == null || s.optInt("usage") < 1 ? 2 : s.optInt("usage")};
         TextView[] picked = new TextView[1];
-        picked[0] = Ui.button(a, "Nutzung: " + uses[Math.min(usage[0], 5) - 1], false, v -> {
+        picked[0] = Ui.button(a, L.t("Nutzung: {0}", L.t(uses[Math.min(usage[0], 5) - 1])), false, v -> {
             usage[0] = usage[0] % 5 + 1;
             // Caravanning kann nur der Senso4s Plus.
             if (usage[0] == 3 && s != null && s.optBoolean("seen") && !s.optBoolean("plus")) usage[0] = 4;
-            picked[0].setText("Nutzung: " + uses[usage[0] - 1]);
+            picked[0].setText(L.t("Nutzung: {0}", L.t(uses[usage[0] - 1])));
         });
         card.addView(picked[0], Ui.wide(a, 4));
-        button(card, "Vom Sensor lesen", false, () -> action(json("action", "read")));
-        button(card, "Auf Sensor schreiben", true, () -> {
+        button(card, L.t("Vom Sensor lesen"), false, () -> action(json("action", "read")));
+        button(card, L.t("Auf Sensor schreiben"), true, () -> {
             double e = read(empty, 3, 45), c = read(capacity, 0.5, 30);
             if (Double.isNaN(e) || Double.isNaN(c)) return;
             action(json("action", "write", "empty_kg", e, "capacity_kg", c, "usage", usage[0]));
         });
-        button(card, "Nullabgleich", false, () -> host.confirm("Nullabgleich",
-                "Ist die Flasche von der Waage genommen?", "Abgleichen", () -> action(json("action", "zero"))));
+        button(card, L.t("Nullabgleich"), false, () -> host.confirm(L.t("Nullabgleich"),
+                L.t("Ist die Flasche von der Waage genommen?"), L.t("Abgleichen"), () -> action(json("action", "zero"))));
     }
 
     private void action(JSONObject body) {
-        put("/api/gas/senso4s", body, "Wird an den Sensor gesendet …", null);
+        put("/api/gas/senso4s", body, L.t("Wird an den Sensor gesendet …"), null);
     }
 
     // ---------------------------------------------------------- Wasser und Waage
@@ -604,47 +602,47 @@ final class SettingsPages {
         load(r -> {
             JSONObject c = r[0];
             Runnable again = () -> build2(this::water);
-            LinearLayout tank = section(root, "Frischwassertank");
-            TextView distance = value(tank, "Gemessener Abstand", "–");
+            LinearLayout tank = section(root, L.t("Frischwassertank"));
+            TextView distance = value(tank, L.t("Gemessener Abstand"), "–");
             double[] last = {Double.NaN};
             screen.update = t -> {
                 last[0] = Screens.num(t, "water", "distance_mm");
                 distance.setText(last[0] > 0 ? Screens.fmt(last[0], 0, "mm") : "–");
             };
-            EditText empty = number(tank, "Abstand bei leerem Tank (mm)",
+            EditText empty = number(tank, L.t("Abstand bei leerem Tank (mm)"),
                     String.valueOf(Math.round(c.optDouble("tank_empty_mm", 0))));
-            button(tank, "Aktuellen Abstand als leer eintragen", false, () -> take(empty, last[0]));
-            EditText full = number(tank, "Abstand bei vollem Tank (mm)",
+            button(tank, L.t("Aktuellen Abstand als leer eintragen"), false, () -> take(empty, last[0]));
+            EditText full = number(tank, L.t("Abstand bei vollem Tank (mm)"),
                     String.valueOf(Math.round(c.optDouble("tank_full_mm", 0))));
-            button(tank, "Aktuellen Abstand als voll eintragen", false, () -> take(full, last[0]));
-            EditText capacity = number(tank, "Tankvolumen (Liter)",
+            button(tank, L.t("Aktuellen Abstand als voll eintragen"), false, () -> take(full, last[0]));
+            EditText capacity = number(tank, L.t("Tankvolumen (Liter)"),
                     String.valueOf(Math.round(c.optDouble("tank_capacity_l", 120))));
-            button(tank, "Tank speichern", true, () -> {
+            button(tank, L.t("Tank speichern"), true, () -> {
                 double e = read(empty, 1, 5000), f = read(full, 1, 5000), l = read(capacity, 5, 1000);
                 if (Double.isNaN(e) || Double.isNaN(f) || Double.isNaN(l)) return;
                 put("/api/config/calibration", json("tank", json("emptyMm", e, "fullMm", f, "capacityL", l)),
-                        "Gespeichert", again);
+                        L.t("Gespeichert"), again);
             });
 
-            LinearLayout level = section(root, "Fahrzeugmaße für die Wasserwaage");
-            EditText width = number(level, "Spurweite (mm)",
+            LinearLayout level = section(root, L.t("Fahrzeugmaße für die Wasserwaage"));
+            EditText width = number(level, L.t("Spurweite (mm)"),
                     String.valueOf(Math.round(c.optDouble("vehicle_width_mm", 2300))));
-            EditText length = number(level, "Achse bis Stützrad (mm)",
+            EditText length = number(level, L.t("Achse bis Stützrad (mm)"),
                     String.valueOf(Math.round(c.optDouble("vehicle_length_mm", 7600))));
-            button(level, "Maße speichern", true, () -> {
+            button(level, L.t("Maße speichern"), true, () -> {
                 double w = read(width, 1000, 4000), l = read(length, 1000, 20000);
                 if (Double.isNaN(w) || Double.isNaN(l)) return;
-                put("/api/config/calibration", json("level", json("widthMm", w, "lengthMm", l)), "Gespeichert", again);
+                put("/api/config/calibration", json("level", json("widthMm", w, "lengthMm", l)), L.t("Gespeichert"), again);
             });
-            button(level, "Aktuelle Position als Nullpunkt", false, () -> host.confirm("Nullpunkt setzen",
-                    "Die aktuelle Lage des Wagens wird als waagerecht gespeichert.", "Speichern",
-                    () -> send("POST", "/api/level/zero", null, "Nullpunkt gespeichert", null)));
+            button(level, L.t("Aktuelle Position als Nullpunkt"), false, () -> host.confirm(L.t("Nullpunkt setzen"),
+                    L.t("Die aktuelle Lage des Wagens wird als waagerecht gespeichert."), L.t("Speichern"),
+                    () -> send("POST", "/api/level/zero", null, L.t("Nullpunkt gespeichert"), null)));
         }, "/api/config");
     }
 
     private void take(EditText into, double distance) {
         if (distance > 0) into.setText(String.valueOf(Math.round(distance)));
-        else host.toast("Kein Abstand gemessen");
+        else host.toast(L.t("Kein Abstand gemessen"));
     }
 
     // ------------------------------------------------------- Batterie und Strom
@@ -653,43 +651,43 @@ final class SettingsPages {
         load(r -> {
             JSONObject c = r[0];
             Runnable again = () -> build2(this::power);
-            LinearLayout battery = section(root, "Batterie");
-            EditText ah = number(battery, "Nennkapazität (Ah), falls das BMS keine liefert",
+            LinearLayout battery = section(root, L.t("Batterie"));
+            EditText ah = number(battery, L.t("Nennkapazität (Ah), falls das BMS keine liefert"),
                     String.valueOf(Math.round(c.optDouble("battery_capacity_ah", 100))));
-            EditText reserve = number(battery, "Reserve (%), bei der die Restlaufzeit endet",
+            EditText reserve = number(battery, L.t("Reserve (%), bei der die Restlaufzeit endet"),
                     String.valueOf(c.optInt("battery_reserve_pct", 20)));
-            button(battery, "Speichern", true, () -> {
+            button(battery, L.t("Speichern"), true, () -> {
                 double x = read(ah, 1, 2000), y = read(reserve, 0, 80);
                 if (Double.isNaN(x) || Double.isNaN(y)) return;
-                put("/api/config/battery", json("capacity_ah", x, "reserve_pct", (int) y), "Gespeichert", again);
+                put("/api/config/battery", json("capacity_ah", x, "reserve_pct", (int) y), L.t("Gespeichert"), again);
             });
 
-            LinearLayout price = section(root, "Strompreis");
-            EditText euro = number(price, "Euro je kWh", plain(c.optDouble("energy_price", 0)));
-            button(price, "Speichern", true, () -> {
+            LinearLayout price = section(root, L.t("Strompreis"));
+            EditText euro = number(price, L.t("Euro je kWh"), plain(c.optDouble("energy_price", 0)));
+            button(price, L.t("Speichern"), true, () -> {
                 double x = read(euro, 0, 10);
-                if (!Double.isNaN(x)) put("/api/config/energy", json("price", x), "Gespeichert", again);
+                if (!Double.isNaN(x)) put("/api/config/energy", json("price", x), L.t("Gespeichert"), again);
             });
 
-            LinearLayout shelly = section(root, "Landstrom (Shelly)");
-            TextView status = value(shelly, "Status", "–");
+            LinearLayout shelly = section(root, L.t("Landstrom (Shelly)"));
+            TextView status = value(shelly, L.t("Status"), "–");
             screen.update = t -> {
                 JSONObject s = t == null ? null : t.optJSONObject("shore");
                 if (s == null) return;
                 status.setText(s.optBoolean("online") ? Screens.fmt(s.optDouble("power"), 0, "W")
-                        : s.optBoolean("configured") ? "nicht erreichbar" : "kein Gerät");
+                        : s.optBoolean("configured") ? L.t("nicht erreichbar") : L.t("kein Gerät"));
             };
-            EditText address = field(shelly, "Adresse des Shelly", c.optString("shelly_host"),
+            EditText address = field(shelly, L.t("Adresse des Shelly"), c.optString("shelly_host"),
                     InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-            button(shelly, "Automatisch suchen", false, () -> {
-                host.toast("Suche läuft …");
+            button(shelly, L.t("Automatisch suchen"), false, () -> {
+                host.toast(L.t("Suche läuft …"));
                 send("POST", "/api/shelly/detect", null, null, () -> await("/api/shelly/detect", 0, found -> {
-                    host.toast(found.optBoolean("found") ? "Gefunden: " + found.optString("host") : "Kein Shelly gefunden");
+                    host.toast(found.optBoolean("found") ? L.t("Gefunden: {0}", found.optString("host")) : L.t("Kein Shelly gefunden"));
                     if (found.optBoolean("found")) again.run();
                 }));
             });
-            button(shelly, "Adresse speichern", true, () -> put("/api/config/shelly",
-                    json("host", address.getText().toString().trim()), "Gespeichert", again));
+            button(shelly, L.t("Adresse speichern"), true, () -> put("/api/config/shelly",
+                    json("host", address.getText().toString().trim()), L.t("Gespeichert"), again));
         }, "/api/config");
     }
 
@@ -704,63 +702,63 @@ final class SettingsPages {
             JSONObject config = r[0], network = r[1], found = r[2], ap = r[3];
             Runnable again = () -> build2(this::links);
 
-            LinearLayout box = section(root, "Sensor-Box");
-            value(box, "Gewählt", config.optString("sensor_mac").isEmpty() ? "keine" : config.optString("sensor_mac"));
+            LinearLayout box = section(root, L.t("Sensor-Box"));
+            value(box, L.t("Gewählt"), config.optString("sensor_mac").isEmpty() ? L.t("keine") : config.optString("sensor_mac"));
             LinearLayout boxes = Ui.column(a);
-            button(box, "Sensor-Box suchen", false, () -> {
-                list(boxes, "Suche läuft …");
+            button(box, L.t("Sensor-Box suchen"), false, () -> {
+                list(boxes, L.t("Suche läuft …"));
                 send("POST", "/api/ble/scan", null, null, () -> await("/api/ble/scan", 0, answer -> {
                     boxes.removeAllViews();
                     JSONArray devices = answer.optJSONArray("devices");
                     for (int i = 0; devices != null && i < devices.length(); i++) {
                         JSONObject d = devices.optJSONObject(i);
                         String mac = d.optString("mac");
-                        link(boxes, name(d), mac + (d.optBoolean("active") ? " · gekoppelt" : ""),
-                                () -> put("/api/ble/select", json("mac", mac), "Gekoppelt", again));
+                        link(boxes, name(d), mac + (d.optBoolean("active") ? " " + L.t("· gekoppelt") : ""),
+                                () -> put("/api/ble/select", json("mac", mac), L.t("Gekoppelt"), again));
                     }
-                    if (boxes.getChildCount() == 0) list(boxes, "Keine Sensor-Box gefunden.");
+                    if (boxes.getChildCount() == 0) list(boxes, L.t("Keine Sensor-Box gefunden."));
                 }));
             });
             box.addView(boxes);
 
-            LinearLayout gear = section(root, "Zubehör");
+            LinearLayout gear = section(root, L.t("Zubehör"));
             for (int i = 0; i < ROLES.length; i++) {
                 final int role = ROLES[i];
                 String selected = found.optString(SELECTED[i]);
                 LinearLayout results = Ui.column(a);
-                link(gear, ROLE_NAMES[i], selected.isEmpty() ? "Nicht gewählt, antippen zum Suchen" : selected, () -> {
-                    list(results, "Suche läuft …");
+                link(gear, L.t(ROLE_NAMES[i]), selected.isEmpty() ? L.t("Nicht gewählt, antippen zum Suchen") : selected, () -> {
+                    list(results, L.t("Suche läuft …"));
                     send("POST", "/api/device/scan", json("role", role), null,
                             () -> await("/api/device/scan", 0, answer -> devices(results, answer, role, again)));
                 });
                 gear.addView(results);
                 if (!selected.isEmpty()) {
-                    button(gear, ROLE_NAMES[i] + " entfernen", false, () -> host.confirm("Zuordnung entfernen",
-                            ROLE_NAMES[selectedIndex(role)] + " wird nicht mehr abgefragt.", "Entfernen",
-                            () -> put("/api/device/clear", json("role", role), "Entfernt", again)));
+                    button(gear, L.t("{0} entfernen", L.t(ROLE_NAMES[i])), false, () -> host.confirm(L.t("Zuordnung entfernen"),
+                            L.t("{0} wird nicht mehr abgefragt.", L.t(ROLE_NAMES[selectedIndex(role)])), L.t("Entfernen"),
+                            () -> put("/api/device/clear", json("role", role), L.t("Entfernt"), again)));
                 }
             }
 
-            LinearLayout victron = section(root, "Victron");
-            choice(victron, "Datenquelle", new String[]{"Auto", "VE.Direct", "Bluetooth"}, config.optInt("victron_prio"),
-                    i -> put("/api/config/victron_prio", json("prio", i), "Gespeichert", again));
-            EditText key = field(victron, "Schlüssel (32 Zeichen)", "", InputType.TYPE_CLASS_TEXT
+            LinearLayout victron = section(root, L.t("Victron"));
+            choice(victron, L.t("Datenquelle"), new String[]{L.t("Auto"), L.t("VE.Direct"), L.t("Bluetooth")}, config.optInt("victron_prio"),
+                    i -> put("/api/config/victron_prio", json("prio", i), L.t("Gespeichert"), again));
+            EditText key = field(victron, L.t("Schlüssel (32 Zeichen)"), "", InputType.TYPE_CLASS_TEXT
                     | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            button(victron, "Schlüssel speichern", true, () -> {
+            button(victron, L.t("Schlüssel speichern"), true, () -> {
                 String hex = key.getText().toString().trim();
                 if (!hex.matches("[0-9a-fA-F]{32}")) {
-                    key.setError("32 Zeichen, nur 0-9 und a-f");
+                    key.setError(L.t("32 Zeichen, nur 0-9 und a-f"));
                     return;
                 }
-                put("/api/victron", json("key", hex), "Schlüssel gespeichert", again);
+                put("/api/victron", json("key", hex), L.t("Schlüssel gespeichert"), again);
             });
 
-            LinearLayout home = section(root, "Heim-WLAN des Displays");
+            LinearLayout home = section(root, L.t("Heim-WLAN des Displays"));
             boolean online = network.optBoolean("sta_connected");
-            value(home, "Status", online ? network.optString("sta_ssid", "verbunden") : "nicht verbunden");
+            value(home, L.t("Status"), online ? network.optString("sta_ssid", "verbunden") : L.t("nicht verbunden"));
             LinearLayout nets = Ui.column(a);
-            button(home, "WLAN suchen", false, () -> {
-                list(nets, "Suche läuft …");
+            button(home, L.t("WLAN suchen"), false, () -> {
+                list(nets, L.t("Suche läuft …"));
                 host.api("GET", "/api/wifi/scan", null, first -> {
                     if (first.optBoolean("scanning")) await("/api/wifi/scan", 0, x -> networks(nets, x, again));
                     else networks(nets, first, again);
@@ -768,30 +766,30 @@ final class SettingsPages {
             });
             home.addView(nets);
             if (online) {
-                button(home, "Heim-WLAN trennen", false, () -> host.confirm("Heim-WLAN entfernen",
-                        "Das eigene WLAN des Displays bleibt aktiv.", "Entfernen",
-                        () -> put("/api/wifi/disconnect", new JSONObject(), "Entfernt", again)));
+                button(home, L.t("Heim-WLAN trennen"), false, () -> host.confirm(L.t("Heim-WLAN entfernen"),
+                        L.t("Das eigene WLAN des Displays bleibt aktiv."), L.t("Entfernen"),
+                        () -> put("/api/wifi/disconnect", new JSONObject(), L.t("Entfernt"), again)));
             }
 
-            LinearLayout own = section(root, "Eigenes WLAN des Displays");
-            EditText ssid = field(own, "Name", ap.optString("ssid"),
+            LinearLayout own = section(root, L.t("Eigenes WLAN des Displays"));
+            EditText ssid = field(own, L.t("Name"), ap.optString("ssid"),
                     InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-            EditText pass = field(own, "Neues Passwort (leer lässt es unverändert)", "", InputType.TYPE_CLASS_TEXT
+            EditText pass = field(own, L.t("Neues Passwort (leer lässt es unverändert)"), "", InputType.TYPE_CLASS_TEXT
                     | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            note(own, "Danach musst du in der App das Caravan-WLAN neu wählen. Bluetooth bleibt verbunden.");
-            button(own, "WLAN ändern", true, () -> {
+            note(own, L.t("Danach musst du in der App das Caravan-WLAN neu wählen. Bluetooth bleibt verbunden."));
+            button(own, L.t("WLAN ändern"), true, () -> {
                 String name = ssid.getText().toString().trim(), secret = pass.getText().toString();
                 if (name.isEmpty() || name.length() > 32) {
-                    ssid.setError("1 bis 32 Zeichen");
+                    ssid.setError(L.t("1 bis 32 Zeichen"));
                     return;
                 }
                 if (!secret.isEmpty() && (secret.length() < 8 || secret.length() > 63)) {
-                    pass.setError("8 bis 63 Zeichen");
+                    pass.setError(L.t("8 bis 63 Zeichen"));
                     return;
                 }
                 JSONObject body = secret.isEmpty() ? json("ssid", name) : json("ssid", name, "password", secret);
-                host.confirm("WLAN des Displays ändern", "Alle Geräte im WLAN werden kurz getrennt.", "Ändern",
-                        () -> put("/api/config/ap", body, "Gespeichert", again));
+                host.confirm(L.t("WLAN des Displays ändern"), L.t("Alle Geräte im WLAN werden kurz getrennt."), L.t("Ändern"),
+                        () -> put("/api/config/ap", body, L.t("Gespeichert"), again));
             });
         }, "/api/config", "/api/network", "/api/device/scan", "/api/config/ap");
     }
@@ -803,7 +801,7 @@ final class SettingsPages {
 
     private static String name(JSONObject device) {
         String name = device.optString("name");
-        return name.isEmpty() ? "(ohne Name)" : name;
+        return name.isEmpty() ? L.t("(ohne Name)") : name;
     }
 
     private void list(LinearLayout into, String text) {
@@ -819,9 +817,9 @@ final class SettingsPages {
             if (d.optInt("role") != role) continue;
             String mac = d.optString("mac");
             link(into, name(d), mac + " · " + d.optInt("rssi") + " dBm",
-                    () -> put("/api/device/select", json("role", role, "mac", mac), "Gekoppelt", again));
+                    () -> put("/api/device/select", json("role", role, "mac", mac), L.t("Gekoppelt"), again));
         }
-        if (into.getChildCount() == 0) list(into, "Nichts gefunden.");
+        if (into.getChildCount() == 0) list(into, L.t("Nichts gefunden."));
     }
 
     private void networks(LinearLayout into, JSONObject answer, Runnable again) {
@@ -831,18 +829,18 @@ final class SettingsPages {
             JSONObject n = networks.optJSONObject(i);
             String ssid = n.optString("ssid");
             boolean open = n.optBoolean("open");
-            link(into, ssid, n.optInt("rssi") + " dBm" + (open ? " · offen" : ""), () -> {
-                Sheet sheet = new Sheet(a, ssid, "Das Display verbindet sich mit diesem WLAN.");
-                EditText pass = open ? null : sheet.field("Passwort", "", true);
+            link(into, ssid, n.optInt("rssi") + " dBm" + (open ? " " + L.t("· offen") : ""), () -> {
+                Sheet sheet = new Sheet(a, ssid, L.t("Das Display verbindet sich mit diesem WLAN."));
+                EditText pass = open ? null : sheet.field(L.t("Passwort"), "", true);
                 if (pass != null) sheet.showPassword(pass);
-                sheet.primary("Verbinden", () -> {
+                sheet.primary(L.t("Verbinden"), () -> {
                     sheet.dismiss();
                     put("/api/wifi/connect", json("ssid", ssid, "password", pass == null ? "" : pass.getText().toString()),
-                            "Display verbindet sich …", () -> root.postDelayed(again, 4000));
-                }).cancel("Abbrechen").show();
+                            L.t("Display verbindet sich …"), () -> root.postDelayed(again, 4000));
+                }).cancel(L.t("Abbrechen")).show();
             });
         }
-        if (into.getChildCount() == 0) list(into, "Keine Netze gefunden.");
+        if (into.getChildCount() == 0) list(into, L.t("Keine Netze gefunden."));
     }
 
     // ------------------------------------------------------------------ System
@@ -850,34 +848,34 @@ final class SettingsPages {
     private void system() {
         load(r -> {
             JSONObject s = r[0], status = r[1], logging = r[2];
-            LinearLayout info = section(root, "Display");
-            value(info, "Firmware Display", s.optString("firmware", "–"));
-            value(info, "Firmware Sensor-Box", s.optString("sensor_firmware").isEmpty() ? "–" : s.optString("sensor_firmware"));
-            value(info, "Läuft seit", s.optLong("uptime_ms") / 60000 + " min");
-            value(info, "Freier Speicher", s.optLong("heap_free") / 1024 + " KB");
+            LinearLayout info = section(root, L.t("Display"));
+            value(info, L.t("Firmware Display"), s.optString("firmware", "–"));
+            value(info, L.t("Firmware Sensor-Box"), s.optString("sensor_firmware").isEmpty() ? "–" : s.optString("sensor_firmware"));
+            value(info, L.t("Läuft seit"), s.optLong("uptime_ms") / 60000 + " min");
+            value(info, L.t("Freier Speicher"), s.optLong("heap_free") / 1024 + " KB");
 
-            LinearLayout modules = section(root, "Modulstatus");
+            LinearLayout modules = section(root, L.t("Modulstatus"));
             JSONArray list = status.optJSONArray("modules");
             for (int i = 0; list != null && i < list.length(); i++) {
                 JSONObject m = list.optJSONObject(i);
                 boolean enabled = m.optBoolean("enabled", true);
                 // Die Firmware nennt den zweiten Fuehler hier immer "Vorzelt".
                 String name = m.optString("name");
-                value(modules, name.equals("Vorzelttemperatur") ? host.awningName() : name, enabled ? m.optString("state") : "deaktiviert");
+                value(modules, name.equals("Vorzelttemperatur") ? host.awningName() : L.t(name), L.t(enabled ? m.optString("state") : L.t("deaktiviert")));
                 String message = m.optString("message");
-                if (enabled && !message.equals(m.optString("state")) && !message.equals("OK")) note(modules, message);
+                if (enabled && !message.equals(m.optString("state")) && !message.equals("OK")) note(modules, L.t(message));
             }
 
-            LinearLayout tools = section(root, "Werkzeuge");
-            button(tools, "Uhrzeit vom Handy übernehmen", false, () -> put("/api/time",
-                    json("epoch", System.currentTimeMillis() / 1000), "Uhr gestellt", null));
-            toggle(tools, "Messwerte auf SD-Karte protokollieren", logging.optBoolean("enabled"),
-                    on -> put("/api/logging", json("enabled", on), "Gespeichert", null));
-            button(tools, "Sicherung der Einstellungen speichern", true,
+            LinearLayout tools = section(root, L.t("Werkzeuge"));
+            button(tools, L.t("Uhrzeit vom Handy übernehmen"), false, () -> put("/api/time",
+                    json("epoch", System.currentTimeMillis() / 1000), L.t("Uhr gestellt"), null));
+            toggle(tools, L.t("Messwerte auf SD-Karte protokollieren"), logging.optBoolean("enabled"),
+                    on -> put("/api/logging", json("enabled", on), L.t("Gespeichert"), null));
+            button(tools, L.t("Sicherung der Einstellungen speichern"), true,
                     () -> host.api("GET", "/api/backup", null,
                             backup -> host.saveFile("caravan-einstellungen.json", "application/json", backup.toString()),
                             null));
-            note(tools, "Das Passwort der Weboberfläche setzt du nur am Display.");
+            note(tools, L.t("Das Passwort der Weboberfläche setzt du nur am Display."));
         }, "/api/system", "/api/status", "/api/logging");
     }
 }

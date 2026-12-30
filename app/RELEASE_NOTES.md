@@ -3,6 +3,7 @@
 ## 1.6.0 (Android und iPhone)
 
 ### Neu
+- App auf Deutsch, Englisch und Niederländisch, je nach Sprache des Handys.
 - **Alle Einstellungen des Displays in der App**, unter Setup nach Themen. Die Weboberfläche braucht es nur
   noch für das Funkupdate.
 - Demo-Modus mit erfundenen Werten, um die App ohne Display anzusehen (Setup oder „Demo ansehen“).

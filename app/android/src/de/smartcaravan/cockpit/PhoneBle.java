@@ -61,27 +61,27 @@ final class PhoneBle {
     /** Sucht das Display (mit Adresse: nur dieses), verbindet, verschluesselt und abonniert. */
     String connect(String address) throws IOException {
         BluetoothAdapter adapter = adapter(context);
-        if (adapter == null || !adapter.isEnabled()) throw new IOException("Bluetooth ist ausgeschaltet.");
+        if (adapter == null || !adapter.isEnabled()) throw new IOException(L.t("Bluetooth ist ausgeschaltet."));
         BluetoothDevice device = find(adapter, address);
         results.clear();
         gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE);
-        if (gatt == null) throw new IOException("Verbindung ließ sich nicht aufbauen.");
+        if (gatt == null) throw new IOException(L.t("Verbindung ließ sich nicht aufbauen."));
         await(12000);
         if (gatt.requestMtu(247)) await(5000);
-        if (!gatt.discoverServices()) throw new IOException("Dienste nicht lesbar.");
+        if (!gatt.discoverServices()) throw new IOException(L.t("Dienste nicht lesbar."));
         await(8000);
         BluetoothGattService service = gatt.getService(SERVICE);
-        if (service == null) throw new IOException("Dieses Display kennt den Handy-Zugang noch nicht (ab Cockpit 2.2.0).");
+        if (service == null) throw new IOException(L.t("Dieses Display kennt den Handy-Zugang noch nicht (ab Cockpit 2.2.0)."));
         request = service.getCharacteristic(REQUEST);
         BluetoothGattCharacteristic response = service.getCharacteristic(RESPONSE);
-        if (request == null || response == null) throw new IOException("Handy-Zugang unvollständig.");
+        if (request == null || response == null) throw new IOException(L.t("Handy-Zugang unvollständig."));
         bond(device);
         BluetoothGattDescriptor descriptor = response.getDescriptor(CCCD);
         if (descriptor == null || !gatt.setCharacteristicNotification(response, true)) {
-            throw new IOException("Antworten ließen sich nicht abonnieren.");
+            throw new IOException(L.t("Antworten ließen sich nicht abonnieren."));
         }
         descriptor.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
-        if (!gatt.writeDescriptor(descriptor)) throw new IOException("Antworten ließen sich nicht abonnieren.");
+        if (!gatt.writeDescriptor(descriptor)) throw new IOException(L.t("Antworten ließen sich nicht abonnieren."));
         await(8000);
         ready = true;
         return device.getAddress();
@@ -89,7 +89,7 @@ final class PhoneBle {
 
     private BluetoothDevice find(BluetoothAdapter adapter, String address) throws IOException {
         BluetoothLeScanner scanner = adapter.getBluetoothLeScanner();
-        if (scanner == null) throw new IOException("Bluetooth ist ausgeschaltet.");
+        if (scanner == null) throw new IOException(L.t("Bluetooth ist ausgeschaltet."));
         LinkedBlockingQueue<BluetoothDevice> found = new LinkedBlockingQueue<>();
         ScanCallback scan = new ScanCallback() {
             @Override
@@ -102,11 +102,11 @@ final class PhoneBle {
                 new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scan);
         try {
             BluetoothDevice device = found.poll(address == null ? 10 : 7, TimeUnit.SECONDS);
-            if (device == null) throw new IOException("Kein Display in Reichweite gefunden.");
+            if (device == null) throw new IOException(L.t("Kein Display in Reichweite gefunden."));
             return device;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Abgebrochen");
+            throw new IOException(L.t("Abgebrochen"));
         } finally {
             if (adapter.isEnabled()) scanner.stopScan(scan);
         }
@@ -116,7 +116,7 @@ final class PhoneBle {
     private void bond(BluetoothDevice device) throws IOException {
         if (device.getBondState() == BluetoothDevice.BOND_BONDED) return;
         if (device.getBondState() == BluetoothDevice.BOND_NONE && !device.createBond()) {
-            throw new IOException("Verschlüsselung ließ sich nicht starten.");
+            throw new IOException(L.t("Verschlüsselung ließ sich nicht starten."));
         }
         // Android zeigt dazu einen Dialog, deshalb grosszuegig warten.
         for (int i = 0; i < 150; i++) {
@@ -125,12 +125,12 @@ final class PhoneBle {
             if (device.getBondState() == BluetoothDevice.BOND_BONDED) return;
             if (i > 10 && device.getBondState() == BluetoothDevice.BOND_NONE) break;
         }
-        throw new IOException("Die Bluetooth-Kopplung wurde nicht bestätigt.");
+        throw new IOException(L.t("Die Bluetooth-Kopplung wurde nicht bestätigt."));
     }
 
     /** Anfrage wie an die Weboberflaeche, plus die Befehle unter /ble/. */
     PhoneProto.Reply call(String method, String path, String body) throws IOException {
-        if (!ready) throw new IOException("Bluetooth-Verbindung getrennt");
+        if (!ready) throw new IOException(L.t("Bluetooth-Verbindung getrennt"));
         try {
             return session.call(method, path, body);
         } catch (IOException e) {
@@ -146,10 +146,10 @@ final class PhoneBle {
             KeyVault.save(context, new JSONObject(reply.body).getString("key"));
             return true;
         }
-        String problem = reply.status == 403 ? "Der Code ist falsch."
-                : reply.status == 409 ? "Am Display ist kein Kopplungsfenster offen."
-                : reply.status == 429 ? "Zu viele Fehlversuche. Öffne die Kopplung am Display neu."
-                : "Das Display antwortet mit Fehler " + reply.status;
+        String problem = reply.status == 403 ? L.t("Der Code ist falsch.")
+                : reply.status == 409 ? L.t("Am Display ist kein Kopplungsfenster offen.")
+                : reply.status == 429 ? L.t("Zu viele Fehlversuche. Öffne die Kopplung am Display neu.")
+                : L.t("Das Display antwortet mit Fehler {0}", reply.status);
         throw new IOException(problem);
     }
 
@@ -158,30 +158,29 @@ final class PhoneBle {
         PhoneProto.Reply reply = call("POST", "/ble/auth", new JSONObject().put("key", key).toString());
         if (reply.status == 200) return true;
         if (reply.status == 401) return false;
-        throw new IOException("Anmeldung fehlgeschlagen (Fehler " + reply.status + ")");
+        throw new IOException(L.t("Anmeldung fehlgeschlagen (Fehler {0})", reply.status));
     }
 
     private void write(byte[] frame) throws IOException {
         results.clear();
-        if (closed) throw new IOException("Bluetooth-Verbindung getrennt");
+        if (closed) throw new IOException(L.t("Bluetooth-Verbindung getrennt"));
         request.setValue(frame);
         request.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
-        if (!gatt.writeCharacteristic(request)) throw new IOException("Senden fehlgeschlagen");
+        if (!gatt.writeCharacteristic(request)) throw new IOException(L.t("Senden fehlgeschlagen"));
         await(5000);
     }
 
     private void await(long ms) throws IOException {
         try {
             Integer status = results.poll(ms, TimeUnit.MILLISECONDS);
-            if (status == null) throw new IOException("Zeitüberschreitung bei Bluetooth");
+            if (status == null) throw new IOException(L.t("Zeitüberschreitung bei Bluetooth"));
             if (status == 5 || status == 15) {
-                throw new IOException("Verschlüsselung abgelehnt. Entferne „CaravanDisplay“ in den "
-                        + "Bluetooth-Einstellungen und versuche es neu.");
+                throw new IOException(L.t("Verschlüsselung abgelehnt. Entferne „CaravanDisplay“ in den Bluetooth-Einstellungen und versuche es neu."));
             }
-            if (status != BluetoothGatt.GATT_SUCCESS) throw new IOException("Bluetooth-Fehler " + status);
+            if (status != BluetoothGatt.GATT_SUCCESS) throw new IOException(L.t("Bluetooth-Fehler {0}", status));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Abgebrochen");
+            throw new IOException(L.t("Abgebrochen"));
         }
     }
 
@@ -190,7 +189,7 @@ final class PhoneBle {
             Thread.sleep(ms);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Abgebrochen");
+            throw new IOException(L.t("Abgebrochen"));
         }
     }
 

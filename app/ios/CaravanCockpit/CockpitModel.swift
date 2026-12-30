@@ -10,7 +10,7 @@ final class CockpitModel: NSObject, ObservableObject {
     static let host = "192.168.4.1"
     static let start = URL(string: "http://\(host)/")!
 
-    @Published var status: String? = "Kopple dein iPhone per Bluetooth mit dem Display. Ohne Bluetooth geht es auch über das WLAN."
+    @Published var status: String? = tr("Kopple dein iPhone per Bluetooth mit dem Display. Ohne Bluetooth geht es auch über das WLAN.")
     /// Wie status, nur fuer die Weboberflaeche, die immer ueber das WLAN laeuft.
     @Published var webStatus: String?
     @Published var showPairing = false
@@ -36,7 +36,7 @@ final class CockpitModel: NSObject, ObservableObject {
     @Published var awningLabel = UserDefaults.standard.integer(forKey: "awning_label") {
         didSet { UserDefaults.standard.set(awningLabel, forKey: "awning_label") }
     }
-    var awningName: String { (demo ? demoAwning : awningLabel) == 1 ? "Vorzelt" : "Innen 2" }
+    var awningName: String { (demo ? demoAwning : awningLabel) == 1 ? tr("Vorzelt") : tr("Innen 2") }
 
     /// Uebernimmt den Namen des zweiten Fuehlers; die Demo aendert den gemerkten nicht.
     func setAwning(_ value: Int) {
@@ -64,7 +64,7 @@ final class CockpitModel: NSObject, ObservableObject {
         } else if paired || hasNetwork {
             connect()
         } else {
-            status = "Kopple dein iPhone per Bluetooth mit dem Display. Ohne Bluetooth geht es auch über das WLAN."
+            status = tr("Kopple dein iPhone per Bluetooth mit dem Display. Ohne Bluetooth geht es auch über das WLAN.")
         }
     }
 
@@ -134,7 +134,7 @@ final class CockpitModel: NSObject, ObservableObject {
     func pause() {
         guard ble != nil else { return }
         disconnect()
-        status = "Verbindung pausiert."
+        status = tr("Verbindung pausiert.")
     }
 
     func save(ssid: String, password: String) {
@@ -173,7 +173,7 @@ final class CockpitModel: NSObject, ObservableObject {
         Task {
             var problem: String?
             if let key = Keychain.read("ble") {
-                status = "Suche dein Display über Bluetooth …"
+                status = tr("Suche dein Display über Bluetooth …")
                 let next = newLink()
                 ble = next
                 do {
@@ -187,9 +187,9 @@ final class CockpitModel: NSObject, ObservableObject {
                     }
                     if reply.status == 401 {
                         forgetKey()
-                        notice = Notice(title: "Neu koppeln", text: "Das Display kennt dieses iPhone nicht mehr.")
+                        notice = Notice(title: tr("Neu koppeln"), text: tr("Das Display kennt dieses iPhone nicht mehr."))
                     }
-                    problem = "Anmeldung fehlgeschlagen (Fehler \(reply.status))."
+                    problem = tr("Anmeldung fehlgeschlagen (Fehler {0}).", reply.status)
                 } catch {
                     problem = error.localizedDescription
                 }
@@ -198,7 +198,7 @@ final class CockpitModel: NSObject, ObservableObject {
                 ble = nil
             }
             if hasNetwork {
-                status = "Verbinde mit „\(ssid)“ …"
+                status = tr("Verbinde mit „{0}“ …", ssid)
                 problem = await joinIfNeeded() ?? problem
                 if await reachable() {
                     guard current == attempt else { return }
@@ -211,8 +211,8 @@ final class CockpitModel: NSObject, ObservableObject {
             }
             guard current == attempt else { return }
             connecting = false
-            status = "Keine Verbindung zum Display.\n\n"
-                + (problem ?? "Ist es eingeschaltet und das WLAN-Passwort richtig?")
+            status = tr("Keine Verbindung zum Display.") + "\n\n"
+                + (problem ?? tr("Ist es eingeschaltet und das WLAN-Passwort richtig?"))
         }
     }
 
@@ -221,7 +221,7 @@ final class CockpitModel: NSObject, ObservableObject {
         link.onLost = { [weak self, weak link] in
             guard let self, let link, self.ble === link else { return }
             self.disconnect()
-            self.status = "Verbindung verloren. Neuer Versuch in wenigen Sekunden."
+            self.status = tr("Verbindung verloren. Neuer Versuch in wenigen Sekunden.")
             Task {
                 try? await Task.sleep(for: .seconds(8))
                 if self.status != nil, self.ble == nil { self.connect() }
@@ -250,16 +250,16 @@ final class CockpitModel: NSObject, ObservableObject {
         let current = attempt
         let next = newLink()
         ble = next
-        status = "Koppeln läuft …"
+        status = tr("Koppeln läuft …")
         do {
             let id = try await next.connect(to: nil)
             let reply = try await next.call("POST", "/ble/pair", body: Self.encode(["code": code]))
             let answer = (try? JSONSerialization.jsonObject(with: reply.body)) as? [String: Any]
             guard reply.status == 200, let key = answer?["key"] as? String else {
-                throw Problem(errorDescription: reply.status == 403 ? "Der Code ist falsch."
-                    : reply.status == 409 ? "Am Display ist kein Kopplungsfenster offen."
-                    : reply.status == 429 ? "Zu viele Fehlversuche. Öffne die Kopplung am Display neu."
-                    : "Das Display antwortet mit Fehler \(reply.status)")
+                throw Problem(errorDescription: reply.status == 403 ? tr("Der Code ist falsch.")
+                    : reply.status == 409 ? tr("Am Display ist kein Kopplungsfenster offen.")
+                    : reply.status == 429 ? tr("Zu viele Fehlversuche. Öffne die Kopplung am Display neu.")
+                    : tr("Das Display antwortet mit Fehler {0}", reply.status))
             }
             Keychain.write("ble", key)
             UserDefaults.standard.set(id.uuidString, forKey: "ble.id")
@@ -269,7 +269,7 @@ final class CockpitModel: NSObject, ObservableObject {
         } catch {
             if current == attempt {
                 disconnect()
-                status = "Nicht gekoppelt.\n\n\(error.localizedDescription)"
+                status = tr("Nicht gekoppelt.") + "\n\n\(error.localizedDescription)"
             }
             throw error
         }
@@ -286,7 +286,7 @@ final class CockpitModel: NSObject, ObservableObject {
             _ = try? await ble?.call("POST", "/ble/unpair", body: "{}")
             disconnect()
             forgetKey()
-            status = "Die Kopplung ist entfernt."
+            status = tr("Die Kopplung ist entfernt.")
             if hasNetwork { connect() }
         }
     }
@@ -296,26 +296,26 @@ final class CockpitModel: NSObject, ObservableObject {
     /// Laeuft ueber das WLAN; eine Bluetooth-Verbindung fuer die Werte bleibt daneben bestehen.
     func openWeb() {
         if demo {
-            notice = Notice(title: "Funkupdate", text: "In der Demo gibt es kein Display, das aktualisiert werden kann.")
+            notice = Notice(title: tr("Funkupdate"), text: tr("In der Demo gibt es kein Display, das aktualisiert werden kann."))
             return
         }
         showWeb = true
-        webStatus = "Verbinde mit dem Caravan-WLAN …"
+        webStatus = tr("Verbinde mit dem Caravan-WLAN …")
         Task {
             let problem = await joinIfNeeded()
             if await reachable() {
                 webStatus = nil
                 if webView.url == nil { webView.load(URLRequest(url: Self.start)) } else { webView.reload() }
             } else {
-                webStatus = "Die Weboberfläche braucht das WLAN des Displays.\n\n"
-                    + (problem ?? "Wähle es unter Einstellungen → WLAN und tippe dann auf „Neu laden“.")
+                webStatus = tr("Die Weboberfläche braucht das WLAN des Displays.") + "\n\n"
+                    + (problem ?? tr("Wähle es unter Einstellungen → WLAN und tippe dann auf „Neu laden“."))
             }
         }
     }
 
     private func joinIfNeeded() async -> String? {
         if await reachable() { return nil }
-        guard hasNetwork else { return "Wähle das WLAN unter Einstellungen → WLAN." }
+        guard hasNetwork else { return tr("Wähle das WLAN unter Einstellungen → WLAN.") }
         let problem = await joinWifi()
         // Nach dem Beitritt braucht das Handy kurz fuer seine Adresse.
         var tries = 0
@@ -339,7 +339,7 @@ final class CockpitModel: NSObject, ObservableObject {
     }
 
     func checkUpdates() async throws {
-        if demo { throw Problem(errorDescription: "In der Demo wird nicht nach Updates gesucht.") }
+        if demo { throw Problem(errorDescription: tr("In der Demo wird nicht nach Updates gesucht.")) }
         updates = try await Updates.check(display: installedDisplay, sensor: installedSensor)
         UserDefaults.standard.set(Date(), forKey: "updates.checked")
     }
@@ -376,8 +376,7 @@ final class CockpitModel: NSObject, ObservableObject {
                error.code == NEHotspotConfigurationError.alreadyAssociated.rawValue {
                 return nil
             }
-            return "Automatisch verbinden ging nicht. Wähle „\(ssid)“ unter Einstellungen → WLAN "
-                + "und tippe dann auf „Erneut verbinden“.\n(\(error.localizedDescription))"
+            return tr("Automatisch verbinden ging nicht. Wähle „{0}“ unter Einstellungen → WLAN und tippe dann auf „Erneut verbinden“.", ssid) + "\n(\(error.localizedDescription))"
         }
     }
 
@@ -425,7 +424,7 @@ final class CockpitModel: NSObject, ObservableObject {
     private func moduleStates() async throws -> (Set<String>, String?) {
         let names = ["Innentemperatur": "inside", "Außentemperatur": "outside", "Vorzelttemperatur": "awning",
                      "Frischwassertank": "water", "Wasserwaage": "level", "JBD-BMS": "battery",
-                     "Victron Solar": "solar", "Landstrom": "shore", "Gas": "gas"]
+                     "Victron Solar": "solar", "Landstrom": "shore", tr("Gas"): "gas"]
         let modules = try await json("/api/status")["modules"] as? [[String: Any]] ?? []
         let disabled = Set(modules.filter { $0["state"] as? String == "Deaktiviert" }
             .compactMap { names[$0["name"] as? String ?? ""] })
@@ -451,7 +450,7 @@ final class CockpitModel: NSObject, ObservableObject {
             let reply = try await ble.call(method, path, body: payload.map { String(decoding: $0, as: UTF8.self) })
             guard reply.status == 200 || reply.status == 202 else {
                 throw Problem(errorDescription: reply.status == 401
-                    ? "Dieses iPhone ist am Display nicht mehr angemeldet. Kopple es neu."
+                    ? tr("Dieses iPhone ist am Display nicht mehr angemeldet. Kopple es neu.")
                     : Self.explain(reply.status), unauthorized: reply.status == 401)
             }
             return try JSONSerialization.jsonObject(with: reply.body) as? [String: Any] ?? [:]
@@ -469,7 +468,7 @@ final class CockpitModel: NSObject, ObservableObject {
         let (data, response) = try await session.data(for: request)
         switch (response as? HTTPURLResponse)?.statusCode {
         case 200, 202: break
-        case 401: throw Problem(errorDescription: "Passwort falsch oder kurz gesperrt", unauthorized: true)
+        case 401: throw Problem(errorDescription: tr("Passwort falsch oder kurz gesperrt"), unauthorized: true)
         case let code: throw Problem(errorDescription: Self.explain(code ?? 0))
         }
         return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
@@ -477,11 +476,11 @@ final class CockpitModel: NSObject, ObservableObject {
 
     private static func explain(_ status: Int) -> String {
         switch status {
-        case 400, 422: return "Das Display nimmt diesen Wert nicht an."
-        case 403: return "Das Display lehnt ab. Ist dort ein Passwort für die Einstellungen gesetzt, und läuft die neueste Firmware?"
-        case 404: return "Das kennt diese Display-Firmware noch nicht."
-        case 502: return "Die Sensor-Box oder der Sensor ist gerade nicht erreichbar."
-        default: return "Das Display antwortet mit Fehler \(status)"
+        case 400, 422: return tr("Das Display nimmt diesen Wert nicht an.")
+        case 403: return tr("Das Display lehnt ab. Ist dort ein Passwort für die Einstellungen gesetzt, und läuft die neueste Firmware?")
+        case 404: return tr("Das kennt diese Display-Firmware noch nicht.")
+        case 502: return tr("Die Sensor-Box oder der Sensor ist gerade nicht erreichbar.")
+        default: return tr("Das Display antwortet mit Fehler {0}", status)
         }
     }
 
@@ -525,7 +524,7 @@ final class CockpitModel: NSObject, ObservableObject {
                 _ = try await request(path, method: "POST")
                 notice = Notice(title: done, text: "")
             } catch {
-                notice = Notice(title: "Hat nicht geklappt", text: error.localizedDescription)
+                notice = Notice(title: tr("Hat nicht geklappt"), text: error.localizedDescription)
             }
         }
     }
@@ -551,7 +550,7 @@ extension CockpitModel: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if (error as NSError).code == NSURLErrorCancelled { return }
-        webStatus = "Die Seite ist nicht erreichbar.\n\(error.localizedDescription)"
+        webStatus = tr("Die Seite ist nicht erreichbar.") + "\n\(error.localizedDescription)"
     }
 
     func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
@@ -565,19 +564,19 @@ extension CockpitModel: WKNavigationDelegate {
             completionHandler(.useCredential, URLCredential(user: "admin", password: saved, persistence: .forSession))
             return
         }
-        let alert = UIAlertController(title: "Einstellungen entsperren",
-                                      message: "Passwort, das am Display gesetzt wurde", preferredStyle: .alert)
+        let alert = UIAlertController(title: tr("Einstellungen entsperren"),
+                                      message: tr("Passwort, das am Display gesetzt wurde"), preferredStyle: .alert)
         alert.addTextField { $0.text = "admin"; $0.autocapitalizationType = .none }
-        alert.addTextField { $0.isSecureTextEntry = true; $0.placeholder = "Passwort" }
+        alert.addTextField { $0.isSecureTextEntry = true; $0.placeholder = tr("Passwort") }
         func answer(remember: Bool) {
             let user = alert.textFields?[0].text ?? ""
             let password = alert.textFields?[1].text ?? ""
             if remember { Keychain.write("admin", password); self.loggedIn = true }
             completionHandler(.useCredential, URLCredential(user: user, password: password, persistence: .forSession))
         }
-        alert.addAction(UIAlertAction(title: "Anmelden", style: .default) { _ in answer(remember: false) })
-        alert.addAction(UIAlertAction(title: "Anmelden und merken", style: .default) { _ in answer(remember: true) })
-        alert.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { [weak self] _ in
+        alert.addAction(UIAlertAction(title: tr("Anmelden"), style: .default) { _ in answer(remember: false) })
+        alert.addAction(UIAlertAction(title: tr("Anmelden und merken"), style: .default) { _ in answer(remember: true) })
+        alert.addAction(UIAlertAction(title: tr("Abbrechen"), style: .cancel) { [weak self] _ in
             completionHandler(.cancelAuthenticationChallenge, nil)
             self?.webView.load(URLRequest(url: Self.start))
         })
@@ -591,15 +590,15 @@ extension CockpitModel: WKUIDelegate {
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor () -> Void) {
         let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+        alert.addAction(UIAlertAction(title: tr("OK"), style: .default) { _ in completionHandler() })
         if !present(alert) { completionHandler() }
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (Bool) -> Void) {
         let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in completionHandler(false) })
-        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+        alert.addAction(UIAlertAction(title: tr("Abbrechen"), style: .cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title: tr("OK"), style: .default) { _ in completionHandler(true) })
         if !present(alert) { completionHandler(false) }
     }
 
@@ -613,8 +612,8 @@ extension CockpitModel: WKUIDelegate {
             $0.autocapitalizationType = .none
             $0.autocorrectionType = .no
         }
-        alert.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in completionHandler(nil) })
-        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in
+        alert.addAction(UIAlertAction(title: tr("Abbrechen"), style: .cancel) { _ in completionHandler(nil) })
+        alert.addAction(UIAlertAction(title: tr("OK"), style: .default) { _ in
             completionHandler(alert.textFields?.first?.text ?? "")
         })
         if !present(alert) { completionHandler(nil) }

@@ -35,7 +35,7 @@ struct FirmwarePackage: Identifiable, Equatable {
     let url: URL
     var id: String { file }
     var label: String {
-        (kind == "sensor" ? "Sensor " : kind == "bundle" ? "Display und Sensor (eine Datei) " : "Display ") + version
+        tr(kind == "sensor" ? tr("Sensor {0}") : kind == "bundle" ? tr("Display und Sensor (eine Datei) {0}") : tr("Display {0}"), version)
     }
 }
 
@@ -75,7 +75,7 @@ enum Updates {
         let (data, response) = try await URLSession.shared.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200, let list = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
-            throw Failure(errorDescription: "GitHub antwortet gerade nicht (Code \(code)).")
+            throw Failure(errorDescription: tr("GitHub antwortet gerade nicht (Code {0}).", code))
         }
         return select(list, display: display, sensor: sensor)
     }
@@ -86,7 +86,7 @@ enum Updates {
         let size = (try? temporary.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard (response as? HTTPURLResponse)?.statusCode == 200, size > 0, size <= 16 * 1024 * 1024,
               response.expectedContentLength < 0 || Int(response.expectedContentLength) == size else {
-            throw Failure(errorDescription: "Die Datei ist unvollständig.")
+            throw Failure(errorDescription: tr("Die Datei ist unvollständig."))
         }
         let target = FileManager.default.temporaryDirectory.appendingPathComponent(package.file)
         try? FileManager.default.removeItem(at: target)

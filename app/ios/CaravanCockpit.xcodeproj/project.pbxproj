@@ -10,7 +10,7 @@
 			buildConfigurationList = A10000000000000000000002;
 			developmentRegion = de;
 			hasScannedForEncodings = 0;
-			knownRegions = (de, Base);
+			knownRegions = (de, en, nl, Base);
 			mainGroup = A10000000000000000000003;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000004;

@@ -41,14 +41,14 @@ final class VanView extends View {
         this.battery = battery;
         waterFill = fill(waterPercent);
         gasFill = fill(gasPercent);
-        setContentDescription("Wohnwagen." + say(" Solar ", solar) + say(" Wasser ", water)
-                + say(" Gas ", gas) + say(" Innen ", inside) + say(" Außen ", outside)
-                + say(" Batterie ", battery));
+        setContentDescription(L.t("Wohnwagen.") + say(L.t("Solar"), solar) + say(L.t("Wasser"), water)
+                + say(L.t("Gas"), gas) + say(L.t("Innen"), inside) + say(L.t("Außen"), outside)
+                + say(L.t("Batterie"), battery));
         invalidate();
     }
 
     private static String say(String name, String value) {
-        return value == null ? "" : name + value + ".";
+        return value == null ? "" : " " + L.t(name) + " " + value + ".";
     }
 
     private static float fill(double percent) {
@@ -156,23 +156,23 @@ final class VanView extends View {
             canvas.drawRect(257, 137 - 23 * gasFill, 270, 137, paint);
         }
         if (solar != null) {
-            text(canvas, "Solar", 140, 14, false, Paint.Align.CENTER);
+            text(canvas, L.t("Solar"), 140, 14, false, Paint.Align.CENTER);
             text(canvas, solar, 140, 33, true, Paint.Align.CENTER);
         }
         if (water != null) {
             text(canvas, water, 172, 85, true, Paint.Align.CENTER);
-            text(canvas, "Wasser", 172, 99, false, Paint.Align.CENTER);
+            text(canvas, L.t("Wasser"), 172, 99, false, Paint.Align.CENTER);
         }
         if (gas != null) {
             text(canvas, gas, 270, 86, true, Paint.Align.CENTER);
-            text(canvas, "Gas", 270, 100, false, Paint.Align.CENTER);
+            text(canvas, L.t("Gas"), 270, 100, false, Paint.Align.CENTER);
         }
         if (inside != null) {
             text(canvas, inside, 80, 86, true, Paint.Align.CENTER);
-            text(canvas, "Innen", 80, 100, false, Paint.Align.CENTER);
+            text(canvas, L.t("Innen"), 80, 100, false, Paint.Align.CENTER);
         }
-        if (outside != null) text(canvas, "Außen " + outside, 22, 180, false, Paint.Align.LEFT);
-        if (battery != null) text(canvas, "Batterie " + battery, 282, 180, false, Paint.Align.RIGHT);
+        if (outside != null) text(canvas, L.t("Außen") + " " + outside, 22, 180, false, Paint.Align.LEFT);
+        if (battery != null) text(canvas, L.t("Batterie") + " " + battery, 282, 180, false, Paint.Align.RIGHT);
     }
 
     private void level(Canvas canvas) {

@@ -1,0 +1,2434 @@
+{
+"Mein Caravan": [
+"My Caravan",
+"Mijn caravan"
+],
+"Übersicht": [
+"Overview",
+"Overzicht"
+],
+"Waage": [
+"Level",
+"Waterpas"
+],
+"Wasserwaage": [
+"Spirit level",
+"Waterpas"
+],
+"Energie": [
+"Energy",
+"Energie"
+],
+"Verlauf": [
+"History",
+"Verloop"
+],
+"Setup": [
+"Setup",
+"Setup"
+],
+"Kacheln": [
+"Tiles",
+"Tegels"
+],
+"Wohnwagen": [
+"Caravan",
+"Caravan"
+],
+"Wohnwagen und Kacheln": [
+"Caravan and tiles",
+"Caravan en tegels"
+],
+"Wohnwagen.": [
+"Caravan.",
+"Caravan."
+],
+"Frischwasser": [
+"Fresh water",
+"Schoon water"
+],
+"Wasser": [
+"Water",
+"Water"
+],
+"Gas": [
+"Gas",
+"Gas"
+],
+"Batterie": [
+"Battery",
+"Accu"
+],
+"Solar": [
+"Solar",
+"Zon"
+],
+"Landstrom": [
+"Shore power",
+"Walstroom"
+],
+"Strom": [
+"Power",
+"Stroom"
+],
+"Innen": [
+"Inside",
+"Binnen"
+],
+"Außen": [
+"Outside",
+"Buiten"
+],
+"Innen 1": [
+"Inside 1",
+"Binnen 1"
+],
+"Innen 2": [
+"Inside 2",
+"Binnen 2"
+],
+"Vorzelt": [
+"Awning",
+"Voortent"
+],
+"Display-Sensor": [
+"Display sensor",
+"Displaysensor"
+],
+"Tür": [
+"Door",
+"Deur"
+],
+"Zweiter Tank": [
+"Second tank",
+"Tweede tank"
+],
+"Luftfeuchte innen": [
+"Humidity inside",
+"Luchtvochtigheid binnen"
+],
+"Luftdruck": [
+"Air pressure",
+"Luchtdruck"
+],
+"Temperatur": [
+"Temperature",
+"Temperatuur"
+],
+"Temp.": [
+"Temp.",
+"Temp."
+],
+"Wetter": [
+"Weather",
+"Weer"
+],
+"Wetter {0}": [
+"Weather {0}",
+"Weer {0}"
+],
+"wird schnell schlechter": [
+"getting worse fast",
+"verslechtert snel"
+],
+"wird schlechter": [
+"getting worse",
+"wordt slechter"
+],
+"bleibt gleich": [
+"staying the same",
+"blijft gelijk"
+],
+"wird besser": [
+"getting better",
+"wordt beter"
+],
+"Keine Neigungsdaten": [
+"No tilt data",
+"Geen hellingsgegevens"
+],
+"Steht gerade": [
+"Level",
+"Staat waterpas"
+],
+"Links {0} unterlegen": [
+"Raise left side by {0}",
+"Links {0} ophogen"
+],
+"Rechts {0} unterlegen": [
+"Raise right side by {0}",
+"Rechts {0} ophogen"
+],
+"Stützrad {0} absenken": [
+"Lower jockey wheel by {0}",
+"Neuswiel {0} omlaag"
+],
+"Stützrad {0} anheben": [
+"Raise jockey wheel by {0}",
+"Neuswiel {0} omhoog"
+],
+"Wasserwaage öffnen": [
+"Open spirit level",
+"Waterpas openen"
+],
+"Quer (Räder), Blick von hinten": [
+"Side to side (wheels), seen from behind",
+"Dwars (wielen), gezien van achteren"
+],
+"Längs (Stützrad)": [
+"Front to back (jockey wheel)",
+"Langs (neuswiel)"
+],
+"Nullpunkt setzen": [
+"Set zero point",
+"Nulpunt instellen"
+],
+"Die aktuelle Lage des Wagens wird als waagerecht gespeichert.": [
+"The current position of the caravan is saved as level.",
+"De huidige stand van de caravan wordt als waterpas opgeslagen."
+],
+"Nullpunkt gespeichert": [
+"Zero point saved",
+"Nulpunt opgeslagen"
+],
+"Aus": [
+"Off",
+"Uit"
+],
+"Bulk": [
+"Bulk",
+"Bulk"
+],
+"Absorption": [
+"Absorption",
+"Absorptie"
+],
+"Float": [
+"Float",
+"Druppelladen"
+],
+"Aktiv": [
+"Active",
+"Actief"
+],
+"Lagerung": [
+"Storage",
+"Opslag"
+],
+"Ausgleich": [
+"Equalise",
+"Egaliseren"
+],
+"Fehler": [
+"Error",
+"Fout"
+],
+"Start": [
+"Start",
+"Start"
+],
+"Ladephase unbekannt": [
+"Charge stage unknown",
+"Laadfase onbekend"
+],
+"Ladephase {0}": [
+"Charge stage {0}",
+"Laadfase {0}"
+],
+"Ladephase": [
+"Charge stage",
+"Laadfase"
+],
+"Ladestrom": [
+"Charge current",
+"Laadstroom"
+],
+"Spannung am Regler": [
+"Voltage at controller",
+"Spanning bij regelaar"
+],
+"PV-Spannung": [
+"PV voltage",
+"PV-spanning"
+],
+"nur mit VE.Direct-Kabel": [
+"only with VE.Direct cable",
+"alleen met VE.Direct-kabel"
+],
+"Landstrom heute": [
+"Shore power today",
+"Walstroom vandaag"
+],
+"Urlaub": [
+"Holiday",
+"Vakantie"
+],
+"Urlaub läuft seit {0}": [
+"Holiday running since {0}",
+"Vakantie loopt sinds {0}"
+],
+"Letzter Urlaub ab {0}": [
+"Last holiday from {0}",
+"Laatste vakantie vanaf {0}"
+],
+"Landstromkosten im Urlaub": [
+"Shore power cost this holiday",
+"Walstroomkosten deze vakantie"
+],
+"Pro Tag": [
+"Per day",
+"Per dag"
+],
+"Urlaub starten": [
+"Start holiday",
+"Vakantie starten"
+],
+"Urlaub beenden": [
+"End holiday",
+"Vakantie beëindigen"
+],
+"Die Urlaubswerte für Strom, Wasser und Gas beginnen wieder bei null.": [
+"The holiday values for power, water and gas start at zero again.",
+"De vakantiewaarden voor stroom, water en gas beginnen weer op nul."
+],
+"Die Urlaubswerte bleiben stehen.": [
+"The holiday values are kept.",
+"De vakantiewaarden blijven staan."
+],
+"Starten": [
+"Start",
+"Starten"
+],
+"Beenden": [
+"End",
+"Beëindigen"
+],
+"Urlaub gestartet": [
+"Holiday started",
+"Vakantie gestart"
+],
+"Urlaub beendet": [
+"Holiday ended",
+"Vakantie beëindigd"
+],
+"Restkapazität": [
+"Remaining capacity",
+"Resterende capaciteit"
+],
+"{0} von {1}": [
+"{0} of {1}",
+"{0} van {1}"
+],
+"Spannung": [
+"Voltage",
+"Spanning"
+],
+"Zellunterschied": [
+"Cell difference",
+"Celverschil"
+],
+"kg Rest": [
+"kg left",
+"kg over"
+],
+"{0} kg Rest": [
+"{0} kg left",
+"{0} kg over"
+],
+"% Feuchte": [
+"% humidity",
+"% vochtigheid"
+],
+"{0} % Feuchte": [
+"{0} % humidity",
+"{0} % vochtigheid"
+],
+"Kein Fühler gefunden": [
+"No sensor found",
+"Geen sensor gevonden"
+],
+"Als CSV speichern": [
+"Save as CSV",
+"Opslaan als CSV"
+],
+"Als CSV sichern": [
+"Save as CSV",
+"Opslaan als CSV"
+],
+"(Meereshöhe)": [
+"(sea level)",
+"(zeeniveau)"
+],
+"Luftdruck (Meereshöhe)": [
+"Air pressure (sea level)",
+"Luchtdruck (zeeniveau)"
+],
+"Temperatur (Innen 1, orange {0})": [
+"Temperature (inside 1, orange {0})",
+"Temperatuur (binnen 1, oranje {0})"
+],
+"Für diesen Wert liegt nichts im Protokoll.": [
+"There is nothing logged for this value.",
+"Voor deze waarde is niets gelogd."
+],
+"Von {0} bis {1}": [
+"From {0} to {1}",
+"Van {0} tot {1}"
+],
+"Letzte 24 Stunden": [
+"Last 24 hours",
+"Laatste 24 uur"
+],
+"Letzte 7 Tage": [
+"Last 7 days",
+"Laatste 7 dagen"
+],
+"24 Stunden": [
+"24 hours",
+"24 uur"
+],
+"7 Tage": [
+"7 days",
+"7 dagen"
+],
+"Zeitraum": [
+"Period",
+"Periode"
+],
+"Messwert": [
+"Reading",
+"Meetwaarde"
+],
+"Zeit": [
+"Time",
+"Tijd"
+],
+"Reihe": [
+"Series",
+"Reeks"
+],
+"Lade …": [
+"Loading …",
+"Laden …"
+],
+"Für den Verlauf brauchst du das Einstellungs-Passwort.": [
+"The history needs the settings password.",
+"Voor het verloop is het instellingenwachtwoord nodig."
+],
+"Das Display hat noch keinen Verlauf.": [
+"The display has no history yet.",
+"Het display heeft nog geen verloop."
+],
+"Warte auf das Display …": [
+"Waiting for the display …",
+"Wachten op het display …"
+],
+"Zeit;Innen 1 (°C);{0} (°C);Außen (°C);Batterie (%);Solar (W);Landstrom (W);Wasser (l);Luftdruck (hPa)": [
+"Time,Inside 1 (°C),{0} (°C),Outside (°C),Battery (%),Solar (W),Shore power (W),Water (l),Air pressure (hPa)",
+"Tijd;Binnen 1 (°C);{0} (°C);Buiten (°C);Accu (%);Zonnepaneel (W);Walstroom (W);Water (l);Luchtdruck (hPa)"
+],
+"Datei konnte nicht angelegt werden": [
+"Could not create the file",
+"Bestand kon niet worden gemaakt"
+],
+"Unter Downloads gespeichert: {0}": [
+"Saved in Downloads: {0}",
+"Opgeslagen in Downloads: {0}"
+],
+"Speichern ging nicht": [
+"Saving failed",
+"Opslaan mislukt"
+],
+"Ansicht der Übersicht": [
+"Overview layout",
+"Weergave van het overzicht"
+],
+"Ansicht": [
+"Layout",
+"Weergave"
+],
+", ausgewählt": [
+", selected",
+", geselecteerd"
+],
+"Einstellungen des Displays": [
+"Display settings",
+"Instellingen van het display"
+],
+"Öffnet die Weboberfläche über das WLAN": [
+"Opens the web interface over Wi-Fi",
+"Opent de webinterface via wifi"
+],
+"Funkupdate": [
+"Wireless update",
+"Draadloze update"
+],
+"Funkupdate (Weboberfläche)": [
+"Wireless update (web interface)",
+"Draadloze update (webinterface)"
+],
+"Verbindung dieses Handys": [
+"This phone's connection",
+"Verbinding van deze telefoon"
+],
+"Verbindung dieses iPhones": [
+"This iPhone's connection",
+"Verbinding van deze iPhone"
+],
+"Bluetooth-Kopplung entfernen": [
+"Remove Bluetooth pairing",
+"Bluetooth-koppeling verwijderen"
+],
+"Verbunden über Bluetooth": [
+"Connected via Bluetooth",
+"Verbonden via Bluetooth"
+],
+"Ab Cockpit 2.2.0, ohne WLAN-Wechsel": [
+"Cockpit 2.2.0 or later, no Wi-Fi switching",
+"Vanaf Cockpit 2.2.0, zonder wifi te wisselen"
+],
+"Abmelden": [
+"Sign out",
+"Afmelden"
+],
+"Gespeichertes Passwort löschen": [
+"Delete saved password",
+"Opgeslagen wachtwoord wissen"
+],
+"App": [
+"App",
+"App"
+],
+"App {0}": [
+"App {0}",
+"App {0}"
+],
+"Demo-Modus": [
+"Demo mode",
+"Demomodus"
+],
+"Erfundene Werte zum Ansehen, ohne Display": [
+"Made-up values to look around, no display needed",
+"Verzonnen waarden om rond te kijken, zonder display"
+],
+"Erfundene Werte zum Ansehen, ohne Display.": [
+"Made-up values to look around, no display needed.",
+"Verzonnen waarden om rond te kijken, zonder display."
+],
+"Nach Updates suchen": [
+"Check for updates",
+"Naar updates zoeken"
+],
+"Neue Version verfügbar · {0}": [
+"New version available · {0}",
+"Nieuwe versie beschikbaar · {0}"
+],
+"Verbunden": [
+"Connected",
+"Verbonden"
+],
+"Caravan-WLAN: {0}": [
+"Caravan Wi-Fi: {0}",
+"Caravan-wifi: {0}"
+],
+"noch keins": [
+"none yet",
+"nog geen"
+],
+"Suche …": [
+"Searching …",
+"Zoeken …"
+],
+"Nach Firmware-Updates suchen": [
+"Check for firmware updates",
+"Naar firmware-updates zoeken"
+],
+"{0} sichern": [
+"Save {0}",
+"{0} opslaan"
+],
+"{0} herunterladen": [
+"Download {0}",
+"{0} downloaden"
+],
+"App-Version": [
+"App version",
+"Appversie"
+],
+"Kopplung entfernen?": [
+"Remove pairing?",
+"Koppeling verwijderen?"
+],
+"Danach verbindet sich das iPhone nur noch über das WLAN.": [
+"After that the iPhone only connects over Wi-Fi.",
+"Daarna verbindt de iPhone alleen nog via wifi."
+],
+"Die Versionen deiner Geräte sind noch nicht bekannt. Verbinde dich einmal mit dem Display.": [
+"The versions of your devices are not known yet. Connect to the display once.",
+"De versies van je apparaten zijn nog niet bekend. Maak eenmaal verbinding met het display."
+],
+"Installiert: Display {0}": [
+"Installed: display {0}",
+"Geïnstalleerd: display {0}"
+],
+", Sensor {0}": [
+", sensor {0}",
+", sensor {0}"
+],
+"Lade die Datei, sichere sie in „Dateien“ und wähle sie dann beim Funkupdate aus.": [
+"Download the file, save it to “Files” and then choose it in the wireless update.",
+"Download het bestand, bewaar het in “Bestanden” en kies het daarna bij de draadloze update."
+],
+"Lade {0} …": [
+"Downloading {0} …",
+"{0} wordt gedownload …"
+],
+"Jetzt auf „sichern“ tippen und „In Dateien sichern“ wählen.": [
+"Now tap “Save” and choose “Save to Files”.",
+"Tik nu op “opslaan” en kies “Bewaar in Bestanden”."
+],
+"Die Datei ist unvollständig.": [
+"The file is incomplete.",
+"Het bestand is onvolledig."
+],
+"Datei unvollständig": [
+"File incomplete",
+"Bestand onvolledig"
+],
+"Sensor": [
+"Sensor",
+"Sensor"
+],
+"Display": [
+"Display",
+"Display"
+],
+"Display und Sensor (eine Datei) {0}": [
+"Display and sensor (one file) {0}",
+"Display en sensor (één bestand) {0}"
+],
+"Display {0}": [
+"Display {0}",
+"Display {0}"
+],
+"Sensor {0}": [
+"Sensor {0}",
+"Sensor {0}"
+],
+"Neues Caravan-Update": [
+"New caravan update",
+"Nieuwe caravanupdate"
+],
+"{0} – antippen zum Laden": [
+"{0} – tap to download",
+"{0} – tik om te downloaden"
+],
+"GitHub antwortet gerade nicht (Code {0}).": [
+"GitHub is not responding right now (code {0}).",
+"GitHub reageert nu niet (code {0})."
+],
+"Keine Internetverbindung. Schalte die mobilen Daten ein oder wechsle in ein WLAN mit Internet.": [
+"No internet connection. Turn on mobile data or switch to a Wi-Fi with internet.",
+"Geen internetverbinding. Zet mobiele data aan of kies een wifinetwerk met internet."
+],
+"Antwort unerwartet gross": [
+"Response unexpectedly large",
+"Antwoord onverwacht groot"
+],
+"Updates": [
+"Updates",
+"Updates"
+],
+"In der Demo wird nicht nach Updates gesucht.": [
+"The demo does not check for updates.",
+"In de demo wordt niet naar updates gezocht."
+],
+"Suche nach Updates …": [
+"Checking for updates …",
+"Naar updates zoeken …"
+],
+"{0} ist aktuell.": [
+"{0} is up to date.",
+"{0} is actueel."
+],
+"Display und Sensor sind auf dem neuesten Stand.": [
+"Display and sensor are up to date.",
+"Display en sensor zijn bijgewerkt."
+],
+"Die Versionen deiner Geräte sind noch nicht bekannt. Verbinde dich einmal mit dem Display und prüfe dann erneut.": [
+"The versions of your devices are not known yet. Connect to the display once, then check again.",
+"De versies van je apparaten zijn nog niet bekend. Maak eenmaal verbinding met het display en controleer dan opnieuw."
+],
+"Neu verfügbar:": [
+"Newly available:",
+"Nieuw beschikbaar:"
+],
+"Die Dateien werden unter „Downloads“ gespeichert.": [
+"The files are saved in “Downloads”.",
+"De bestanden worden in “Downloads” opgeslagen."
+],
+"Caravan-Update": [
+"Caravan update",
+"Caravanupdate"
+],
+"Herunterladen": [
+"Download",
+"Downloaden"
+],
+"Später": [
+"Later",
+"Later"
+],
+"Lade herunter …": [
+"Downloading …",
+"Downloaden …"
+],
+"Laden fehlgeschlagen": [
+"Download failed",
+"Downloaden mislukt"
+],
+"Firmware: am Display das Funkupdate freigeben, dann in den Einstellungen die Datei auswählen.": [
+"Firmware: allow the wireless update on the display, then choose the file in the settings.",
+"Firmware: sta de draadloze update toe op het display en kies daarna het bestand in de instellingen."
+],
+"App: Auf „Installieren“ tippen. Beim ersten Mal fragt Android, ob diese App andere installieren darf.": [
+"App: tap “Install”. The first time, Android asks whether this app may install others.",
+"App: tik op “Installeren”. De eerste keer vraagt Android of deze app andere mag installeren."
+],
+"Gespeichert unter „Downloads“": [
+"Saved in “Downloads”",
+"Opgeslagen in “Downloads”"
+],
+"Installieren": [
+"Install",
+"Installeren"
+],
+"Installieren nicht möglich": [
+"Cannot install",
+"Installeren niet mogelijk"
+],
+"Öffne die APK selbst unter „Downloads“.": [
+"Open the APK yourself in “Downloads”.",
+"Open de APK zelf in “Downloads”."
+],
+"Willkommen": [
+"Welcome",
+"Welkom"
+],
+"Kopple dein Handy per Bluetooth mit dem Display. Ohne Bluetooth geht es auch über das WLAN.": [
+"Pair your phone with the display via Bluetooth. Without Bluetooth it also works over Wi-Fi.",
+"Koppel je telefoon via Bluetooth met het display. Zonder Bluetooth kan het ook via wifi."
+],
+"Kopple dein iPhone per Bluetooth mit dem Display. Ohne Bluetooth geht es auch über das WLAN.": [
+"Pair your iPhone with the display via Bluetooth. Without Bluetooth it also works over Wi-Fi.",
+"Koppel je iPhone via Bluetooth met het display. Zonder Bluetooth kan het ook via wifi."
+],
+"Keine Antwort vom Display. Die Werte sind veraltet.": [
+"No reply from the display. The values are out of date.",
+"Geen antwoord van het display. De waarden zijn verouderd."
+],
+"Demo-Modus: Alle Werte sind erfunden.": [
+"Demo mode: all values are made up.",
+"Demomodus: alle waarden zijn verzonnen."
+],
+"‹ Zurück": [
+"‹ Back",
+"‹ Terug"
+],
+"Neu laden": [
+"Reload",
+"Opnieuw laden"
+],
+"‹ Setup": [
+"‹ Setup",
+"‹ Setup"
+],
+"Hat nicht geklappt": [
+"That didn't work",
+"Niet gelukt"
+],
+"Keine Verbindung zum Display": [
+"No connection to the display",
+"Geen verbinding met het display"
+],
+"Keine Verbindung zum Display.": [
+"No connection to the display.",
+"Geen verbinding met het display."
+],
+"Anmelden": [
+"Sign in",
+"Aanmelden"
+],
+"Anmelden und merken": [
+"Sign in and remember",
+"Aanmelden en onthouden"
+],
+"Gib das Passwort für die Einstellungen ein, das am Display gesetzt wurde.": [
+"Enter the settings password that was set on the display.",
+"Voer het instellingenwachtwoord in dat op het display is ingesteld."
+],
+"Das Passwort für die Einstellungen, das am Display gesetzt wurde.": [
+"The settings password that was set on the display.",
+"Het instellingenwachtwoord dat op het display is ingesteld."
+],
+"Passwort, das am Display gesetzt wurde": [
+"Password set on the display",
+"Wachtwoord dat op het display is ingesteld"
+],
+"Passwort": [
+"Password",
+"Wachtwoord"
+],
+"Passwort anzeigen": [
+"Show password",
+"Wachtwoord tonen"
+],
+"Bitte ausfüllen": [
+"Please fill in",
+"Vul dit in"
+],
+"Abbrechen": [
+"Cancel",
+"Annuleren"
+],
+"Anmeldung nötig": [
+"Sign-in required",
+"Aanmelden nodig"
+],
+"Speichern": [
+"Save",
+"Opslaan"
+],
+"In der Demo gibt es kein Display, das aktualisiert werden kann.": [
+"The demo has no display that could be updated.",
+"In de demo is er geen display om bij te werken."
+],
+"Noch keins gewählt": [
+"None chosen yet",
+"Nog niets gekozen"
+],
+"Erneut verbinden": [
+"Reconnect",
+"Opnieuw verbinden"
+],
+"Mit Bluetooth koppeln": [
+"Pair via Bluetooth",
+"Koppelen via Bluetooth"
+],
+"Demo ansehen": [
+"View demo",
+"Demo bekijken"
+],
+"Anderes WLAN wählen": [
+"Choose another Wi-Fi",
+"Ander wifinetwerk kiezen"
+],
+"WLAN-Einstellungen des Handys": [
+"Phone's Wi-Fi settings",
+"Wifi-instellingen van de telefoon"
+],
+"Zurück zur App": [
+"Back to the app",
+"Terug naar de app"
+],
+"Seite nicht erreichbar": [
+"Page not reachable",
+"Pagina niet bereikbaar"
+],
+"Die Seite ist nicht erreichbar.": [
+"The page is not reachable.",
+"De pagina is niet bereikbaar."
+],
+"Hinweis": [
+"Note",
+"Melding"
+],
+"Bitte bestätigen": [
+"Please confirm",
+"Bevestig"
+],
+"Fortfahren": [
+"Continue",
+"Doorgaan"
+],
+"Eingabe": [
+"Input",
+"Invoer"
+],
+"Einstellungen entsperren": [
+"Unlock settings",
+"Instellingen ontgrendelen"
+],
+"Melde dich mit dem Passwort an, das am Display gesetzt wurde.": [
+"Sign in with the password set on the display.",
+"Meld je aan met het wachtwoord dat op het display is ingesteld."
+],
+"Benutzername": [
+"User name",
+"Gebruikersnaam"
+],
+"Auf diesem Handy merken": [
+"Remember on this phone",
+"Onthouden op deze telefoon"
+],
+"Bluetooth": [
+"Bluetooth",
+"Bluetooth"
+],
+"Ohne die Berechtigung geht die Verbindung nur über das WLAN.": [
+"Without the permission the connection only works over Wi-Fi.",
+"Zonder toestemming werkt de verbinding alleen via wifi."
+],
+"Caravan-WLAN": [
+"Caravan Wi-Fi",
+"Caravan-wifi"
+],
+"WLAN einschalten": [
+"Turn on Wi-Fi",
+"Wifi inschakelen"
+],
+"WLAN einrichten": [
+"Set up Wi-Fi",
+"Wifi instellen"
+],
+"Standort einschalten": [
+"Turn on location",
+"Locatie inschakelen"
+],
+"Gespeichert": [
+"Saved",
+"Opgeslagen"
+],
+", Signal {0} von 4": [
+", signal {0} of 4",
+", signaal {0} van 4"
+],
+", gespeichert": [
+", saved",
+", opgeslagen"
+],
+"Suche läuft. WLAN und Standort müssen eingeschaltet sein.": [
+"Searching. Wi-Fi and location must be turned on.",
+"Bezig met zoeken. Wifi en locatie moeten aan staan."
+],
+"Tippe auf das WLAN deines Displays.": [
+"Tap your display's Wi-Fi.",
+"Tik op het wifinetwerk van je display."
+],
+"Neu suchen": [
+"Search again",
+"Opnieuw zoeken"
+],
+"Name eintippen": [
+"Type the name",
+"Naam intypen"
+],
+"WLAN-Name des Displays": [
+"Display's Wi-Fi name",
+"Wifinaam van het display"
+],
+"WLAN-Name": [
+"Wi-Fi name",
+"Wifinaam"
+],
+"WLAN des Displays": [
+"Display's Wi-Fi",
+"Wifi van het display"
+],
+"WLAN-Passwort": [
+"Wi-Fi password",
+"Wifiwachtwoord"
+],
+"Speichern und verbinden": [
+"Save and connect",
+"Opslaan en verbinden"
+],
+"8 bis 63 Zeichen": [
+"8 to 63 characters",
+"8 tot 63 tekens"
+],
+"8 bis 63 Zeichen.": [
+"8 to 63 characters.",
+"8 tot 63 tekens."
+],
+"Das WLAN-Passwort hat mindestens 8 Zeichen.": [
+"The Wi-Fi password has at least 8 characters.",
+"Het wifiwachtwoord heeft minstens 8 tekens."
+],
+"WLAN wählen": [
+"Choose Wi-Fi",
+"Wifi kiezen"
+],
+"Suche dein Display": [
+"Looking for your display",
+"Je display zoeken"
+],
+"Über Bluetooth …": [
+"Via Bluetooth …",
+"Via Bluetooth …"
+],
+"Suche dein Display über Bluetooth …": [
+"Looking for your display via Bluetooth …",
+"Je display zoeken via Bluetooth …"
+],
+"Neu koppeln": [
+"Pair again",
+"Opnieuw koppelen"
+],
+"Das Display kennt dieses Handy nicht mehr.": [
+"The display no longer knows this phone.",
+"Het display kent deze telefoon niet meer."
+],
+"Das Display kennt dieses iPhone nicht mehr.": [
+"The display no longer knows this iPhone.",
+"Het display kent deze iPhone niet meer."
+],
+"Keine Verbindung": [
+"No connection",
+"Geen verbinding"
+],
+"Kopple dein Handy neu.": [
+"Pair your phone again.",
+"Koppel je telefoon opnieuw."
+],
+"Dieses Handy hat kein Bluetooth.": [
+"This phone has no Bluetooth.",
+"Deze telefoon heeft geen Bluetooth."
+],
+"Diese Android-Version sucht Bluetooth-Geräte nur bei eingeschaltetem Standort.": [
+"This Android version only finds Bluetooth devices with location turned on.",
+"Deze Android-versie vindt Bluetooth-apparaten alleen met locatie aan."
+],
+"Handy koppeln": [
+"Pair phone",
+"Telefoon koppelen"
+],
+"Am Display: Einstellungen → WLAN und Handy → Koppeln. Den sechsstelligen Code hier eingeben, er gilt 2 Minuten.": [
+"On the display: Settings → Wi-Fi and phone → Pair. Enter the six-digit code here, it is valid for 2 minutes.",
+"Op het display: Instellingen → wifi en telefoon → Koppelen. Voer hier de zescijferige code in, die is 2 minuten geldig."
+],
+"Am Display: Einstellungen → WLAN und Handy → Koppeln. Der Code gilt 2 Minuten.": [
+"On the display: Settings → Wi-Fi and phone → Pair. The code is valid for 2 minutes.",
+"Op het display: Instellingen → wifi en telefoon → Koppelen. De code is 2 minuten geldig."
+],
+"Code vom Display": [
+"Code from the display",
+"Code van het display"
+],
+"Koppeln": [
+"Pair",
+"Koppelen"
+],
+"Koppeln läuft …": [
+"Pairing …",
+"Bezig met koppelen …"
+],
+"Sechs Ziffern": [
+"Six digits",
+"Zes cijfers"
+],
+"Kopple": [
+"Pairing",
+"Koppelen"
+],
+"Bestätige die Bluetooth-Anfrage, falls Android fragt.": [
+"Confirm the Bluetooth request if Android asks.",
+"Bevestig het Bluetooth-verzoek als Android erom vraagt."
+],
+"Gekoppelt": [
+"Paired",
+"Gekoppeld"
+],
+"Nicht gekoppelt": [
+"Not paired",
+"Niet gekoppeld"
+],
+"Nicht gekoppelt.": [
+"Not paired.",
+"Niet gekoppeld."
+],
+"Kopplung entfernen": [
+"Remove pairing",
+"Koppeling verwijderen"
+],
+"Dieses Handy verbindet sich danach nur noch über das WLAN.": [
+"After that this phone only connects over Wi-Fi.",
+"Daarna verbindt deze telefoon alleen nog via wifi."
+],
+"Entfernen": [
+"Remove",
+"Verwijderen"
+],
+"Nicht verbunden": [
+"Not connected",
+"Niet verbonden"
+],
+"Die Kopplung ist entfernt.": [
+"The pairing has been removed.",
+"De koppeling is verwijderd."
+],
+"Einen Moment …": [
+"One moment …",
+"Een ogenblik …"
+],
+"Verbinde": [
+"Connecting",
+"Verbinden"
+],
+"Mit „{0}“. Beim ersten Mal fragt Android um Erlaubnis.": [
+"To “{0}”. The first time, Android asks for permission.",
+"Met “{0}”. De eerste keer vraagt Android om toestemming."
+],
+"Verbinde mit „{0}“ …": [
+"Connecting to “{0}” …",
+"Verbinden met “{0}” …"
+],
+"Ist das Display eingeschaltet und das WLAN-Passwort richtig?": [
+"Is the display on and the Wi-Fi password correct?",
+"Staat het display aan en klopt het wifiwachtwoord?"
+],
+"Ist es eingeschaltet und das WLAN-Passwort richtig?": [
+"Is it on and the Wi-Fi password correct?",
+"Staat het aan en klopt het wifiwachtwoord?"
+],
+"Verbindung verloren": [
+"Connection lost",
+"Verbinding verbroken"
+],
+"Neuer Versuch in wenigen Sekunden.": [
+"Trying again in a few seconds.",
+"Over enkele seconden opnieuw."
+],
+"Verbindung verloren. Neuer Versuch in wenigen Sekunden.": [
+"Connection lost. Trying again in a few seconds.",
+"Verbinding verbroken. Over enkele seconden opnieuw."
+],
+"Verbindung pausiert.": [
+"Connection paused.",
+"Verbinding gepauzeerd."
+],
+"Verbinde mit dem Caravan-WLAN …": [
+"Connecting to the caravan Wi-Fi …",
+"Verbinden met de caravan-wifi …"
+],
+"Die Weboberfläche braucht das WLAN des Displays.": [
+"The web interface needs the display's Wi-Fi.",
+"De webinterface heeft de wifi van het display nodig."
+],
+"Wähle es unter Einstellungen → WLAN und tippe dann auf „Neu laden“.": [
+"Choose it in Settings → Wi-Fi, then tap “Reload”.",
+"Kies het onder Instellingen → Wifi en tik daarna op “Opnieuw laden”."
+],
+"Wähle das WLAN unter Einstellungen → WLAN.": [
+"Choose the Wi-Fi in Settings → Wi-Fi.",
+"Kies het netwerk onder Instellingen → Wifi."
+],
+"Automatisch verbinden ging nicht. Wähle „{0}“ unter Einstellungen → WLAN und tippe dann auf „Erneut verbinden“.": [
+"Could not connect automatically. Choose “{0}” in Settings → Wi-Fi, then tap “Reconnect”.",
+"Automatisch verbinden lukte niet. Kies “{0}” onder Instellingen → Wifi en tik daarna op “Opnieuw verbinden”."
+],
+"Bluetooth ist ausgeschaltet.": [
+"Bluetooth is turned off.",
+"Bluetooth staat uit."
+],
+"Bluetooth ist nicht bereit.": [
+"Bluetooth is not ready.",
+"Bluetooth is niet gereed."
+],
+"Verbindung ließ sich nicht aufbauen.": [
+"Could not connect.",
+"Kon geen verbinding maken."
+],
+"Das Display nimmt keine Verbindung an.": [
+"The display does not accept a connection.",
+"Het display accepteert geen verbinding."
+],
+"Dienste nicht lesbar.": [
+"Services cannot be read.",
+"Services niet leesbaar."
+],
+"Dieses Display kennt den Handy-Zugang noch nicht (ab Cockpit 2.2.0).": [
+"This display does not support phone access yet (needs Cockpit 2.2.0).",
+"Dit display ondersteunt telefoontoegang nog niet (vanaf Cockpit 2.2.0)."
+],
+"Handy-Zugang unvollständig.": [
+"Phone access incomplete.",
+"Telefoontoegang onvolledig."
+],
+"Antworten ließen sich nicht abonnieren.": [
+"Could not subscribe to replies.",
+"Kon niet op antwoorden abonneren."
+],
+"Kein Display in Reichweite gefunden.": [
+"No display found in range.",
+"Geen display binnen bereik gevonden."
+],
+"Abgebrochen": [
+"Cancelled",
+"Geannuleerd"
+],
+"Verschlüsselung ließ sich nicht starten.": [
+"Could not start encryption.",
+"Versleuteling kon niet worden gestart."
+],
+"Die Bluetooth-Kopplung wurde nicht bestätigt.": [
+"The Bluetooth pairing was not confirmed.",
+"De Bluetooth-koppeling is niet bevestigd."
+],
+"Bluetooth-Verbindung getrennt": [
+"Bluetooth disconnected",
+"Bluetooth-verbinding verbroken"
+],
+"Der Code ist falsch.": [
+"The code is wrong.",
+"De code is onjuist."
+],
+"Am Display ist kein Kopplungsfenster offen.": [
+"No pairing window is open on the display.",
+"Op het display staat geen koppelvenster open."
+],
+"Zu viele Fehlversuche. Öffne die Kopplung am Display neu.": [
+"Too many failed attempts. Open pairing on the display again.",
+"Te veel mislukte pogingen. Open het koppelen opnieuw op het display."
+],
+"Anmeldung fehlgeschlagen (Fehler {0})": [
+"Sign-in failed (error {0})",
+"Aanmelden mislukt (fout {0})"
+],
+"Anmeldung fehlgeschlagen (Fehler {0}).": [
+"Sign-in failed (error {0}).",
+"Aanmelden mislukt (fout {0})."
+],
+"Senden fehlgeschlagen": [
+"Sending failed",
+"Verzenden mislukt"
+],
+"Zeitüberschreitung bei Bluetooth": [
+"Bluetooth timed out",
+"Time-out bij Bluetooth"
+],
+"Verschlüsselung abgelehnt. Entferne „CaravanDisplay“ in den Bluetooth-Einstellungen und versuche es neu.": [
+"Encryption refused. Remove “CaravanDisplay” in the Bluetooth settings and try again.",
+"Versleuteling geweigerd. Verwijder “CaravanDisplay” in de Bluetooth-instellingen en probeer opnieuw."
+],
+"Verschlüsselung abgelehnt. Entferne „CaravanDisplay“ unter Einstellungen → Bluetooth.": [
+"Encryption refused. Remove “CaravanDisplay” in Settings → Bluetooth.",
+"Versleuteling geweigerd. Verwijder “CaravanDisplay” onder Instellingen → Bluetooth."
+],
+"Bluetooth-Fehler {0}": [
+"Bluetooth error {0}",
+"Bluetooth-fout {0}"
+],
+"Erlaube Bluetooth unter Einstellungen → Caravan Cockpit.": [
+"Allow Bluetooth in Settings → Caravan Cockpit.",
+"Sta Bluetooth toe onder Instellingen → Caravan Cockpit."
+],
+"Dieses Gerät hat kein Bluetooth.": [
+"This device has no Bluetooth.",
+"Dit apparaat heeft geen Bluetooth."
+],
+"Das Display antwortet nicht": [
+"The display is not responding",
+"Het display reageert niet"
+],
+"Antwort zu groß": [
+"Response too large",
+"Antwoord te groot"
+],
+"Antwort unlesbar": [
+"Response unreadable",
+"Antwoord onleesbaar"
+],
+"Passwort falsch oder kurz gesperrt": [
+"Wrong password or briefly locked",
+"Verkeerd wachtwoord of kort geblokkeerd"
+],
+"Das Display nimmt diesen Wert nicht an.": [
+"The display does not accept this value.",
+"Het display accepteert deze waarde niet."
+],
+"Das Display lehnt ab. Ist dort ein Passwort für die Einstellungen gesetzt, und läuft die neueste Firmware?": [
+"The display refuses. Is a settings password set there, and is the latest firmware running?",
+"Het display weigert. Is daar een instellingenwachtwoord ingesteld en draait de nieuwste firmware?"
+],
+"Das kennt diese Display-Firmware noch nicht.": [
+"This display firmware does not support that yet.",
+"Deze displayfirmware ondersteunt dat nog niet."
+],
+"Die Sensor-Box oder der Sensor ist gerade nicht erreichbar.": [
+"The sensor box or the sensor cannot be reached right now.",
+"De sensorbox of de sensor is nu niet bereikbaar."
+],
+"Das Display antwortet mit Fehler {0}": [
+"The display replies with error {0}",
+"Het display antwoordt met fout {0}"
+],
+"Dieses Handy ist am Display nicht mehr angemeldet. Kopple es neu.": [
+"This phone is no longer registered on the display. Pair it again.",
+"Deze telefoon is niet meer aangemeld bij het display. Koppel opnieuw."
+],
+"Dieses iPhone ist am Display nicht mehr angemeldet. Kopple es neu.": [
+"This iPhone is no longer registered on the display. Pair it again.",
+"Deze iPhone is niet meer aangemeld bij het display. Koppel opnieuw."
+],
+"Anzeige": [
+"Screen",
+"Scherm"
+],
+"Sensoren": [
+"Sensors",
+"Sensoren"
+],
+"Wasser und Waage": [
+"Water and level",
+"Water en waterpas"
+],
+"Batterie und Strom": [
+"Battery and power",
+"Accu en stroom"
+],
+"Verbindungen": [
+"Connections",
+"Verbindingen"
+],
+"System": [
+"System",
+"Systeem"
+],
+"Norddeutschland": [
+"Northern Germany",
+"Noord-Duitsland"
+],
+"Mitteldeutschland": [
+"Central Germany",
+"Midden-Duitsland"
+],
+"Süddeutschland": [
+"Southern Germany",
+"Zuid-Duitsland"
+],
+"Österreich": [
+"Austria",
+"Oostenrijk"
+],
+"Schweiz": [
+"Switzerland",
+"Zwitserland"
+],
+"Niederlande / Belgien": [
+"Netherlands / Belgium",
+"Nederland / België"
+],
+"Dänemark": [
+"Denmark",
+"Denemarken"
+],
+"Südschweden": [
+"Southern Sweden",
+"Zuid-Zweden"
+],
+"Südnorwegen": [
+"Southern Norway",
+"Zuid-Noorwegen"
+],
+"Nordfrankreich": [
+"Northern France",
+"Noord-Frankrijk"
+],
+"Südfrankreich": [
+"Southern France",
+"Zuid-Frankrijk"
+],
+"Nordspanien": [
+"Northern Spain",
+"Noord-Spanje"
+],
+"Südspanien": [
+"Southern Spain",
+"Zuid-Spanje"
+],
+"Norditalien": [
+"Northern Italy",
+"Noord-Italië"
+],
+"Süditalien": [
+"Southern Italy",
+"Zuid-Italië"
+],
+"Kroatien": [
+"Croatia",
+"Kroatië"
+],
+"Slowenien": [
+"Slovenia",
+"Slovenië"
+],
+"Tschechien": [
+"Czechia",
+"Tsjechië"
+],
+"Polen": [
+"Poland",
+"Polen"
+],
+"Ungarn": [
+"Hungary",
+"Hongarije"
+],
+"Ausgewählt": [
+"Selected",
+"Geselecteerd"
+],
+"Erneut versuchen": [
+"Try again",
+"Opnieuw proberen"
+],
+"Helligkeit": [
+"Brightness",
+"Helderheid"
+],
+"Tag": [
+"Day",
+"Dag"
+],
+"Automatisch abdunkeln": [
+"Dim automatically",
+"Automatisch dimmen"
+],
+"Nachts abdunkeln": [
+"Dim at night",
+"’s Nachts dimmen"
+],
+"Helligkeit nachts": [
+"Brightness at night",
+"Helderheid ’s nachts"
+],
+"Nach Sonnenstand": [
+"By position of the sun",
+"Op zonnestand"
+],
+"Gegend": [
+"Region",
+"Regio"
+],
+"Versatz zur Dämmerung": [
+"Offset from twilight",
+"Verschuiving t.o.v. schemering"
+],
+"{0} Uhr": [
+"{0}",
+"{0} uur"
+],
+"Beginn": [
+"Start",
+"Begin"
+],
+"Ende": [
+"End",
+"Einde"
+],
+"Sprache und Namen": [
+"Language and names",
+"Taal en namen"
+],
+"Sprache am Display": [
+"Language on the display",
+"Taal op het display"
+],
+"Zweiter Temperaturfühler heißt": [
+"Second temperature sensor is called",
+"Tweede temperatuursensor heet"
+],
+"Zweiter Fühler heißt": [
+"Second sensor is called",
+"Tweede sensor heet"
+],
+"Beides startet das Display neu.": [
+"Both restart the display.",
+"Beide herstarten het display."
+],
+"Display neu starten": [
+"Restart display",
+"Display herstarten"
+],
+"Das Display übernimmt die Änderung und startet neu. Die App verbindet sich danach von selbst wieder.": [
+"The display applies the change and restarts. The app then reconnects by itself.",
+"Het display voert de wijziging door en herstart. Daarna verbindt de app vanzelf weer."
+],
+"Ändern und neu starten": [
+"Change and restart",
+"Wijzigen en herstarten"
+],
+"Das Display startet neu": [
+"The display is restarting",
+"Het display herstart"
+],
+"Innen 1 mit dem Fühler am Display": [
+"Inside 1 using the display's sensor",
+"Binnen 1 met de sensor van het display"
+],
+"Quelle für Innen 1": [
+"Source for inside 1",
+"Bron voor binnen 1"
+],
+"Nur Sensor-Box": [
+"Sensor box only",
+"Alleen sensorbox"
+],
+"Mittelwert beider": [
+"Average of both",
+"Gemiddelde van beide"
+],
+"Nur Display-Fühler": [
+"Display sensor only",
+"Alleen displaysensor"
+],
+"Der Fühler am Display wird nicht gelesen.": [
+"The display's sensor is not read.",
+"De sensor van het display wordt niet uitgelezen."
+],
+"Kein Fühler am Display gefunden: Kabel, Anschluss und Adresse 0x76 oder 0x77 prüfen.": [
+"No sensor found on the display: check cable, connector and address 0x76 or 0x77.",
+"Geen sensor op het display gevonden: controleer kabel, aansluiting en adres 0x76 of 0x77."
+],
+"BME280": [
+"BME280",
+"BME280"
+],
+"BMP280 ohne Luftfeuchte": [
+"BMP280 without humidity",
+"BMP280 zonder luchtvochtigheid"
+],
+"Module": [
+"Modules",
+"Modules"
+],
+"Victron": [
+"Victron",
+"Victron"
+],
+"Gaswaage": [
+"Gas scale",
+"Gasweegschaal"
+],
+"Höhe über dem Meer": [
+"Height above sea level",
+"Hoogte boven zeeniveau"
+],
+"Höhe": [
+"Height",
+"Hoogte"
+],
+"Meter": [
+"Metres",
+"Meter"
+],
+"Damit rechnet das Display den Luftdruck auf Meereshöhe um. Leer löscht die Höhe.": [
+"The display uses this to convert air pressure to sea level. Empty clears the height.",
+"Hiermee rekent het display de luchtdruk om naar zeeniveau. Leeg wist de hoogte."
+],
+"Höhe speichern": [
+"Save height",
+"Hoogte opslaan"
+],
+"Höhe gelöscht": [
+"Height cleared",
+"Hoogte gewist"
+],
+"Test": [
+"Test",
+"Test"
+],
+"Demo-Daten": [
+"Demo data",
+"Demogegevens"
+],
+"Testwerte statt Messwerten; das BMS bleibt echt.": [
+"Test values instead of readings; the BMS stays real.",
+"Testwaarden in plaats van metingen; de BMS blijft echt."
+],
+"Messung": [
+"Measurement",
+"Meting"
+],
+"Quelle": [
+"Source",
+"Bron"
+],
+"Mopeka (Funk)": [
+"Mopeka (radio)",
+"Mopeka (draadloos)"
+],
+"Senso4s (Funk)": [
+"Senso4s (radio)",
+"Senso4s (draadloos)"
+],
+"Gespeichert, die Sensor-Box übernimmt es beim Verbinden.": [
+"Saved, the sensor box applies it when it connects.",
+"Opgeslagen, de sensorbox neemt het over bij het verbinden."
+],
+"Gelesen von": [
+"Read by",
+"Uitgelezen door"
+],
+"Sensor-Box": [
+"Sensor box",
+"Sensorbox"
+],
+"Aktuell": [
+"Current",
+"Actueel"
+],
+"kein Messwert": [
+"no reading",
+"geen meting"
+],
+"aus": [
+"off",
+"uit"
+],
+"Waage leeren (Tara)": [
+"Zero the scale (tare)",
+"Weegschaal tarreren"
+],
+"Tara setzen": [
+"Set tare",
+"Tarra instellen"
+],
+"Die Flasche muss von der Waage genommen sein.": [
+"The cylinder must be off the scale.",
+"De fles moet van de weegschaal zijn."
+],
+"Tara gesetzt": [
+"Tare set",
+"Tarra ingesteld"
+],
+"Leergewicht der Flasche (kg)": [
+"Empty weight of the cylinder (kg)",
+"Leeggewicht van de fles (kg)"
+],
+"Leergewicht": [
+"Empty weight",
+"Leeggewicht"
+],
+"Flaschengröße: 11 kg": [
+"Cylinder size: 11 kg",
+"Flesgrootte: 11 kg"
+],
+"Flaschengröße: {0} kg": [
+"Cylinder size: {0} kg",
+"Flesgrootte: {0} kg"
+],
+"Flaschengröße": [
+"Cylinder size",
+"Flesgrootte"
+],
+"Gasflasche speichern": [
+"Save gas cylinder",
+"Gasfles opslaan"
+],
+"Flasche einstellen": [
+"Set up cylinder",
+"Fles instellen"
+],
+"Mopeka": [
+"Mopeka",
+"Mopeka"
+],
+"Füllhöhe": [
+"Fill height",
+"Vulhoogte"
+],
+"Sensorbatterie": [
+"Sensor battery",
+"Sensorbatterij"
+],
+"Qualität": [
+"Quality",
+"Kwaliteit"
+],
+"{0} von 3": [
+"{0} of 3",
+"{0} van 3"
+],
+"kein Sensor gewählt": [
+"no sensor selected",
+"geen sensor gekozen"
+],
+"keine gültige Messung": [
+"no valid measurement",
+"geen geldige meting"
+],
+"noch kein Paket": [
+"no data yet",
+"nog geen gegevens"
+],
+"Die Werte erscheinen, sobald Sensor-Box oder Display einen Bericht geliefert haben. Den Sensor wählst du unter Verbindungen.": [
+"The values appear once the sensor box or display has delivered a report. Choose the sensor under Connections.",
+"De waarden verschijnen zodra de sensorbox of het display een rapport heeft geleverd. Kies de sensor onder Verbindingen."
+],
+"Füllgewicht (kg)": [
+"Gas weight (kg)",
+"Vulgewicht (kg)"
+],
+"Höhe leer (mm)": [
+"Height empty (mm)",
+"Hoogte leeg (mm)"
+],
+"Höhe voll (mm)": [
+"Height full (mm)",
+"Hoogte vol (mm)"
+],
+"Füllgewicht": [
+"Gas weight",
+"Vulgewicht"
+],
+"Höhe leer": [
+"Height empty",
+"Hoogte leeg"
+],
+"Höhe voll": [
+"Height full",
+"Hoogte vol"
+],
+"Werte für {0}-kg-Flasche eintragen": [
+"Fill in values for a {0} kg cylinder",
+"Waarden voor fles van {0} kg invullen"
+],
+"Gemerkte Werte, mit Speichern übernehmen": [
+"Remembered values, apply with Save",
+"Onthouden waarden, overnemen met Opslaan"
+],
+"Gemerkte Werte, mit Speichern übernehmen.": [
+"Remembered values, apply with Save.",
+"Onthouden waarden, overnemen met Opslaan."
+],
+"Grobe Startwerte, mit Leer und Voll nachstellen": [
+"Rough starting values, adjust with Empty and Full",
+"Ruwe startwaarden, bijstellen met Leeg en Vol"
+],
+"Grobe Startwerte, mit Leer und Voll nachstellen.": [
+"Rough starting values, adjust with Empty and Full.",
+"Ruwe startwaarden, bijstellen met Leeg en Vol."
+],
+"Jetzt als LEER merken": [
+"Remember now as EMPTY",
+"Nu als LEEG onthouden"
+],
+"Jetzt als VOLL merken": [
+"Remember now as FULL",
+"Nu als VOL onthouden"
+],
+"Voll muss höher als leer liegen": [
+"Full must be higher than empty",
+"Vol moet hoger zijn dan leeg"
+],
+"Voll muss höher als leer liegen.": [
+"Full must be higher than empty.",
+"Vol moet hoger zijn dan leeg."
+],
+"Als leer merken": [
+"Remember as empty",
+"Als leeg onthouden"
+],
+"Als voll merken": [
+"Remember as full",
+"Als vol onthouden"
+],
+"Die aktuelle Füllhöhe wird übernommen.": [
+"The current fill height is used.",
+"De huidige vulhoogte wordt overgenomen."
+],
+"Merken": [
+"Remember",
+"Onthouden"
+],
+"Höhe gespeichert": [
+"Height saved",
+"Hoogte opgeslagen"
+],
+"Leer": [
+"Empty",
+"Leeg"
+],
+"Voll": [
+"Full",
+"Vol"
+],
+"in Ordnung": [
+"OK",
+"in orde"
+],
+"Nullabgleich fehlt": [
+"zero calibration missing",
+"nulkalibratie ontbreekt"
+],
+"Batterie leer": [
+"battery empty",
+"batterij leeg"
+],
+"Einrichtungsfehler": [
+"setup error",
+"instelfout"
+],
+"Fertig": [
+"Done",
+"Klaar"
+],
+"Sensor nicht gehört: näher heran oder warten": [
+"Sensor not heard: move closer or wait",
+"Sensor niet gehoord: ga dichterbij of wacht"
+],
+"Kein freier Funkplatz: gleich noch einmal": [
+"No free radio slot: try again shortly",
+"Geen vrije radioplek: probeer zo opnieuw"
+],
+"Verbindung fehlgeschlagen: ist die Hersteller-App noch verbunden?": [
+"Connection failed: is the maker's app still connected?",
+"Verbinding mislukt: is de app van de fabrikant nog verbonden?"
+],
+"Sensor antwortet nicht wie ein Senso4s": [
+"Sensor does not respond like a Senso4s",
+"Sensor reageert niet als een Senso4s"
+],
+"Sensor hat die Änderung abgelehnt": [
+"Sensor rejected the change",
+"Sensor heeft de wijziging geweigerd"
+],
+"Keine Antwort vom Nullabgleich": [
+"No reply from zero calibration",
+"Geen antwoord van de nulkalibratie"
+],
+"Nullabgleich nicht erfolgreich (Flasche noch auf der Waage?)": [
+"Zero calibration failed (cylinder still on the scale?)",
+"Nulkalibratie mislukt (staat de fles nog op de weegschaal?)"
+],
+"Fehlgeschlagen": [
+"Failed",
+"Mislukt"
+],
+"Senso4s": [
+"Senso4s",
+"Senso4s"
+],
+"Füllstand": [
+"Fill level",
+"Vulniveau"
+],
+"Zustand": [
+"Status",
+"Status"
+],
+"Warnung": [
+"Warning",
+"Waarschuwing"
+],
+"noch nicht abgefragt": [
+"not queried yet",
+"nog niet opgevraagd"
+],
+"Temperatur {0}": [
+"Temperature {0}",
+"Temperatuur {0}"
+],
+"Neigung {0}": [
+"Tilt {0}",
+"Helling {0}"
+],
+"Neigung": [
+"Tilt",
+"Helling"
+],
+"Bewegung": [
+"Movement",
+"Beweging"
+],
+"Gasmenge (kg)": [
+"Gas amount (kg)",
+"Hoeveelheid gas (kg)"
+],
+"Gasmenge": [
+"Gas amount",
+"Hoeveelheid gas"
+],
+"Camping": [
+"Camping",
+"Camping"
+],
+"Caravanning": [
+"Caravanning",
+"Caravanning"
+],
+"Heizung": [
+"Heating",
+"Verwarming"
+],
+"Haushalt": [
+"Household",
+"Huishouden"
+],
+"Nutzung: {0}": [
+"Use: {0}",
+"Gebruik: {0}"
+],
+"Nutzung": [
+"Use",
+"Gebruik"
+],
+"Vom Sensor lesen": [
+"Read from sensor",
+"Van sensor lezen"
+],
+"Auf Sensor schreiben": [
+"Write to sensor",
+"Naar sensor schrijven"
+],
+"Nullabgleich": [
+"Zero calibration",
+"Nulkalibratie"
+],
+"Ist die Flasche von der Waage genommen?": [
+"Has the cylinder been taken off the scale?",
+"Is de fles van de weegschaal gehaald?"
+],
+"Abgleichen": [
+"Calibrate",
+"Kalibreren"
+],
+"Wird an den Sensor gesendet …": [
+"Sending to the sensor …",
+"Wordt naar de sensor gestuurd …"
+],
+"Gemessener Abstand": [
+"Measured distance",
+"Gemeten afstand"
+],
+"Abstand bei leerem Tank (mm)": [
+"Distance with empty tank (mm)",
+"Afstand bij lege tank (mm)"
+],
+"Aktuellen Abstand als leer eintragen": [
+"Use current distance as empty",
+"Huidige afstand als leeg invullen"
+],
+"Abstand bei vollem Tank (mm)": [
+"Distance with full tank (mm)",
+"Afstand bij volle tank (mm)"
+],
+"Aktuellen Abstand als voll eintragen": [
+"Use current distance as full",
+"Huidige afstand als vol invullen"
+],
+"Tankvolumen (Liter)": [
+"Tank volume (litres)",
+"Tankinhoud (liter)"
+],
+"Tankvolumen": [
+"Tank volume",
+"Tankinhoud"
+],
+"Tank speichern": [
+"Save tank",
+"Tank opslaan"
+],
+"Fahrzeugmaße für die Wasserwaage": [
+"Vehicle dimensions for the spirit level",
+"Voertuigmaten voor de waterpas"
+],
+"Spurweite (mm)": [
+"Track width (mm)",
+"Spoorbreedte (mm)"
+],
+"Achse bis Stützrad (mm)": [
+"Axle to jockey wheel (mm)",
+"As tot neuswiel (mm)"
+],
+"Spurweite": [
+"Track width",
+"Spoorbreedte"
+],
+"Achse bis Stützrad": [
+"Axle to jockey wheel",
+"As tot neuswiel"
+],
+"Maße speichern": [
+"Save dimensions",
+"Maten opslaan"
+],
+"Aktuelle Position als Nullpunkt": [
+"Current position as zero point",
+"Huidige stand als nulpunt"
+],
+"Kein Abstand gemessen": [
+"No distance measured",
+"Geen afstand gemeten"
+],
+"Kein Abstand gemessen.": [
+"No distance measured.",
+"Geen afstand gemeten."
+],
+"Nennkapazität (Ah), falls das BMS keine liefert": [
+"Rated capacity (Ah), if the BMS gives none",
+"Nominale capaciteit (Ah), als de BMS die niet levert"
+],
+"Reserve (%), bei der die Restlaufzeit endet": [
+"Reserve (%) at which the remaining time ends",
+"Reserve (%) waarbij de resterende tijd eindigt"
+],
+"Nennkapazität": [
+"Rated capacity",
+"Nominale capaciteit"
+],
+"Reserve": [
+"Reserve",
+"Reserve"
+],
+"Strompreis": [
+"Electricity price",
+"Stroomprijs"
+],
+"Euro je kWh": [
+"Euro per kWh",
+"Euro per kWh"
+],
+"Preis speichern": [
+"Save price",
+"Prijs opslaan"
+],
+"Landstrom (Shelly)": [
+"Shore power (Shelly)",
+"Walstroom (Shelly)"
+],
+"Status": [
+"Status",
+"Status"
+],
+"nicht erreichbar": [
+"not reachable",
+"niet bereikbaar"
+],
+"kein Gerät": [
+"no device",
+"geen apparaat"
+],
+"Adresse des Shelly": [
+"Shelly address",
+"Adres van de Shelly"
+],
+"Automatisch suchen": [
+"Search automatically",
+"Automatisch zoeken"
+],
+"Suche läuft …": [
+"Searching …",
+"Bezig met zoeken …"
+],
+"Gefunden: {0}": [
+"Found: {0}",
+"Gevonden: {0}"
+],
+"Kein Shelly gefunden": [
+"No Shelly found",
+"Geen Shelly gevonden"
+],
+"Adresse speichern": [
+"Save address",
+"Adres opslaan"
+],
+"Suchen": [
+"Search",
+"Zoeken"
+],
+"Batterie (BMS)": [
+"Battery (BMS)",
+"Accu (BMS)"
+],
+"Gewählt": [
+"Selected",
+"Gekozen"
+],
+"Sensor-Box suchen": [
+"Search for sensor box",
+"Sensorbox zoeken"
+],
+"{0} · gekoppelt": [
+"{0} · paired",
+"{0} · gekoppeld"
+],
+"· gekoppelt": [
+"· paired",
+"· gekoppeld"
+],
+"Keine Sensor-Box gefunden.": [
+"No sensor box found.",
+"Geen sensorbox gevonden."
+],
+"Zubehör": [
+"Accessories",
+"Accessoires"
+],
+"Nicht gewählt, antippen zum Suchen": [
+"Not selected, tap to search",
+"Niet gekozen, tik om te zoeken"
+],
+"{0} entfernen": [
+"Remove {0}",
+"{0} verwijderen"
+],
+"Zuordnung entfernen": [
+"Remove assignment",
+"Koppeling verwijderen"
+],
+"{0} wird nicht mehr abgefragt.": [
+"{0} is no longer queried.",
+"{0} wordt niet meer uitgelezen."
+],
+"{0}: nichts gefunden.": [
+"{0}: nothing found.",
+"{0}: niets gevonden."
+],
+"Entfernt": [
+"Removed",
+"Verwijderd"
+],
+"Datenquelle": [
+"Data source",
+"Gegevensbron"
+],
+"Auto": [
+"Auto",
+"Auto"
+],
+"VE.Direct": [
+"VE.Direct",
+"VE.Direct"
+],
+"Schlüssel (32 Zeichen)": [
+"Key (32 characters)",
+"Sleutel (32 tekens)"
+],
+"Schlüssel": [
+"Key",
+"Sleutel"
+],
+"Schlüssel speichern": [
+"Save key",
+"Sleutel opslaan"
+],
+"32 Zeichen, nur 0-9 und a-f": [
+"32 characters, only 0-9 and a-f",
+"32 tekens, alleen 0-9 en a-f"
+],
+"32 Zeichen, nur 0-9 und a-f.": [
+"32 characters, only 0-9 and a-f.",
+"32 tekens, alleen 0-9 en a-f."
+],
+"Schlüssel gespeichert": [
+"Key saved",
+"Sleutel opgeslagen"
+],
+"Heim-WLAN des Displays": [
+"Display's home Wi-Fi",
+"Thuisnetwerk van het display"
+],
+"nicht verbunden": [
+"not connected",
+"niet verbonden"
+],
+"WLAN suchen": [
+"Search for Wi-Fi",
+"Wifi zoeken"
+],
+"Heim-WLAN trennen": [
+"Disconnect home Wi-Fi",
+"Thuisnetwerk loskoppelen"
+],
+"Heim-WLAN entfernen": [
+"Remove home Wi-Fi",
+"Thuisnetwerk verwijderen"
+],
+"Das eigene WLAN des Displays bleibt aktiv.": [
+"The display's own Wi-Fi stays on.",
+"De eigen wifi van het display blijft actief."
+],
+"Eigenes WLAN des Displays": [
+"Display's own Wi-Fi",
+"Eigen wifi van het display"
+],
+"Name": [
+"Name",
+"Naam"
+],
+"Neues Passwort (leer lässt es unverändert)": [
+"New password (empty leaves it unchanged)",
+"Nieuw wachtwoord (leeg laat het ongewijzigd)"
+],
+"Danach musst du in der App das Caravan-WLAN neu wählen. Bluetooth bleibt verbunden.": [
+"After that you need to choose the caravan Wi-Fi again in the app. Bluetooth stays connected.",
+"Daarna moet je in de app de caravan-wifi opnieuw kiezen. Bluetooth blijft verbonden."
+],
+"WLAN ändern": [
+"Change Wi-Fi",
+"Wifi wijzigen"
+],
+"1 bis 32 Zeichen": [
+"1 to 32 characters",
+"1 tot 32 tekens"
+],
+"1 bis 32 Zeichen.": [
+"1 to 32 characters.",
+"1 tot 32 tekens."
+],
+"WLAN des Displays ändern": [
+"Change the display's Wi-Fi",
+"Wifi van het display wijzigen"
+],
+"Alle Geräte im WLAN werden kurz getrennt.": [
+"All devices on this Wi-Fi are briefly disconnected.",
+"Alle apparaten op deze wifi worden even losgekoppeld."
+],
+"Ändern": [
+"Change",
+"Wijzigen"
+],
+"(ohne Name)": [
+"(no name)",
+"(zonder naam)"
+],
+"Nichts gefunden.": [
+"Nothing found.",
+"Niets gevonden."
+],
+"· offen": [
+"· open",
+"· open"
+],
+"Das Display verbindet sich mit diesem WLAN.": [
+"The display connects to this Wi-Fi.",
+"Het display maakt verbinding met dit netwerk."
+],
+"Verbinden": [
+"Connect",
+"Verbinden"
+],
+"Display verbindet sich …": [
+"Display is connecting …",
+"Display maakt verbinding …"
+],
+"Keine Netze gefunden.": [
+"No networks found.",
+"Geen netwerken gevonden."
+],
+"Firmware Display": [
+"Firmware display",
+"Firmware display"
+],
+"Firmware Sensor-Box": [
+"Firmware sensor box",
+"Firmware sensorbox"
+],
+"Läuft seit": [
+"Running for",
+"Actief sinds"
+],
+"Freier Speicher": [
+"Free memory",
+"Vrij geheugen"
+],
+"Modulstatus": [
+"Module status",
+"Modulestatus"
+],
+"Werkzeuge": [
+"Tools",
+"Hulpmiddelen"
+],
+"Uhrzeit vom Handy übernehmen": [
+"Take time from phone",
+"Tijd van de telefoon overnemen"
+],
+"Uhr gestellt": [
+"Clock set",
+"Klok ingesteld"
+],
+"Messwerte auf SD-Karte protokollieren": [
+"Log readings to SD card",
+"Meetwaarden op SD-kaart loggen"
+],
+"Sicherung der Einstellungen speichern": [
+"Save settings backup",
+"Back-up van instellingen opslaan"
+],
+"Sicherung sichern": [
+"Save backup",
+"Back-up opslaan"
+],
+"Sicherung der Einstellungen erstellen": [
+"Create settings backup",
+"Back-up van instellingen maken"
+],
+"Das Passwort der Weboberfläche setzt du nur am Display.": [
+"The web interface password is set on the display only.",
+"Het wachtwoord van de webinterface stel je alleen op het display in."
+],
+"Dafür brauchst du das Einstellungs-Passwort. Mit Bluetooth-Kopplung entfällt es.": [
+"This needs the settings password. With Bluetooth pairing it is not needed.",
+"Hiervoor is het instellingenwachtwoord nodig. Met Bluetooth-koppeling niet."
+],
+"Erlaubt sind {0} bis {1}.": [
+"Allowed: {0} to {1}.",
+"Toegestaan: {0} tot {1}."
+],
+"{0} bis {1}": [
+"{0} to {1}",
+"{0} tot {1}"
+],
+"Innentemperatur": [
+"Inside temperature",
+"Binnentemperatuur"
+],
+"Außentemperatur": [
+"Outside temperature",
+"Buitentemperatuur"
+],
+"Vorzelttemperatur": [
+"Awning temperature",
+"Temperatuur voortent"
+],
+"Frischwassertank": [
+"Fresh water tank",
+"Schoonwatertank"
+],
+"JBD-BMS": [
+"JBD BMS",
+"JBD-BMS"
+],
+"Victron Solar": [
+"Victron Solar",
+"Victron Solar"
+],
+"Deaktiviert": [
+"Disabled",
+"Uitgeschakeld"
+],
+"deaktiviert": [
+"disabled",
+"uitgeschakeld"
+],
+"Startet": [
+"Starting",
+"Start op"
+],
+"OK": [
+"OK",
+"OK"
+],
+"Veraltet": [
+"Out of date",
+"Verouderd"
+],
+"Offline": [
+"Offline",
+"Offline"
+],
+"Online": [
+"Online",
+"Online"
+],
+"Instabil": [
+"Unstable",
+"Instabiel"
+],
+"Ungültig": [
+"Invalid",
+"Ongeldig"
+],
+"Info": [
+"Info",
+"Info"
+],
+"Kritisch": [
+"Critical",
+"Kritiek"
+],
+"Neu in Version {0}": [
+"New in version {0}",
+"Nieuw in versie {0}"
+],
+"Neu": [
+"New",
+"Nieuw"
+],
+"Behoben": [
+"Fixed",
+"Opgelost"
+],
+"Verstanden": [
+"Got it",
+"Begrepen"
+],
+"App auf Deutsch, Englisch und Niederländisch, je nach Sprache des Handys": [
+"App in German, English and Dutch, following your phone's language",
+"App in het Duits, Engels en Nederlands, volgens de taal van je telefoon"
+],
+"Demo-Modus zum Ansehen der App ohne Display": [
+"Demo mode to explore the app without a display",
+"Demomodus om de app zonder display te bekijken"
+],
+"Alle Einstellungen des Displays direkt in der App, unter Setup nach Themen; die Weboberfläche brauchst du nur noch für Updates": [
+"All display settings right in the app, grouped by topic under Setup; the web interface is only needed for updates",
+"Alle instellingen van het display direct in de app, per onderwerp onder Setup; de webinterface is alleen nog nodig voor updates"
+],
+"Eigene Anzeige für den Temperaturfühler am Display": [
+"Separate tile for the temperature sensor on the display",
+"Eigen weergave voor de temperatuursensor van het display"
+],
+"Verlauf als CSV und Sicherung der Einstellungen speichern": [
+"Save history as CSV and back up the settings",
+"Verloop als CSV opslaan en instellingen back-uppen"
+],
+"Der zweite Temperaturfühler heißt jetzt wie am Display: Innen 2 oder Vorzelt": [
+"The second temperature sensor now has the same name as on the display: Inside 2 or Awning",
+"De tweede temperatuursensor heet nu zoals op het display: Binnen 2 of Voortent"
+],
+"Victron: nicht mehr „Offline“, wenn er nur nicht lädt; die PV-Spannung nennt, dass sie das Kabel braucht": [
+"Victron: no longer “Offline” when it is just not charging; PV voltage says it needs the cable",
+"Victron: niet meer “Offline” als hij alleen niet laadt; PV-spanning meldt dat de kabel nodig is"
+],
+"offen": [
+"open",
+"open"
+],
+"zu": [
+"closed",
+"dicht"
+],
+"startet": [
+"starting",
+"start op"
+],
+"(Innen 1, orange {0})": [
+"(inside 1, orange {0})",
+"(binnen 1, oranje {0})"
+],
+"unbekannt": [
+"unknown",
+"onbekend"
+],
+"keine": [
+"none",
+"geen"
+],
+"keiner": [
+"none",
+"geen"
+],
+"Kein Shelly gefunden.": [
+"No Shelly found.",
+"Geen Shelly gevonden."
+],
+"Druck": [
+"Pressure",
+"Druk"
+]
+}

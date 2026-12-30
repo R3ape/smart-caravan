@@ -35,7 +35,7 @@ struct Telemetry {
         guard let id = number("solar", "state_id").map(Int.init) else {
             // Aeltere Firmware nennt nur den Text.
             let text = self["solar", "state"] as? String ?? "--"
-            return (text == "Offline" ? "Aus" : text, nil)
+            return (text == "Offline" ? tr("Aus") : text, nil)
         }
         let names = ["Aus", "Bulk", "Absorption", "Float", "Aktiv", "Lagerung", "Ausgleich", "Fehler", "Start"]
         let color: Color?
@@ -45,15 +45,15 @@ struct Telemetry {
         case 7: color = .red
         default: color = nil
         }
-        return (names.indices.contains(id) ? names[id] : "Aktiv", color)
+        return (names.indices.contains(id) ? names[id] : tr("Aktiv"), color)
     }
 
     var weather: String {
         switch Int(number("climate", "weather_trend") ?? 0) {
-        case 1: return "wird schnell schlechter"
-        case 2: return "wird schlechter"
-        case 3: return "bleibt gleich"
-        case 4: return "wird besser"
+        case 1: return tr("wird schnell schlechter")
+        case 2: return tr("wird schlechter")
+        case 3: return tr("bleibt gleich")
+        case 4: return tr("wird besser")
         default: return "–"
         }
     }
@@ -61,19 +61,19 @@ struct Telemetry {
     /// Klartext zur Lage; die Vorzeichen entsprechen der Weboberflaeche (Toleranz 5 mm).
     var advice: String {
         guard let pitch = value("level", "level", "pitch_mm"), let roll = value("level", "level", "roll_mm") else {
-            return "Keine Neigungsdaten"
+            return tr("Keine Neigungsdaten")
         }
         var lines: [String] = []
-        if abs(roll) > 5 { lines.append("\(roll > 0 ? "Links" : "Rechts") \(fmt(abs(roll), 0, "mm")) unterlegen") }
-        if abs(pitch) > 5 { lines.append("Stützrad \(fmt(abs(pitch), 0, "mm")) \(pitch > 0 ? "absenken" : "anheben")") }
-        return lines.isEmpty ? "Steht gerade" : lines.joined(separator: "\n")
+        if abs(roll) > 5 { lines.append(tr(roll > 0 ? tr("Links {0} unterlegen") : tr("Rechts {0} unterlegen"), fmt(abs(roll), 0, "mm"))) }
+        if abs(pitch) > 5 { lines.append(tr(pitch > 0 ? tr("Stützrad {0} absenken") : tr("Stützrad {0} anheben"), fmt(abs(pitch), 0, "mm"))) }
+        return lines.isEmpty ? tr("Steht gerade") : lines.joined(separator: "\n")
     }
 }
 
 func fmt(_ value: Double?, _ digits: Int, _ unit: String) -> String {
     guard let value, value.isFinite else { return "–" }
     let number = value.formatted(.number.precision(.fractionLength(digits))
-        .grouping(.never).locale(Locale(identifier: "de_DE")))
+        .grouping(.never).locale(Language.locale))
     return unit.isEmpty ? number : "\(number) \(unit)"
 }
 

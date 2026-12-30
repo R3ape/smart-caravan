@@ -54,31 +54,31 @@ struct VanOverview: View {
                 context.stroke(Path(roundedRect: CGRect(x: 150, y: 104, width: 44, height: 28), cornerRadius: 3),
                                with: .color(.primary), lineWidth: 2)
                 context.label(water, 172, 85, big: true)
-                context.label("Wasser", 172, 99, big: false)
+                context.label(tr("Wasser"), 172, 99, big: false)
             }
             if let gas {
                 context.box(255, 112, 17, 27, 6, Color.card)
                 let level = 23 * min(max(gasPercent, 0), 100) / 100
                 context.fill(Path(CGRect(x: 257, y: 137 - level, width: 13, height: level)), with: .color(Color.brand))
                 context.label(gas, 270, 86, big: true)
-                context.label("Gas", 270, 100, big: false)
+                context.label(tr("Gas"), 270, 100, big: false)
             }
             if let solar {
-                context.label("Solar", 140, 14, big: false)
+                context.label(tr("Solar"), 140, 14, big: false)
                 context.label(solar, 140, 33, big: true)
             }
             if let inside {
                 context.label(inside, 80, 86, big: true)
-                context.label("Innen", 80, 100, big: false)
+                context.label(tr("Innen"), 80, 100, big: false)
             }
-            if let outside { context.label("Außen \(outside)", 22, 180, big: false, anchor: .bottomLeading) }
-            if let battery { context.label("Batterie \(battery)", 282, 180, big: false, anchor: .bottomTrailing) }
+            if let outside { context.label(tr("Außen") + " \(outside)", 22, 180, big: false, anchor: .bottomLeading) }
+            if let battery { context.label(tr("Batterie") + " \(battery)", 282, 180, big: false, anchor: .bottomTrailing) }
         }
         .aspectRatio(300 / 190, contentMode: .fit)
         .accessibilityElement()
-        .accessibilityLabel(["Wohnwagen", solar.map { "Solar \($0)" }, water.map { "Wasser \($0)" },
-                             gas.map { "Gas \($0)" }, inside.map { "Innen \($0)" },
-                             outside.map { "Außen \($0)" }, battery.map { "Batterie \($0)" }]
+        .accessibilityLabel([tr("Wohnwagen"), solar.map { tr("Solar") + " \($0)" }, water.map { tr("Wasser") + " \($0)" },
+                             gas.map { tr("Gas") + " \($0)" }, inside.map { tr("Innen") + " \($0)" },
+                             outside.map { tr("Außen") + " \($0)" }, battery.map { tr("Batterie") + " \($0)" }]
             .compactMap { $0 }.joined(separator: ", "))
     }
 }

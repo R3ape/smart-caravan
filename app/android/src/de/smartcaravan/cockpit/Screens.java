@@ -79,7 +79,7 @@ final class Screens {
 
     Screen build(int tab) {
         Screen screen = new Screen(a);
-        TextView title = Ui.text(a, TITLES[tab], 28, R.color.text, true);
+        TextView title = Ui.text(a, L.t(TITLES[tab]), 28, R.color.text, true);
         title.setAccessibilityHeading(true);
         screen.root.addView(title, Ui.wide(a, 8));
         if (tab == OVERVIEW) overview(screen);
@@ -108,17 +108,23 @@ final class Screens {
         return Boolean.TRUE.equals(valid(t, module)) ? num(t, group, key) : Double.NaN;
     }
 
+    static String[] translated(String[] texts) {
+        String[] result = new String[texts.length];
+        for (int i = 0; i < texts.length; i++) result[i] = L.t(texts[i]);
+        return result;
+    }
+
     static String fmt(double v, int digits, String unit) {
         if (Double.isNaN(v) || Double.isInfinite(v)) return "–";
-        return String.format(Locale.GERMANY, "%." + digits + "f", v) + (unit.isEmpty() ? "" : " " + unit);
+        return String.format(L.locale(), "%." + digits + "f", v) + (unit.isEmpty() ? "" : " " + unit);
     }
 
     private static String weather(JSONObject t) {
         switch ((int) num(t, "climate", "weather_trend")) {
-            case 1: return "wird schnell schlechter";
-            case 2: return "wird schlechter";
-            case 3: return "bleibt gleich";
-            case 4: return "wird besser";
+            case 1: return L.t("wird schnell schlechter");
+            case 2: return L.t("wird schlechter");
+            case 3: return L.t("bleibt gleich");
+            case 4: return L.t("wird besser");
             default: return "–";
         }
     }
@@ -127,14 +133,14 @@ final class Screens {
     static String[] advice(JSONObject t) {
         double pitch = value(t, "level", "level", "pitch_mm");
         double roll = value(t, "level", "level", "roll_mm");
-        if (Double.isNaN(pitch) || Double.isNaN(roll)) return new String[]{"Keine Neigungsdaten", "?"};
+        if (Double.isNaN(pitch) || Double.isNaN(roll)) return new String[]{L.t("Keine Neigungsdaten"), "?"};
         boolean pitchOk = Math.abs(pitch) <= 5, rollOk = Math.abs(roll) <= 5;
-        if (pitchOk && rollOk) return new String[]{"Steht gerade", "ok"};
+        if (pitchOk && rollOk) return new String[]{L.t("Steht gerade"), "ok"};
         StringBuilder text = new StringBuilder();
-        if (!rollOk) text.append(roll > 0 ? "Links " : "Rechts ").append(fmt(Math.abs(roll), 0, "mm")).append(" unterlegen");
+        if (!rollOk) text.append(L.t(roll > 0 ? L.t("Links {0} unterlegen") : L.t("Rechts {0} unterlegen"), fmt(Math.abs(roll), 0, "mm")));
         if (!pitchOk) {
             if (text.length() > 0) text.append('\n');
-            text.append("Stützrad ").append(fmt(Math.abs(pitch), 0, "mm")).append(pitch > 0 ? " absenken" : " anheben");
+            text.append(L.t(pitch > 0 ? L.t("Stützrad {0} absenken") : L.t("Stützrad {0} anheben"), fmt(Math.abs(pitch), 0, "mm")));
         }
         return new String[]{text.toString(), "tilt"};
     }
@@ -197,7 +203,7 @@ final class Screens {
         JSONObject solar = t == null ? null : t.optJSONObject("solar");
         if (solar == null || !Boolean.TRUE.equals(valid(t, "solar"))) {
             into.setText("--");
-            into.setContentDescription("Ladephase unbekannt");
+            into.setContentDescription(L.t("Ladephase unbekannt"));
             return;
         }
         int id = solar.optInt("state_id", -1);
@@ -207,18 +213,18 @@ final class Screens {
         } else {
             // Aeltere Firmware nennt nur den Text.
             name = solar.optString("state", "--");
-            if (name.equals("Offline")) name = "Aus";
+            if (name.equals("Offline")) name = L.t("Aus");
         }
         int color = id == 1 || id == 2 || id == 6 ? R.color.warn
                 : id == 3 || id == 5 ? R.color.good : id == 7 ? R.color.bad : 0;
         if (color == 0) {
-            into.setText(name);
+            into.setText(L.t(name));
         } else {
-            SpannableString dotted = new SpannableString("● " + name);
+            SpannableString dotted = new SpannableString("● " + L.t(name));
             dotted.setSpan(new ForegroundColorSpan(a.getColor(color)), 0, 1, 0);
             into.setText(dotted);
         }
-        into.setContentDescription("Ladephase " + name);
+        into.setContentDescription(L.t("Ladephase {0}", L.t(name)));
     }
 
     private static final class Tile {
@@ -291,20 +297,20 @@ final class Screens {
         banner.setBackground(Ui.pressable(a, a.getColor(R.color.soft), 18));
         TextView advice = Ui.text(a, "–", 18, R.color.text, true);
         banner.addView(advice);
-        banner.addView(Ui.text(a, "Wasserwaage öffnen", 13, R.color.muted, false));
+        banner.addView(Ui.text(a, L.t("Wasserwaage öffnen"), 13, R.color.muted, false));
         banner.setFocusable(true);
         banner.setOnClickListener(v -> host.open(LEVEL));
 
-        Tile water = tile("Frischwasser", true), gas = tile("Gas", true), battery = tile("Batterie", true),
-                solar = tile("Solar", false), inside = tile("Innen 1", false), probe = tile("Display-Sensor", false),
-                outside = tile("Außen", false);
+        Tile water = tile(L.t("Frischwasser"), true), gas = tile(L.t("Gas"), true), battery = tile(L.t("Batterie"), true),
+                solar = tile(L.t("Solar"), false), inside = tile(L.t("Innen 1"), false), probe = tile(L.t("Display-Sensor"), false),
+                outside = tile(L.t("Außen"), false);
         Runnable arrange = layout == 1 ? null : grid(s.root, water, gas, battery, solar, inside, probe, outside);
 
         LinearLayout more = card(s.root);
-        TextView volt = row(more, "Batterie"), shore = row(more, "Landstrom"), awning = row(more, host.awningName()),
-                display = row(more, "Display-Sensor"),
-                humidity = row(more, "Luftfeuchte innen"), pressure = row(more, "Luftdruck"),
-                forecast = row(more, "Wetter"), door = row(more, "Tür"), second = row(more, "Zweiter Tank");
+        TextView volt = row(more, L.t("Batterie")), shore = row(more, L.t("Landstrom")), awning = row(more, host.awningName()),
+                display = row(more, L.t("Display-Sensor")),
+                humidity = row(more, L.t("Luftfeuchte innen")), pressure = row(more, L.t("Luftdruck")),
+                forecast = row(more, L.t("Wetter")), door = row(more, L.t("Tür")), second = row(more, L.t("Zweiter Tank"));
 
         s.update = t -> {
             advice.setText(advice(t)[0]);
@@ -322,24 +328,24 @@ final class Screens {
                         valid(t, "battery") == null ? null : fmt(soc, 0, "%"));
             }
             water.set(valid(t, "water"), fmt(wp, 0, "%"), fmt(value(t, "water", "water", "fresh_liters"), 0, "l"), wp);
-            gas.set(valid(t, "gas"), fmt(gp, 0, "%"), fmt(value(t, "gas", "gas", "kg"), 1, "kg Rest"), gp);
+            gas.set(valid(t, "gas"), fmt(gp, 0, "%"), fmt(value(t, "gas", "gas", "kg"), 1, L.t("kg Rest")), gp);
             battery.set(valid(t, "battery"), fmt(soc, 0, "%"), fmt(value(t, "battery", "battery", "voltage"), 1, "V"), soc);
             solar.set(valid(t, "solar"), solarFmt(t, "power", 0, "W"), "", Double.NaN);
             phase(solar.detail, t);
-            inside.set(valid(t, "inside"), fmt(in, 1, "°C"), fmt(num(t, "climate", "humidity"), 0, "% Feuchte"), Double.NaN);
+            inside.set(valid(t, "inside"), fmt(in, 1, "°C"), fmt(num(t, "climate", "humidity"), 0, L.t("% Feuchte")), Double.NaN);
             // Den Fuehler am Display nennt die Telemetrie nur, wenn er fuer Innen 1 eingeschaltet ist.
             JSONObject climate = t == null ? null : t.optJSONObject("climate");
             boolean used = climate != null && climate.optInt("inside_mode") != 0;
             boolean found = used && climate.optBoolean("display_ok");
             String own = fmt(found ? num(t, "climate", "inside_display") : Double.NaN, 1, "°C");
-            String extra = !used ? "" : !found ? "Kein Fühler gefunden"
-                    : climate.has("display_humidity") ? fmt(num(t, "climate", "display_humidity"), 0, "% Feuchte")
+            String extra = !used ? "" : !found ? L.t("Kein Fühler gefunden")
+                    : climate.has("display_humidity") ? fmt(num(t, "climate", "display_humidity"), 0, L.t("% Feuchte"))
                     : fmt(num(t, "climate", "display_pressure"), 0, "hPa");
             probe.set(used ? Boolean.TRUE : null, own, extra, Double.NaN);
             display.setText(own);
             // In der reinen Wohnwagen-Ansicht gibt es keine Kacheln, dort steht er als Zeile.
             hide(display, !used || arrange != null);
-            outside.set(valid(t, "outside"), fmt(out, 1, "°C"), "Wetter " + weather(t), Double.NaN);
+            outside.set(valid(t, "outside"), fmt(out, 1, "°C"), L.t("Wetter {0}", weather(t)), Double.NaN);
             if (arrange != null) arrange.run();
 
             volt.setText(fmt(value(t, "battery", "battery", "voltage"), 1, "V") + " · "
@@ -355,7 +361,7 @@ final class Screens {
             forecast.setText(weather(t));
             JSONObject d = t == null ? null : t.optJSONObject("door");
             hide(door, d == null || !d.optBoolean("known"));
-            door.setText(d != null && d.optBoolean("open") ? "offen" : "zu");
+            door.setText(d != null && d.optBoolean("open") ? L.t("offen") : L.t("zu"));
             JSONObject f = t == null ? null : t.optJSONObject("fill2");
             hide(second, f == null || !f.optBoolean("known"));
             second.setText(fmt(num(t, "fill2", "percent"), 0, "%"));
@@ -378,7 +384,7 @@ final class Screens {
 
         VanView rear = new VanView(a, VanView.REAR), side = new VanView(a, VanView.SIDE);
         TextView[] mm = new TextView[2];
-        String[] names = {"Quer (Räder), Blick von hinten", "Längs (Stützrad)"};
+        String[] names = {L.t("Quer (Räder), Blick von hinten"), L.t("Längs (Stützrad)")};
         VanView[] views = {rear, side};
         for (int i = 0; i < 2; i++) {
             LinearLayout card = card(s.root);
@@ -388,7 +394,7 @@ final class Screens {
             mm[i].setGravity(Gravity.CENTER);
             card.addView(mm[i]);
         }
-        s.root.addView(Ui.button(a, "Nullpunkt setzen", true, v -> host.zeroLevel()), Ui.wide(a, 16));
+        s.root.addView(Ui.button(a, L.t("Nullpunkt setzen"), true, v -> host.zeroLevel()), Ui.wide(a, 16));
 
         s.update = t -> {
             String text = advice(t)[0];
@@ -406,37 +412,37 @@ final class Screens {
 
     private void energy(Screen s) {
         LinearLayout trip = card(s.root);
-        TextView since = Ui.text(a, "Urlaub", 13, R.color.muted, false);
+        TextView since = Ui.text(a, L.t("Urlaub"), 13, R.color.muted, false);
         trip.addView(since);
         TextView cost = Ui.text(a, "–", 30, R.color.text, true);
         trip.addView(cost);
-        trip.addView(Ui.text(a, "Landstromkosten im Urlaub", 13, R.color.muted, false));
-        TextView kwh = row(trip, "Strom"), water = row(trip, "Wasser"), gas = row(trip, "Gas"),
-                daily = row(trip, "Pro Tag");
+        trip.addView(Ui.text(a, L.t("Landstromkosten im Urlaub"), 13, R.color.muted, false));
+        TextView kwh = row(trip, L.t("Strom")), water = row(trip, L.t("Wasser")), gas = row(trip, L.t("Gas")),
+                daily = row(trip, L.t("Pro Tag"));
         boolean[] running = {false};
-        TextView toggle = Ui.button(a, "Urlaub starten", false, v -> host.trip(!running[0]));
+        TextView toggle = Ui.button(a, L.t("Urlaub starten"), false, v -> host.trip(!running[0]));
         trip.addView(toggle, Ui.wide(a, 4));
 
         LinearLayout battery = card(s.root);
-        battery.addView(Ui.text(a, "Batterie", 13, R.color.muted, false));
+        battery.addView(Ui.text(a, L.t("Batterie"), 13, R.color.muted, false));
         TextView soc = Ui.text(a, "–", 30, R.color.text, true);
         battery.addView(soc);
-        TextView ah = row(battery, "Restkapazität"), volt = row(battery, "Spannung"), amp = row(battery, "Strom"),
-                temp = row(battery, "Temperatur"), cells = row(battery, "Zellunterschied");
+        TextView ah = row(battery, L.t("Restkapazität")), volt = row(battery, L.t("Spannung")), amp = row(battery, L.language().equals("en") ? "Current" : L.t("Strom")),
+                temp = row(battery, L.t("Temperatur")), cells = row(battery, L.t("Zellunterschied"));
 
         LinearLayout other = card(s.root);
-        TextView solar = row(other, "Solar"), stage = row(other, "Ladephase"), current = row(other, "Ladestrom"),
-                regulator = row(other, "Spannung am Regler"), pv = row(other, "PV-Spannung"), shore = row(other, "Landstrom"),
-                today = row(other, "Landstrom heute");
+        TextView solar = row(other, L.t("Solar")), stage = row(other, L.t("Ladephase")), current = row(other, L.t("Ladestrom")),
+                regulator = row(other, L.t("Spannung am Regler")), pv = row(other, L.t("PV-Spannung")), shore = row(other, L.t("Landstrom")),
+                today = row(other, L.t("Landstrom heute"));
 
         s.update = t -> {
             JSONObject tr = t == null ? null : t.optJSONObject("trip");
             running[0] = tr != null && tr.optBoolean("active");
             long start = tr == null ? 0 : tr.optLong("start_epoch");
             long stop = tr == null ? 0 : tr.optLong("stop_epoch");
-            since.setText(start <= 0 ? "Urlaub" : (running[0] ? "Urlaub läuft seit " : "Letzter Urlaub ab ")
-                    + new SimpleDateFormat("dd.MM.", Locale.GERMANY).format(new Date(start * 1000)));
-            toggle.setText(running[0] ? "Urlaub beenden" : "Urlaub starten");
+            since.setText(start <= 0 ? L.t("Urlaub") : L.t(running[0] ? L.t("Urlaub läuft seit {0}") : L.t("Letzter Urlaub ab {0}"),
+                    new SimpleDateFormat(L.dayPattern(), L.locale()).format(new Date(start * 1000))));
+            toggle.setText(running[0] ? L.t("Urlaub beenden") : L.t("Urlaub starten"));
             toggle.setEnabled(t != null);
             double used = num(t, "shore", "energy_kwh_trip");
             double price = t == null ? Double.NaN : t.optDouble("energy_price");
@@ -451,8 +457,8 @@ final class Screens {
 
             battery.setVisibility(valid(t, "battery") == null ? View.GONE : View.VISIBLE);
             soc.setText(fmt(value(t, "battery", "battery", "soc"), 0, "%"));
-            ah.setText(fmt(value(t, "battery", "battery", "remain_ah"), 0, "") + " von "
-                    + fmt(value(t, "battery", "battery", "full_ah"), 0, "Ah"));
+            ah.setText(L.t("{0} von {1}", fmt(value(t, "battery", "battery", "remain_ah"), 0, ""),
+                    fmt(value(t, "battery", "battery", "full_ah"), 0, "Ah")));
             volt.setText(fmt(value(t, "battery", "battery", "voltage"), 2, "V"));
             amp.setText(fmt(value(t, "battery", "battery", "current"), 1, "A"));
             temp.setText(fmt(value(t, "battery", "battery", "temp"), 0, "°C"));
@@ -463,7 +469,7 @@ final class Screens {
             regulator.setText(solarFmt(t, "battery_voltage", 2, "V"));
             // Erreichbar, aber ohne Spannung: dann laeuft der Regler ueber Bluetooth.
             pv.setText(Boolean.TRUE.equals(valid(t, "solar")) && Double.isNaN(num(t, "solar", "pv_voltage"))
-                    ? "nur mit VE.Direct-Kabel" : solarFmt(t, "pv_voltage", 1, "V"));
+                    ? L.t("nur mit VE.Direct-Kabel") : solarFmt(t, "pv_voltage", 1, "V"));
             for (TextView line : new TextView[]{solar, stage, current, regulator, pv}) {
                 hide(line, valid(t, "solar") == null);
             }
@@ -509,15 +515,15 @@ final class Screens {
         card.addView(chart, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(180)));
         TextView axis = Ui.text(a, "", 12, R.color.muted, false);
         card.addView(axis);
-        TextView csv = Ui.button(a, "Als CSV speichern", false, v -> host.saveCsv(days[0], data[0]));
+        TextView csv = Ui.button(a, L.t("Als CSV speichern"), false, v -> host.saveCsv(days[0], data[0]));
         s.root.addView(csv, Ui.wide(a, 4));
-        TextView login = Ui.button(a, "Anmelden", true, v -> host.login());
+        TextView login = Ui.button(a, L.t("Anmelden"), true, v -> host.login());
         s.root.addView(login, Ui.wide(a, 12));
 
         Runnable draw = () -> {
             int i = chosen[0];
-            name.setText(SERIES[i] + (i == 0 && data[0] != null && data[0].optBoolean("pressure_sealevel")
-                    ? " (Meereshöhe)" : i == 1 ? " (Innen 1, orange " + host.awningName() + ")" : ""));
+            name.setText(L.t(SERIES[i]) + (i == 0 && data[0] != null && data[0].optBoolean("pressure_sealevel")
+                    ? " " + L.t("(Meereshöhe)") : i == 1 ? " " + L.t("(Innen 1, orange {0})", host.awningName()) : ""));
             double[] first = data[0] == null ? new double[0] : numbers(data[0], KEYS[i]);
             double[] second = data[0] == null || i != 1 ? new double[0] : numbers(data[0], "awning");
             double last = Double.NaN, low = Double.NaN, high = Double.NaN;
@@ -530,14 +536,14 @@ final class Screens {
             int digits = i == 1 ? 1 : 0;
             now.setText(fmt(last, digits, UNITS[i]));
             if (data[0] != null) {
-                note.setText(Double.isNaN(last) ? "Für diesen Wert liegt nichts im Protokoll."
-                        : "Von " + fmt(low, digits, "") + " bis " + fmt(high, digits, UNITS[i]));
+                note.setText(Double.isNaN(last) ? L.t("Für diesen Wert liegt nichts im Protokoll.")
+                        : L.t("Von {0} bis {1}", fmt(low, digits, ""), fmt(high, digits, UNITS[i])));
             }
             chart.setVisibility(data[0] == null ? View.GONE : View.VISIBLE);
             csv.setVisibility(chart.getVisibility());
             axis.setVisibility(chart.getVisibility());
-            chart.show(SERIES[i] + ", " + note.getText(), first, second);
-            axis.setText(data[0] == null ? "" : days[0] == 1 ? "Letzte 24 Stunden" : "Letzte 7 Tage");
+            chart.show(L.t(SERIES[i]) + ", " + note.getText(), first, second);
+            axis.setText(data[0] == null ? "" : days[0] == 1 ? L.t("Letzte 24 Stunden") : L.t("Letzte 7 Tage"));
         };
 
         int[] request = {0};
@@ -545,7 +551,7 @@ final class Screens {
             boolean in = host.loggedIn();
             login.setVisibility(in ? View.GONE : View.VISIBLE);
             data[0] = null;
-            note.setText(in ? "Lade …" : "Für den Verlauf brauchst du das Einstellungs-Passwort.");
+            note.setText(in ? L.t("Lade …") : L.t("Für den Verlauf brauchst du das Einstellungs-Passwort."));
             draw.run();
             if (!in) return;
             int mine = ++request[0];
@@ -559,7 +565,7 @@ final class Screens {
                 } else if (result.optBoolean("loading") && tries[0]++ < 10) {
                     s.root.postDelayed(ask[0], 2000);   // das Display rechnet noch
                 } else {
-                    note.setText("Das Display hat noch keinen Verlauf.");
+                    note.setText(L.t("Das Display hat noch keinen Verlauf."));
                 }
             }, problem -> {
                 if (mine != request[0]) return;
@@ -569,11 +575,13 @@ final class Screens {
             ask[0].run();
         };
 
-        choices(range, new String[]{"24 Stunden", "7 Tage"}, true, i -> {
+        choices(range, new String[]{L.t("24 Stunden"), L.t("7 Tage")}, true, i -> {
             days[0] = i == 0 ? 1 : 7;
             load.run();
         });
-        choices(pick, SERIES, false, i -> {
+        String[] labels = translated(SERIES);
+        if (!L.language().equals("de")) labels[0] = L.t("Druck");
+        choices(pick, labels, false, i -> {
             chosen[0] = i;
             draw.run();
         });
@@ -588,7 +596,7 @@ final class Screens {
             }
         };
         draw.run();
-        note.setText("Warte auf das Display …");
+        note.setText(L.t("Warte auf das Display …"));
     }
 
     private LinearLayout segments(LinearLayout into) {
@@ -628,7 +636,7 @@ final class Screens {
     // --------------------------------------------------------------------- Setup
 
     private void setup(Screen s) {
-        s.root.addView(Ui.text(a, "Ansicht der Übersicht", 13, R.color.muted, true), Ui.wide(a, 16));
+        s.root.addView(Ui.text(a, L.t("Ansicht der Übersicht"), 13, R.color.muted, true), Ui.wide(a, 16));
         LinearLayout views = card(s.root);
         TextView[] marks = new TextView[LAYOUTS.length];
         for (int i = 0; i < LAYOUTS.length; i++) {
@@ -637,55 +645,55 @@ final class Screens {
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setMinimumHeight(dp(52));
             row.setBackground(Ui.pressable(a, 0, 12));
-            row.addView(Ui.text(a, LAYOUTS[i], 16, R.color.text, false),
+            row.addView(Ui.text(a, L.t(LAYOUTS[i]), 16, R.color.text, false),
                     new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
             marks[i] = Ui.text(a, "✓", 18, R.color.tint_text, true);
             marks[i].setVisibility(i == host.layout() ? View.VISIBLE : View.INVISIBLE);
             row.addView(marks[i]);
             row.setFocusable(true);
-            row.setContentDescription(LAYOUTS[i] + (i == host.layout() ? ", ausgewählt" : ""));
+            row.setContentDescription(L.t(LAYOUTS[i]) + (i == host.layout() ? L.t(", ausgewählt") : ""));
             row.setOnClickListener(v -> {
                 host.layout(index);
                 for (int k = 0; k < marks.length; k++) {
                     marks[k].setVisibility(k == index ? View.VISIBLE : View.INVISIBLE);
-                    ((View) marks[k].getParent()).setContentDescription(LAYOUTS[k] + (k == index ? ", ausgewählt" : ""));
+                    ((View) marks[k].getParent()).setContentDescription(L.t(LAYOUTS[k]) + (k == index ? L.t(", ausgewählt") : ""));
                 }
             });
             views.addView(row);
         }
 
-        s.root.addView(Ui.text(a, "Einstellungen des Displays", 13, R.color.muted, true), Ui.wide(a, 16));
+        s.root.addView(Ui.text(a, L.t("Einstellungen des Displays"), 13, R.color.muted, true), Ui.wide(a, 16));
         LinearLayout topics = card(s.root);
         for (int i = 0; i < SettingsPages.TOPICS.length; i++) {
             final int topic = i;
-            action(topics, SettingsPages.TOPICS[i], null, () -> host.settings(topic));
+            action(topics, L.t(SettingsPages.TOPICS[i]), null, () -> host.settings(topic));
         }
-        action(topics, "Funkupdate", "Öffnet die Weboberfläche über das WLAN", host::webInterface);
+        action(topics, L.t("Funkupdate"), L.t("Öffnet die Weboberfläche über das WLAN"), host::webInterface);
 
-        s.root.addView(Ui.text(a, "Verbindung dieses Handys", 13, R.color.muted, true), Ui.wide(a, 16));
+        s.root.addView(Ui.text(a, L.t("Verbindung dieses Handys"), 13, R.color.muted, true), Ui.wide(a, 16));
         LinearLayout display = card(s.root);
         if (host.paired()) {
-            action(display, "Bluetooth-Kopplung entfernen",
-                    host.overBluetooth() ? "Verbunden über Bluetooth" : "Gekoppelt", host::unpairBluetooth);
+            action(display, L.t("Bluetooth-Kopplung entfernen"),
+                    host.overBluetooth() ? L.t("Verbunden über Bluetooth") : L.t("Gekoppelt"), host::unpairBluetooth);
         } else {
-            action(display, "Mit Bluetooth koppeln", "Ab Cockpit 2.2.0, ohne WLAN-Wechsel", host::pairBluetooth);
+            action(display, L.t("Mit Bluetooth koppeln"), L.t("Ab Cockpit 2.2.0, ohne WLAN-Wechsel"), host::pairBluetooth);
         }
-        action(display, "Caravan-WLAN", host.wifiName(), host::chooseWifi);
-        View forget = action(display, "Abmelden", "Gespeichertes Passwort löschen", host::logout);
+        action(display, L.t("Caravan-WLAN"), host.wifiName(), host::chooseWifi);
+        View forget = action(display, L.t("Abmelden"), L.t("Gespeichertes Passwort löschen"), host::logout);
         forget.setVisibility(host.savedPassword() ? View.VISIBLE : View.GONE);
 
-        s.root.addView(Ui.text(a, "App", 13, R.color.muted, true), Ui.wide(a, 16));
+        s.root.addView(Ui.text(a, L.t("App"), 13, R.color.muted, true), Ui.wide(a, 16));
         LinearLayout app = card(s.root);
         Switch demo = new Switch(a);
-        demo.setText("Demo-Modus");
+        demo.setText(L.t("Demo-Modus"));
         demo.setTextSize(16);
         demo.setTextColor(a.getColor(R.color.text));
         demo.setMinimumHeight(dp(52));
         demo.setChecked(host.demo());
         demo.setOnCheckedChangeListener((button, on) -> host.demo(on));
         app.addView(demo);
-        app.addView(Ui.text(a, "Erfundene Werte zum Ansehen, ohne Display", 13, R.color.muted, false));
-        action(app, "Nach Updates suchen", (host.updateAvailable() ? "Neue Version verfügbar · " : "")
-                + "App " + Updates.appVersion(a), host::checkUpdates);
+        app.addView(Ui.text(a, L.t("Erfundene Werte zum Ansehen, ohne Display"), 13, R.color.muted, false));
+        action(app, L.t("Nach Updates suchen"), (host.updateAvailable() ? L.t("Neue Version verfügbar · {0}", "") : "")
+                + L.t("App {0}", Updates.appVersion(a)), host::checkUpdates);
     }
 }

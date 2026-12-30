@@ -1,6 +1,7 @@
 # Caravan Cockpit – Anleitung für die Handy-App
 
-Stand: Version 1.6.0, Android ab 10 und iPhone ab iOS 17. Die App ist nur auf Deutsch.
+Stand: Version 1.6.0, Android ab 10 und iPhone ab iOS 17. Die App spricht Deutsch, Englisch und Niederländisch
+und folgt der Sprache des Handys; andere Sprachen erhalten Englisch.
 Alle Bilder stammen aus dem Demo-Modus, die Werte darin sind erfunden.
 
 ## Installieren

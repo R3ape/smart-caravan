@@ -10,19 +10,19 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            screen("Mein Caravan") { OverviewScreen(model: model) { tab = 1 } }
-                .tabItem { Label("Übersicht", systemImage: "house") }.tag(0)
-            screen("Wasserwaage") { LevelScreen(model: model) }
-                .tabItem { Label("Waage", systemImage: "level") }.tag(1)
-            screen("Energie") { EnergyScreen(model: model) }
-                .tabItem { Label("Energie", systemImage: "bolt") }.tag(2)
-            screen("Verlauf") { HistoryScreen(model: model) }
-                .tabItem { Label("Verlauf", systemImage: "chart.xyaxis.line") }.tag(3)
+            screen(tr("Mein Caravan")) { OverviewScreen(model: model) { tab = 1 } }
+                .tabItem { Label(tr("Übersicht"), systemImage: "house") }.tag(0)
+            screen(tr("Wasserwaage")) { LevelScreen(model: model) }
+                .tabItem { Label(tr("Waage"), systemImage: "level") }.tag(1)
+            screen(tr("Energie")) { EnergyScreen(model: model) }
+                .tabItem { Label(tr("Energie"), systemImage: "bolt") }.tag(2)
+            screen(tr("Verlauf")) { HistoryScreen(model: model) }
+                .tabItem { Label(tr("Verlauf"), systemImage: "chart.xyaxis.line") }.tag(3)
             // Das Setup ist auch ohne Display nutzbar.
             NavigationStack {
-                SettingsScreen(model: model).navigationTitle("Setup")
+                SettingsScreen(model: model).navigationTitle(tr("Setup"))
             }
-            .tabItem { Label("Setup", systemImage: "slider.horizontal.3") }.tag(4)
+            .tabItem { Label(tr("Setup"), systemImage: "slider.horizontal.3") }.tag(4)
             .badge(model.updates.count)
         }
         .tint(Color.brand)
@@ -59,13 +59,13 @@ struct ContentView: View {
             ScrollView {
                 VStack(spacing: 12) {
                     if model.demo {
-                        Text("Demo-Modus: Alle Werte sind erfunden.")
+                        Text(tr("Demo-Modus: Alle Werte sind erfunden."))
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Color.warn)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if model.offline {
-                        Text("Keine Antwort vom Display. Die Werte sind veraltet.")
+                        Text(tr("Keine Antwort vom Display. Die Werte sind veraltet."))
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Color.warn)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -89,12 +89,12 @@ struct ConnectionView: View {
     let text: String
     var web = false
 
-    private var working: Bool { web ? text.hasPrefix("Verbinde") : model.busy }
+    private var working: Bool { web ? text.hasPrefix(tr("Verbinde")) : model.busy }
     private var known: Bool { web || model.paired || model.hasNetwork }
 
     var body: some View {
         ContentUnavailableView {
-            Label(working ? "Verbinde" : known ? "Nicht verbunden" : "Willkommen",
+            Label(working ? tr("Verbinde") : known ? tr("Nicht verbunden") : tr("Willkommen"),
                   systemImage: working ? "dot.radiowaves.left.and.right" : known ? "wifi.slash"
                       : "dot.radiowaves.left.and.right")
         } description: {
@@ -104,15 +104,15 @@ struct ConnectionView: View {
                 ProgressView()
             } else {
                 if known {
-                    prominent("Erneut verbinden") { if web { model.openWeb() } else { model.connect() } }
+                    prominent(tr("Erneut verbinden")) { if web { model.openWeb() } else { model.connect() } }
                 } else {
-                    prominent("Mit Bluetooth koppeln") { model.showPairing = true }
+                    prominent(tr("Mit Bluetooth koppeln")) { model.showPairing = true }
                 }
-                Button(model.hasNetwork ? "Anderes WLAN wählen" : "WLAN einrichten") { model.showSetup = true }
+                Button(model.hasNetwork ? tr("Anderes WLAN wählen") : tr("WLAN einrichten")) { model.showSetup = true }
                 if known && !web && !model.paired {
-                    Button("Mit Bluetooth koppeln") { model.showPairing = true }
+                    Button(tr("Mit Bluetooth koppeln")) { model.showPairing = true }
                 }
-                if !web { Button("Demo ansehen") { model.setDemo(true) } }
+                if !web { Button(tr("Demo ansehen")) { model.setDemo(true) } }
             }
         }
         .background(Color(.systemBackground))
@@ -137,22 +137,21 @@ struct PairingView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Code vom Display", text: $code)
+                    TextField(tr("Code vom Display"), text: $code)
                         .keyboardType(.numberPad)
                         .textContentType(.oneTimeCode)
                 } footer: {
-                    Text(problem ?? "Am Display: Einstellungen → WLAN und Handy → Koppeln. "
-                        + "Der Code gilt 2 Minuten.")
+                    Text(problem ?? tr("Am Display: Einstellungen → WLAN und Handy → Koppeln. Der Code gilt 2 Minuten."))
                         .foregroundStyle(problem == nil ? Color.secondary : Color.red)
                 }
                 Section {
-                    Button(working ? "Koppeln läuft …" : "Koppeln", action: submit)
+                    Button(working ? tr("Koppeln läuft …") : tr("Koppeln"), action: submit)
                         .disabled(code.count != 6 || working)
                 }
             }
-            .navigationTitle("Handy koppeln")
+            .navigationTitle(tr("Handy koppeln"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Abbrechen") { dismiss() } }
+            .toolbar { Button(tr("Abbrechen")) { dismiss() } }
         }
         .presentationDetents([.medium, .large])
     }
@@ -183,22 +182,22 @@ struct LoginView: View {
         NavigationStack {
             Form {
                 Section {
-                    SecureField("Passwort", text: $password)
+                    SecureField(tr("Passwort"), text: $password)
                         .textContentType(.password)
                         .onSubmit(submit)
                 } footer: {
-                    Text(problem ?? "Das Passwort für die Einstellungen, das am Display gesetzt wurde.")
+                    Text(problem ?? tr("Das Passwort für die Einstellungen, das am Display gesetzt wurde."))
                         .foregroundStyle(problem == nil ? Color.secondary : Color.red)
                 }
                 Section {
-                    Button("Anmelden", action: submit)
+                    Button(tr("Anmelden"), action: submit)
                         .disabled(password.isEmpty || working)
                 }
             }
-            .navigationTitle("Anmelden")
+            .navigationTitle(tr("Anmelden"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                Button("Abbrechen") { dismiss() }
+                Button(tr("Abbrechen")) { dismiss() }
             }
         }
         .presentationDetents([.medium, .large])
@@ -230,17 +229,17 @@ struct SetupView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("WLAN-Name", text: $ssid)
+                    TextField(tr("WLAN-Name"), text: $ssid)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    SecureField("WLAN-Passwort", text: $password)
+                    SecureField(tr("WLAN-Passwort"), text: $password)
                 } header: {
-                    Text("WLAN des Displays")
+                    Text(tr("WLAN des Displays"))
                 } footer: {
-                    Text("Das WLAN-Passwort hat mindestens 8 Zeichen.")
+                    Text(tr("Das WLAN-Passwort hat mindestens 8 Zeichen."))
                 }
                 Section {
-                    Button("Speichern und verbinden") {
+                    Button(tr("Speichern und verbinden")) {
                         model.save(ssid: ssid.trimmingCharacters(in: .whitespaces), password: password)
                         dismiss()
                     }
@@ -248,9 +247,9 @@ struct SetupView: View {
                               || !(8...63).contains(password.count))
                 }
             }
-            .navigationTitle("Caravan-WLAN")
+            .navigationTitle(tr("Caravan-WLAN"))
             .toolbar {
-                Button("Abbrechen") { dismiss() }
+                Button(tr("Abbrechen")) { dismiss() }
             }
         }
         .onAppear {

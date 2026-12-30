@@ -19,7 +19,7 @@ final class Api {
     /** Anmeldung abgelehnt oder gesperrt; wird nie von selbst wiederholt. */
     static final class Unauthorized extends IOException {
         Unauthorized() {
-            super("Passwort falsch oder kurz gesperrt");
+            super(L.t("Passwort falsch oder kurz gesperrt"));
         }
     }
 
@@ -33,12 +33,11 @@ final class Api {
         }
 
         private static String explain(int status) {
-            if (status == 400 || status == 422) return "Das Display nimmt diesen Wert nicht an.";
-            if (status == 403) return "Das Display lehnt ab. Ist dort ein Passwort für die Einstellungen gesetzt, "
-                    + "und läuft die neueste Firmware?";
-            if (status == 404) return "Das kennt diese Display-Firmware noch nicht.";
-            if (status == 502) return "Die Sensor-Box oder der Sensor ist gerade nicht erreichbar.";
-            return "Das Display antwortet mit Fehler " + status;
+            if (status == 400 || status == 422) return L.t("Das Display nimmt diesen Wert nicht an.");
+            if (status == 403) return L.t("Das Display lehnt ab. Ist dort ein Passwort für die Einstellungen gesetzt, und läuft die neueste Firmware?");
+            if (status == 404) return L.t("Das kennt diese Display-Firmware noch nicht.");
+            if (status == 502) return L.t("Die Sensor-Box oder der Sensor ist gerade nicht erreichbar.");
+            return L.t("Das Display antwortet mit Fehler {0}", status);
         }
     }
 
@@ -65,7 +64,7 @@ final class Api {
         return (method, path, body, password) -> {
             PhoneProto.Reply reply = ble.call(method, path, body);
             if (reply.status == 401) {
-                throw new IOException("Dieses Handy ist am Display nicht mehr angemeldet. Kopple es neu.");
+                throw new IOException(L.t("Dieses Handy ist am Display nicht mehr angemeldet. Kopple es neu."));
             }
             if (reply.status != 200 && reply.status != 202) throw new Refused(reply.status);
             return reply.body;

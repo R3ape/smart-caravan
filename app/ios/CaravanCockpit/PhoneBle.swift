@@ -32,26 +32,26 @@ final class PhoneBle: NSObject {
     /// Sucht das Display (mit Kennung: nur dieses), verbindet, verschluesselt und abonniert.
     func connect(to identifier: UUID?) async throws -> UUID {
         wanted = identifier
-        try await wait(8, "Bluetooth ist nicht bereit.") {
+        try await wait(8, tr("Bluetooth ist nicht bereit.")) {
             central = CBCentralManager(delegate: self, queue: .main)
         }
-        try await wait(identifier == nil ? 10 : 7, "Kein Display in Reichweite gefunden.") {
+        try await wait(identifier == nil ? 10 : 7, tr("Kein Display in Reichweite gefunden.")) {
             central?.scanForPeripherals(withServices: [Self.service])
         }
-        guard let peripheral else { throw Failure(errorDescription: "Kein Display in Reichweite gefunden.") }
+        guard let peripheral else { throw Failure(errorDescription: tr("Kein Display in Reichweite gefunden.")) }
         peripheral.delegate = self
-        try await wait(12, "Das Display nimmt keine Verbindung an.") { central?.connect(peripheral) }
-        try await wait(8, "Dienste nicht lesbar.") { peripheral.discoverServices([Self.service]) }
+        try await wait(12, tr("Das Display nimmt keine Verbindung an.")) { central?.connect(peripheral) }
+        try await wait(8, tr("Dienste nicht lesbar.")) { peripheral.discoverServices([Self.service]) }
         guard let found = peripheral.services?.first(where: { $0.uuid == Self.service }) else {
-            throw Failure(errorDescription: "Dieses Display kennt den Handy-Zugang noch nicht (ab Cockpit 2.2.0).")
+            throw Failure(errorDescription: tr("Dieses Display kennt den Handy-Zugang noch nicht (ab Cockpit 2.2.0)."))
         }
-        try await wait(8, "Dienste nicht lesbar.") { peripheral.discoverCharacteristics(nil, for: found) }
+        try await wait(8, tr("Dienste nicht lesbar.")) { peripheral.discoverCharacteristics(nil, for: found) }
         request = found.characteristics?.first { $0.uuid == Self.requestID }
         response = found.characteristics?.first { $0.uuid == Self.responseID }
-        guard request != nil, let response else { throw Failure(errorDescription: "Handy-Zugang unvollständig.") }
+        guard request != nil, let response else { throw Failure(errorDescription: tr("Handy-Zugang unvollständig.")) }
         // Das Lesen loest die Kopplung von iOS aus; dafuer zeigt das iPhone einen Dialog.
-        try await wait(40, "Die Bluetooth-Kopplung wurde nicht bestätigt.") { peripheral.readValue(for: response) }
-        try await wait(8, "Antworten ließen sich nicht abonnieren.") { peripheral.setNotifyValue(true, for: response) }
+        try await wait(40, tr("Die Bluetooth-Kopplung wurde nicht bestätigt.")) { peripheral.readValue(for: response) }
+        try await wait(8, tr("Antworten ließen sich nicht abonnieren.")) { peripheral.setNotifyValue(true, for: response) }
         ready = true
         return peripheral.identifier
     }
@@ -73,7 +73,7 @@ final class PhoneBle: NSObject {
     }
 
     private func once(_ method: String, _ path: String, _ body: String?) async throws -> PhoneReply {
-        guard ready, let peripheral, let request else { throw Failure(errorDescription: "Bluetooth-Verbindung getrennt") }
+        guard ready, let peripheral, let request else { throw Failure(errorDescription: tr("Bluetooth-Verbindung getrennt")) }
         let id = nextID
         nextID = nextID % 255 + 1
         assembler = PhoneProto.Assembler(id: id)
@@ -82,26 +82,26 @@ final class PhoneBle: NSObject {
         let mtu = peripheral.maximumWriteValueLength(for: .withoutResponse) + 3
         do {
             for frame in PhoneProto.frames(id: id, payload: PhoneProto.request(method, path, body), mtu: mtu) {
-                try await wait(5, "Senden fehlgeschlagen") {
+                try await wait(5, tr("Senden fehlgeschlagen")) {
                     peripheral.writeValue(frame, for: request, type: .withResponse)
                 }
             }
             if answer == nil {
                 awaitingAnswer = true
                 defer { awaitingAnswer = false }
-                try await wait(15, "Das Display antwortet nicht") {}
+                try await wait(15, tr("Das Display antwortet nicht")) {}
             }
         } catch {
             // Nach einer ausgebliebenen Antwort neu aufbauen, wie es die Anleitung verlangt.
             drop()
             throw error
         }
-        guard let answer else { throw Failure(errorDescription: "Antwort unlesbar") }
+        guard let answer else { throw Failure(errorDescription: tr("Antwort unlesbar")) }
         return answer
     }
 
     private func wait(_ seconds: Double, _ problem: String, start: () -> Void) async throws {
-        if closed { throw Failure(errorDescription: "Bluetooth-Verbindung getrennt") }
+        if closed { throw Failure(errorDescription: tr("Bluetooth-Verbindung getrennt")) }
         stepNumber += 1
         let number = stepNumber
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -134,7 +134,7 @@ final class PhoneBle: NSObject {
         ready = false
         central?.stopScan()
         if let peripheral { central?.cancelPeripheralConnection(peripheral) }
-        finish(Failure(errorDescription: "Bluetooth-Verbindung getrennt"))
+        finish(Failure(errorDescription: tr("Bluetooth-Verbindung getrennt")))
     }
 }
 
@@ -142,9 +142,9 @@ extension PhoneBle: @preconcurrency CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         switch central.state {
         case .poweredOn: finish()
-        case .poweredOff: finish(Failure(errorDescription: "Bluetooth ist ausgeschaltet.")); drop()
-        case .unauthorized: finish(Failure(errorDescription: "Erlaube Bluetooth unter Einstellungen → Caravan Cockpit."))
-        case .unsupported: finish(Failure(errorDescription: "Dieses Gerät hat kein Bluetooth."))
+        case .poweredOff: finish(Failure(errorDescription: tr("Bluetooth ist ausgeschaltet."))); drop()
+        case .unauthorized: finish(Failure(errorDescription: tr("Erlaube Bluetooth unter Einstellungen → Caravan Cockpit.")))
+        case .unsupported: finish(Failure(errorDescription: tr("Dieses Gerät hat kein Bluetooth.")))
         default: break
         }
     }
@@ -160,7 +160,7 @@ extension PhoneBle: @preconcurrency CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) { finish() }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
-        finish(Failure(errorDescription: "Das Display nimmt keine Verbindung an."))
+        finish(Failure(errorDescription: tr("Das Display nimmt keine Verbindung an.")))
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
@@ -188,7 +188,7 @@ extension PhoneBle: @preconcurrency CBPeripheralDelegate {
         // Vor dem Abonnieren ist das der Lesezugriff, der die Kopplung ausloest.
         if !ready {
             finish(error.map { _ in Failure(errorDescription:
-                "Verschlüsselung abgelehnt. Entferne „CaravanDisplay“ unter Einstellungen → Bluetooth.") })
+                tr("Verschlüsselung abgelehnt. Entferne „CaravanDisplay“ unter Einstellungen → Bluetooth.")) })
             return
         }
         guard let value = characteristic.value, let reply = assembler?.feed(value) else { return }

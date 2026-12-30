@@ -6,14 +6,15 @@ struct WhatsNewView: View {
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
     private static let new = [
-        "Demo-Modus zum Ansehen der App ohne Display",
-        "Alle Einstellungen des Displays direkt in der App, unter Setup nach Themen; die Weboberfläche brauchst du nur noch für Updates",
-        "Eigene Anzeige für den Temperaturfühler am Display",
-        "Verlauf als CSV und Sicherung der Einstellungen speichern",
+        tr("App auf Deutsch, Englisch und Niederländisch, je nach Sprache des Handys"),
+        tr("Demo-Modus zum Ansehen der App ohne Display"),
+        tr("Alle Einstellungen des Displays direkt in der App, unter Setup nach Themen; die Weboberfläche brauchst du nur noch für Updates"),
+        tr("Eigene Anzeige für den Temperaturfühler am Display"),
+        tr("Verlauf als CSV und Sicherung der Einstellungen speichern"),
     ]
     private static let fixed = [
-        "Der zweite Temperaturfühler heißt jetzt wie am Display: Innen 2 oder Vorzelt",
-            "Victron: nicht mehr „Offline“, wenn er nur nicht lädt; die PV-Spannung nennt, dass sie das Kabel braucht",
+        tr("Der zweite Temperaturfühler heißt jetzt wie am Display: Innen 2 oder Vorzelt"),
+            tr("Victron: nicht mehr „Offline“, wenn er nur nicht lädt; die PV-Spannung nennt, dass sie das Kabel braucht"),
     ]
 
     let done: () -> Void
@@ -21,13 +22,13 @@ struct WhatsNewView: View {
     var body: some View {
         NavigationStack {
             List {
-                section("Neu", Self.new)
-                section("Behoben", Self.fixed)
+                section(tr("Neu"), Self.new)
+                section(tr("Behoben"), Self.fixed)
             }
-            .navigationTitle("Neu in Version \(Self.version)")
+            .navigationTitle(tr("Neu in Version {0}", Self.version))
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom) {
-                Button(action: done) { Text("Verstanden").frame(maxWidth: .infinity) }
+                Button(action: done) { Text(tr("Verstanden")).frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
                     .tint(Color.brandFill)
                     .controlSize(.large)
