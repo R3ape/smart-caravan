@@ -62,7 +62,8 @@ final class Updates {
         }
 
         String label() {
-            String name = device.equals("app") ? "App " : device.equals("sensor") ? "Sensor " : "Display ";
+            String name = device.equals("app") ? "App " : device.equals("sensor") ? "Sensor "
+                    : device.equals("bundle") ? "Display und Sensor (eine Datei) " : "Display ";
             return name + version;
         }
     }
@@ -122,13 +123,20 @@ final class Updates {
                 String url = asset.getString("browser_download_url");
                 String[] parsed = Versions.parsePackage(file);
                 if (parsed == null || !url.startsWith(DOWNLOADS)) continue;
-                String installed = parsed[0].equals("app")
-                        ? appVersion(context) : devices.getString(parsed[0], null);
+                String installed = parsed[0].equals("app") ? appVersion(context)
+                        : devices.getString(parsed[0].equals("bundle") ? "display" : parsed[0], null);
                 Package best = newest.get(parsed[0]);
                 if (Versions.newer(parsed[1], best == null ? installed : best.version)) {
                     newest.put(parsed[0], new Package(parsed[0], parsed[1], file, url));
                 }
             }
+        }
+        Package bundle = newest.get("bundle");
+        if (bundle != null && Versions.useBundle(bundle.version, devices.getString("display", null))) {
+            newest.remove("display");
+            newest.remove("sensor");
+        } else {
+            newest.remove("bundle");
         }
         return new ArrayList<>(newest.values());
     }

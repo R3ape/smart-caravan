@@ -41,21 +41,34 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
-/** Verbindet mit dem WLAN des Displays und zeigt dessen Weboberflaeche. */
-public class MainActivity extends Activity {
-    private static final String HOST = "192.168.4.1";
+/**
+ * Verbindet mit dem WLAN des Displays und zeigt dessen Werte. Einstellungen und
+ * Funkupdate laufen weiter ueber die Weboberflaeche.
+ */
+public class MainActivity extends Activity implements Screens.Host {
+    private static final String HOST = Api.HOST;
     private static final String START = "http://" + HOST + "/";
     private static final String DEFAULT_SSID = "CaravanCockpit";
     private static final int PICK_FILE = 1;
@@ -82,6 +95,25 @@ public class MainActivity extends Activity {
     private TextView retryButton;
     private TextView chooseButton;
     private LinearLayout bar;
+    private LinearLayout webPane;
+    private ScrollView scroll;
+    private TextView offline;
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Runnable poll = this::poll;
+    private final TextView[] tabLabels = new TextView[Screens.TABS.length];
+    private final ImageView[] tabIcons = new ImageView[Screens.TABS.length];
+    private Screens screens;
+    private Screens.Screen screen;
+    private SharedPreferences view;
+    private JSONObject telemetry;
+    private int tab;
+    private int failures;
+    private boolean polling;
+    private boolean resumed;
+    private boolean webOpen;
+    /** Am Display ausgeschaltete Module; ihre Anzeigen verschwinden statt "–" zu zeigen. */
+    private Set<String> disabled = new HashSet<>();
+    private int polls;
     private View updateDot;
 
     @Override
@@ -89,9 +121,13 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         cm = getSystemService(ConnectivityManager.class);
         prefs = getSharedPreferences("wlan", MODE_PRIVATE);
-        // Ein laufendes Funkupdate darf nicht am Bildschirm-Timeout haengen.
+        view = getSharedPreferences("app", MODE_PRIVATE);
+        screens = new Screens(this, this);
+        // Die Waage wird beim Ausrichten beobachtet, und ein Funkupdate darf nicht am
+        // Bildschirm-Timeout haengen.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(buildLayout());
+        open(state == null ? Screens.OVERVIEW : state.getInt("tab"));
         Updates.schedule(this);
         if (getIntent().getBooleanExtra(Updates.EXTRA_DOWNLOAD, false)) {
             getIntent().removeExtra(Updates.EXTRA_DOWNLOAD);
@@ -112,7 +148,28 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putInt("tab", tab);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        poll();
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        ui.removeCallbacks(poll);
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
+        io.shutdownNow();
         release();
         web.destroy();
         super.onDestroy();
@@ -121,7 +178,10 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (overlay.getVisibility() != View.VISIBLE && web.canGoBack()) web.goBack();
+        if (webOpen) {
+            if (overlay.getVisibility() != View.VISIBLE && web.canGoBack()) web.goBack();
+            else closeWeb();
+        } else if (tab != Screens.OVERVIEW) open(Screens.OVERVIEW);
         else super.onBackPressed();
     }
 
@@ -133,10 +193,32 @@ public class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener(this::applyInsets);
 
         FrameLayout stack = new FrameLayout(this);
+        LinearLayout nativePane = Ui.column(this);
+        offline = Ui.text(this, "Keine Antwort vom Display. Die Werte sind veraltet.", 14, R.color.warn, true);
+        offline.setPadding(dp(20), dp(8), dp(20), dp(8));
+        offline.setVisibility(View.GONE);
+        nativePane.addView(offline);
+        scroll = new ScrollView(this);
+        nativePane.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        stack.addView(nativePane);
+
+        webPane = Ui.column(this);
+        webPane.setBackgroundColor(getColor(R.color.bg));
+        LinearLayout head = new LinearLayout(this);
+        head.addView(Ui.button(this, "‹ Zurück", false, v -> closeWeb()));
+        head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        head.addView(Ui.button(this, "Neu laden", false, v -> {
+            if (bound == null) connect();
+            else web.reload();
+        }));
+        webPane.addView(head);
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.bg));
         setupWeb();
-        stack.addView(web);
+        webPane.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        webPane.setVisibility(View.GONE);
+        stack.addView(webPane);
+
         stack.addView(buildStatus());
         root.addView(stack, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
@@ -145,12 +227,9 @@ public class MainActivity extends Activity {
         line.setBackgroundColor(getColor(R.color.line));
         bar = new LinearLayout(this);
         bar.setBackgroundColor(getColor(R.color.surface));
-        bar.addView(barItem(R.drawable.ic_reload, "Neu laden", () -> {
-            if (bound == null) connect();
-            else web.reload();
-        }));
-        bar.addView(barItem(R.drawable.ic_update, "Updates", () -> checkUpdates(true)));
-        bar.addView(barItem(R.drawable.ic_wifi, "WLAN", this::showSetup));
+        int[] icons = {R.drawable.ic_home, R.drawable.ic_level, R.drawable.ic_bolt,
+                R.drawable.ic_chart, R.drawable.ic_settings};
+        for (int k = 0; k < icons.length; k++) bar.addView(tabItem(k, icons[k]));
         LinearLayout bottom = Ui.column(this);
         bottom.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
         bottom.addView(bar);
@@ -158,33 +237,287 @@ public class MainActivity extends Activity {
         return root;
     }
 
-    /** Werkzeugleiste unten, in Daumenreichweite: Symbol mit Beschriftung. */
-    private View barItem(int icon, String label, Runnable action) {
+    private View tabItem(int index, int icon) {
         LinearLayout item = Ui.column(this);
         item.setGravity(Gravity.CENTER);
-        item.setMinimumHeight(dp(64));
+        item.setMinimumHeight(dp(68));
         item.setBackground(Ui.pressable(this, 0, 16));
         FrameLayout symbol = new FrameLayout(this);
         ImageView image = new ImageView(this);
         image.setImageResource(icon);
-        image.setColorFilter(getColor(R.color.tint_text));
         symbol.addView(image, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
-        if (icon == R.drawable.ic_update) {
+        tabIcons[index] = image;
+        if (index == Screens.SETUP) {
             updateDot = new View(this);
             updateDot.setBackground(Ui.round(this, 0xFFFF453A, 5));
             symbol.addView(updateDot, new FrameLayout.LayoutParams(dp(9), dp(9), Gravity.TOP | Gravity.END));
-            updateDot.setVisibility(Updates.prefs(this).getBoolean("available", false)
-                    ? View.VISIBLE : View.GONE);
+            updateDot.setVisibility(updateAvailable() ? View.VISIBLE : View.GONE);
         }
-        item.addView(symbol, new LinearLayout.LayoutParams(dp(32), dp(28)));
-        TextView caption = Ui.text(this, label, 12, R.color.muted, true);
+        item.addView(symbol, new LinearLayout.LayoutParams(dp(40), dp(28)));
+        TextView caption = Ui.text(this, Screens.TABS[index], 12, R.color.muted, true);
         caption.setGravity(Gravity.CENTER);
+        caption.setMaxLines(1);
+        tabLabels[index] = caption;
         item.addView(caption);
-        item.setContentDescription(label);
+        item.setContentDescription(Screens.TABS[index]);
         item.setFocusable(true);
-        item.setOnClickListener(v -> action.run());
+        item.setOnClickListener(v -> open(index));
         item.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         return item;
+    }
+
+    // --------------------------------------------------------------- Ansichten
+
+    @Override
+    public void open(int index) {
+        tab = index;
+        webOpen = false;
+        webPane.setVisibility(View.GONE);
+        for (int i = 0; i < tabLabels.length; i++) {
+            int color = getColor(i == index ? R.color.tint_text : R.color.muted);
+            tabIcons[i].setColorFilter(color);
+            tabLabels[i].setTextColor(color);
+            ((View) tabLabels[i].getParent()).setSelected(i == index);
+        }
+        screen = screens.build(index);
+        scroll.removeAllViews();
+        scroll.addView(screen.root);
+        scroll.scrollTo(0, 0);
+        screen.update.accept(telemetry);
+        updateOverlay();
+    }
+
+    /** Die Verbindungsansicht liegt ueber allem ausser dem Setup, das auch ohne Display nutzbar ist. */
+    private void updateOverlay() {
+        boolean needed = bound == null && (webOpen || tab != Screens.SETUP);
+        overlay.setVisibility(needed ? View.VISIBLE : View.GONE);
+    }
+
+    private void poll() {
+        ui.removeCallbacks(poll);
+        final Network network = bound;
+        if (!resumed || network == null || polling || webOpen) return;
+        polling = true;
+        final boolean modules = polls++ % 10 == 0;
+        io.execute(() -> {
+            JSONObject fresh = null;
+            try {
+                if (modules) {
+                    Set<String> off = disabledModules(Api.get(network, "/api/status", null));
+                    ui.post(() -> disabled = off);
+                }
+                fresh = new JSONObject(Api.get(network, "/api/telemetry", null));
+            } catch (Exception e) {
+                // Zaehlt unten als Fehlversuch.
+            }
+            final JSONObject result = fresh;
+            ui.post(() -> {
+                polling = false;
+                if (network.equals(bound)) received(result);
+                if (resumed) ui.postDelayed(poll, 2000);
+            });
+        });
+    }
+
+    private void received(JSONObject fresh) {
+        if (fresh != null) {
+            failures = 0;
+            JSONObject valid = fresh.optJSONObject("valid");
+            if (valid != null) for (String module : disabled) valid.remove(module);
+            telemetry = fresh;
+            screen.update.accept(telemetry);
+        } else {
+            failures++;
+        }
+        offline.setVisibility(failures >= 3 ? View.VISIBLE : View.GONE);
+    }
+
+    /** /api/status nennt die Module mit ihren deutschen Namen. */
+    private static Set<String> disabledModules(String json) throws JSONException {
+        String[][] names = {{"Innentemperatur", "inside"}, {"Außentemperatur", "outside"},
+                {"Vorzelttemperatur", "awning"}, {"Frischwassertank", "water"}, {"Wasserwaage", "level"},
+                {"JBD-BMS", "battery"}, {"Victron Solar", "solar"}, {"Landstrom", "shore"}, {"Gas", "gas"}};
+        JSONArray modules = new JSONObject(json).getJSONArray("modules");
+        Set<String> off = new HashSet<>();
+        for (int i = 0; i < modules.length(); i++) {
+            JSONObject module = modules.getJSONObject(i);
+            if (!"Deaktiviert".equals(module.optString("state"))) continue;
+            for (String[] name : names) {
+                if (name[0].equals(module.optString("name"))) off.add(name[1]);
+            }
+        }
+        return off;
+    }
+
+    private String password() {
+        return view.getString("password", null);
+    }
+
+    /** Fuehrt etwas aus, wofuer das Display eine Anmeldung verlangt. */
+    private void withLogin(Runnable then) {
+        if (password() != null) {
+            then.run();
+            return;
+        }
+        Sheet sheet = new Sheet(this, "Anmelden",
+                "Gib das Passwort für die Einstellungen ein, das am Display gesetzt wurde.");
+        EditText pass = sheet.field("Passwort", "", true);
+        sheet.showPassword(pass);
+        sheet.primary("Anmelden", () -> {
+            String secret = pass.getText().toString();
+            if (secret.isEmpty()) {
+                pass.setError("Bitte ausfüllen");
+                return;
+            }
+            final Network network = bound;
+            if (network == null) {
+                pass.setError("Keine Verbindung zum Display");
+                return;
+            }
+            io.execute(() -> {
+                try {
+                    // Jede geschuetzte Seite taugt zum Pruefen; diese aendert nichts.
+                    Api.get(network, "/api/config", secret);
+                    ui.post(() -> {
+                        view.edit().putString("password", secret).apply();
+                        sheet.dismiss();
+                        then.run();
+                    });
+                } catch (Exception e) {
+                    ui.post(() -> pass.setError(e.getMessage()));
+                }
+            });
+        }).cancel("Abbrechen").show();
+    }
+
+    private void send(String path, String done) {
+        final Network network = bound;
+        if (network == null) {
+            toast("Keine Verbindung zum Display");
+            return;
+        }
+        final String secret = password();
+        io.execute(() -> {
+            try {
+                Api.post(network, path, secret);
+                ui.post(() -> toast(done));
+            } catch (Api.Unauthorized e) {
+                ui.post(() -> {
+                    logout();
+                    message("Anmeldung nötig", e.getMessage());
+                });
+            } catch (Exception e) {
+                ui.post(() -> message("Hat nicht geklappt", e.getMessage()));
+            }
+        });
+    }
+
+    private void confirm(String title, String text, String label, Runnable action) {
+        Sheet sheet = new Sheet(this, title, text);
+        sheet.primary(label, () -> {
+            sheet.dismiss();
+            action.run();
+        }).cancel("Abbrechen").show();
+    }
+
+    @Override
+    public void zeroLevel() {
+        withLogin(() -> confirm("Nullpunkt setzen",
+                "Die aktuelle Lage des Wagens wird als waagerecht gespeichert.", "Speichern",
+                () -> send("/api/level/zero", "Nullpunkt gespeichert")));
+    }
+
+    @Override
+    public void trip(boolean start) {
+        withLogin(() -> confirm(start ? "Urlaub starten" : "Urlaub beenden",
+                start ? "Die Urlaubswerte für Strom, Wasser und Gas beginnen wieder bei null."
+                        : "Die Urlaubswerte bleiben stehen.", start ? "Starten" : "Beenden",
+                () -> send(start ? "/api/trip/start" : "/api/trip/stop",
+                        start ? "Urlaub gestartet" : "Urlaub beendet")));
+    }
+
+    @Override
+    public void history(int days, Consumer<JSONObject> result, Consumer<String> failed) {
+        final Network network = bound;
+        final String secret = password();
+        if (network == null) {
+            failed.accept("Keine Verbindung zum Display");
+            return;
+        }
+        io.execute(() -> {
+            try {
+                JSONObject data = new JSONObject(Api.get(network, "/api/history?days=" + days, secret));
+                ui.post(() -> result.accept(data));
+            } catch (Api.Unauthorized e) {
+                ui.post(() -> {
+                    logout();
+                    failed.accept(e.getMessage());
+                });
+            } catch (Exception e) {
+                ui.post(() -> failed.accept(String.valueOf(e.getMessage())));
+            }
+        });
+    }
+
+    @Override
+    public void login() {
+        withLogin(() -> open(tab));
+    }
+
+    @Override
+    public boolean loggedIn() {
+        return password() != null;
+    }
+
+    @Override
+    public void logout() {
+        view.edit().remove("password").apply();
+        if (tab == Screens.SETUP) open(tab);
+    }
+
+    @Override
+    public int layout() {
+        return view.getInt("layout", 2);
+    }
+
+    @Override
+    public void layout(int value) {
+        view.edit().putInt("layout", value).apply();
+    }
+
+    @Override
+    public void webInterface() {
+        webOpen = true;
+        webPane.setVisibility(View.VISIBLE);
+        updateOverlay();
+        if (bound == null) return;
+        if (pageLoaded) web.reload();
+        else web.loadUrl(START);
+    }
+
+    private void closeWeb() {
+        open(tab);
+        poll();
+    }
+
+    @Override
+    public void chooseWifi() {
+        showSetup();
+    }
+
+    @Override
+    public void checkUpdates() {
+        checkUpdates(true);
+    }
+
+    @Override
+    public String wifiName() {
+        return prefs.getString("ssid", "Noch keins gewählt");
+    }
+
+    @Override
+    public boolean updateAvailable() {
+        return Updates.prefs(this).getBoolean("available", false);
     }
 
     private View buildStatus() {
@@ -251,7 +584,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !HOST.equals(request.getUrl().getHost());
+                return !HOST.equals(request.getUrl().getAuthority());
             }
 
             @Override
@@ -507,7 +840,7 @@ public class MainActivity extends Activity {
         chooseButton.setText(known ? "Anderes WLAN wählen" : "WLAN wählen");
         chooseButton.setTextColor(getColor(known ? R.color.tint_text : android.R.color.white));
         chooseButton.setBackground(Ui.pressable(this, known ? 0 : getColor(R.color.tint), 16));
-        overlay.setVisibility(View.VISIBLE);
+        updateOverlay();
     }
 
     private void release() {
@@ -519,6 +852,8 @@ public class MainActivity extends Activity {
         }
         cm.bindProcessToNetwork(null);
         bound = null;
+        telemetry = null;
+        if (screen != null) screen.update.accept(null);
     }
 
     /** Erst pruefen, ob das Handy schon im Caravan-WLAN ist, sonst selbst verbinden. */
@@ -607,9 +942,11 @@ public class MainActivity extends Activity {
     private void use(Network network) {
         cm.bindProcessToNetwork(network);
         bound = network;
-        overlay.setVisibility(View.GONE);
-        if (pageLoaded) web.reload();
-        else web.loadUrl(START);
+        failures = 0;
+        updateOverlay();
+        if (webOpen) webInterface();
+        readInstalled();
+        poll();
         if (callback == null) watch(network);
         askNotifications();
     }

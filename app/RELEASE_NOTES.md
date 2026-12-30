@@ -1,5 +1,17 @@
 # Caravan Cockpit – Handy-App
 
+## 1.4.0 (Android und iPhone)
+
+### Neu
+- **Eigene Ansichten statt Weboberfläche:** Übersicht, Wasserwaage, Energie mit Urlaubsbilanz, Verlauf und
+  Setup. Die Übersicht gibt es als Kacheln, als Wohnwagen-Zeichnung oder beides.
+- Updates: Die Sammeldatei `CaravanUpdate-….scu` wird ab Cockpit 2.1.0 erkannt.
+- Einstellungen und Funkupdate öffnen wie bisher die Weboberfläche.
+
+### Noch nicht erprobt
+- Die neuen Ansichten liefen bisher nur im Emulator gegen ein nachgestelltes Display
+  (Android-Emulator und iPhone-Simulator).
+
 ## 1.3.2 (Android)
 
 ### Neu

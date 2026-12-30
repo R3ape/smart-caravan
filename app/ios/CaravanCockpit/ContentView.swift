@@ -4,29 +4,34 @@ import UIKit
 struct ContentView: View {
     @StateObject private var model = CockpitModel()
     @Environment(\.scenePhase) private var phase
+    @State private var tab = 0
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                WebView(webView: model.webView)
-                if let text = model.status {
-                    statusView(text)
-                }
+        TabView(selection: $tab) {
+            screen("Mein Caravan") { OverviewScreen(model: model) { tab = 1 } }
+                .tabItem { Label("Übersicht", systemImage: "house") }.tag(0)
+            screen("Wasserwaage") { LevelScreen(model: model) }
+                .tabItem { Label("Waage", systemImage: "level") }.tag(1)
+            screen("Energie") { EnergyScreen(model: model) }
+                .tabItem { Label("Energie", systemImage: "bolt") }.tag(2)
+            screen("Verlauf") { HistoryScreen(model: model) }
+                .tabItem { Label("Verlauf", systemImage: "chart.xyaxis.line") }.tag(3)
+            // Das Setup ist auch ohne Display nutzbar.
+            NavigationStack {
+                SettingsScreen(model: model).navigationTitle("Setup")
             }
-            // Die Weboberflaeche bringt ihre eigene Kopfzeile mit.
-            .toolbar(.hidden, for: .navigationBar)
-            .toolbar {
-                ToolbarItemGroup(placement: .bottomBar) {
-                    Button("Zurück", systemImage: "chevron.backward") { model.webView.goBack() }
-                    Spacer()
-                    Button("Neu laden", systemImage: "arrow.clockwise") { model.reload() }
-                    Spacer()
-                    Button("WLAN", systemImage: "wifi") { model.showSetup = true }
-                }
-            }
+            .tabItem { Label("Setup", systemImage: "slider.horizontal.3") }.tag(4)
         }
-        .sheet(isPresented: $model.showSetup) { SetupView(model: model) }
+        .tint(Color.brand)
+        // Ueber der Weboberflaeche zeigt diese das Blatt selbst.
+        .sheet(isPresented: Binding(get: { model.showSetup && !model.showWeb },
+                                    set: { model.showSetup = $0 })) { SetupView(model: model) }
+        .sheet(isPresented: $model.showLogin) { LoginView(model: model) }
+        .alert(item: $model.notice) { notice in
+            Alert(title: Text(notice.title), message: notice.text.isEmpty ? nil : Text(notice.text))
+        }
         .onAppear {
+            // Die Waage wird beim Ausrichten beobachtet.
             UIApplication.shared.isIdleTimerDisabled = true
             model.start()
         }
@@ -37,7 +42,35 @@ struct ContentView: View {
         }
     }
 
-    private func statusView(_ text: String) -> some View {
+    private func screen(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 12) {
+                    if model.offline {
+                        Text("Keine Antwort vom Display. Die Werte sind veraltet.")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.warn)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    content()
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 24)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle(title)
+            .overlay {
+                if let text = model.status { ConnectionView(model: model, text: text) }
+            }
+        }
+    }
+}
+
+struct ConnectionView: View {
+    @ObservedObject var model: CockpitModel
+    let text: String
+
+    var body: some View {
         ContentUnavailableView {
             Label(model.busy ? "Verbinde" : model.hasNetwork ? "Nicht verbunden" : "Willkommen",
                   systemImage: model.busy || !model.hasNetwork ? "wifi" : "wifi.slash")
@@ -49,15 +82,65 @@ struct ContentView: View {
             } else if !model.hasNetwork {
                 Button("WLAN einrichten") { model.showSetup = true }
                     .buttonStyle(.borderedProminent)
+                    .tint(Color.brandFill)
                     .controlSize(.large)
             } else {
                 Button("Erneut verbinden") { model.connect() }
                     .buttonStyle(.borderedProminent)
+                    .tint(Color.brandFill)
                     .controlSize(.large)
                 Button("Anderes WLAN wählen") { model.showSetup = true }
             }
         }
         .background(Color(.systemBackground))
+    }
+}
+
+struct LoginView: View {
+    @ObservedObject var model: CockpitModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+    @State private var problem: String?
+    @State private var working = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    SecureField("Passwort", text: $password)
+                        .textContentType(.password)
+                        .onSubmit(submit)
+                } footer: {
+                    Text(problem ?? "Das Passwort für die Einstellungen, das am Display gesetzt wurde.")
+                        .foregroundStyle(problem == nil ? Color.secondary : Color.red)
+                }
+                Section {
+                    Button("Anmelden", action: submit)
+                        .disabled(password.isEmpty || working)
+                }
+            }
+            .navigationTitle("Anmelden")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                Button("Abbrechen") { dismiss() }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func submit() {
+        guard !password.isEmpty, !working else { return }
+        working = true
+        Task {
+            do {
+                try await model.logIn(password)
+                dismiss()
+                model.afterLogin?()
+            } catch {
+                problem = error.localizedDescription
+            }
+            working = false
+        }
     }
 }
 

@@ -3,14 +3,39 @@ import Security
 import SwiftUI
 import WebKit
 
-/// Verbindet mit dem WLAN des Displays und zeigt dessen Weboberflaeche.
+/// Verbindet mit dem WLAN des Displays und liest dessen Werte. Einstellungen und
+/// Funkupdate laufen weiter ueber die Weboberflaeche.
 @MainActor
 final class CockpitModel: NSObject, ObservableObject {
     static let host = "192.168.4.1"
-    private static let start = URL(string: "http://\(host)/")!
+    static let start = URL(string: "http://\(host)/")!
 
     @Published var status: String? = "Wähle das WLAN deines Caravan-Displays."
     @Published var showSetup = false
+    @Published var showWeb = false
+    /// Zuletzt empfangene Werte; nil, solange nichts da ist.
+    @Published var telemetry: Telemetry?
+    @Published var offline = false
+    @Published var loggedIn = Keychain.read("admin") != nil
+    @Published var showLogin = false
+    @Published var notice: Notice?
+
+    struct Notice: Identifiable {
+        let id = UUID()
+        let title: String
+        let text: String
+    }
+
+    var afterLogin: (() -> Void)?
+    private var poller: Task<Void, Never>?
+    private var disabled: Set<String> = []
+    private let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.allowsCellularAccess = false
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 6
+        return URLSession(configuration: configuration)
+    }()
 
     let webView: WKWebView
     private var connecting = false
@@ -41,6 +66,7 @@ final class CockpitModel: NSObject, ObservableObject {
         } else {
             showSetup = true
         }
+        poll()
     }
 
     /// Nach einem App-Wechsel nur neu verbinden, wenn gerade nichts angezeigt wird.
@@ -55,8 +81,10 @@ final class CockpitModel: NSObject, ObservableObject {
     }
 
     func reload() {
-        if webView.url == nil || status != nil {
+        if status != nil {
             connect()
+        } else if webView.url == nil {
+            webView.load(URLRequest(url: Self.start))
         } else {
             webView.reload()
         }
@@ -69,6 +97,7 @@ final class CockpitModel: NSObject, ObservableObject {
         }
         if connecting { return }
         connecting = true
+        telemetry = nil
         status = "Verbinde mit „\(ssid)“ …"
         Task {
             var problem: String?
@@ -84,7 +113,7 @@ final class CockpitModel: NSObject, ObservableObject {
             connecting = false
             if await reachable() {
                 status = nil
-                webView.load(URLRequest(url: Self.start))
+                offline = false
             } else {
                 status = "Keine Verbindung zum Display.\n\n"
                     + (problem ?? "Ist es eingeschaltet und das WLAN-Passwort richtig?")
@@ -114,6 +143,117 @@ final class CockpitModel: NSObject, ObservableObject {
             }
             return "Automatisch verbinden ging nicht. Wähle „\(ssid)“ unter Einstellungen → WLAN "
                 + "und tippe dann auf „Erneut verbinden“.\n(\(error.localizedDescription))"
+        }
+    }
+
+    // MARK: Werte
+
+    /// Fragt alle zwei Sekunden nach, solange die App verbunden ist.
+    private func poll() {
+        guard poller == nil else { return }
+        poller = Task { [weak self] in
+            var round = 0
+            var failures = 0
+            while !Task.isCancelled {
+                guard let self else { return }
+                if self.status == nil, UIApplication.shared.applicationState == .active {
+                    do {
+                        if round % 10 == 0 { self.disabled = try await self.disabledModules() }
+                        round += 1
+                        var json = try await self.json("/api/telemetry")
+                        var valid = json["valid"] as? [String: Any] ?? [:]
+                        self.disabled.forEach { valid[$0] = nil }
+                        json["valid"] = valid
+                        failures = 0
+                        self.telemetry = Telemetry(json: json)
+                    } catch {
+                        failures += 1
+                    }
+                    self.offline = failures >= 3
+                }
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    /// /api/status nennt die Module mit ihren deutschen Namen.
+    private func disabledModules() async throws -> Set<String> {
+        let names = ["Innentemperatur": "inside", "Außentemperatur": "outside", "Vorzelttemperatur": "awning",
+                     "Frischwassertank": "water", "Wasserwaage": "level", "JBD-BMS": "battery",
+                     "Victron Solar": "solar", "Landstrom": "shore", "Gas": "gas"]
+        let modules = try await json("/api/status")["modules"] as? [[String: Any]] ?? []
+        return Set(modules.filter { $0["state"] as? String == "Deaktiviert" }
+            .compactMap { names[$0["name"] as? String ?? ""] })
+    }
+
+    struct Problem: LocalizedError {
+        let errorDescription: String?
+        var unauthorized = false
+    }
+
+    func json(_ path: String, method: String = "GET", password: String? = nil) async throws -> [String: Any] {
+        var request = URLRequest(url: URL(string: "http://\(Self.host)\(path)")!)
+        request.httpMethod = method
+        if let password {
+            let login = Data("admin:\(password)".utf8).base64EncodedString()
+            request.setValue("Basic \(login)", forHTTPHeaderField: "Authorization")
+        }
+        if method == "POST" {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = Data("{}".utf8)
+        }
+        let (data, response) = try await session.data(for: request)
+        switch (response as? HTTPURLResponse)?.statusCode {
+        case 200: break
+        case 401: throw Problem(errorDescription: "Passwort falsch oder kurz gesperrt", unauthorized: true)
+        case 403: throw Problem(errorDescription: "Das Display lehnt ab. Ist dort ein Passwort für die Einstellungen gesetzt?")
+        case let code: throw Problem(errorDescription: "Das Display antwortet mit Fehler \(code ?? 0)")
+        }
+        return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+    }
+
+    // MARK: Anmeldung
+
+    /// Fuehrt etwas aus, wofuer das Display eine Anmeldung verlangt.
+    func withLogin(_ action: @escaping () -> Void) {
+        if loggedIn {
+            action()
+        } else {
+            afterLogin = action
+            showLogin = true
+        }
+    }
+
+    /// Jede geschuetzte Seite taugt zum Pruefen; diese aendert nichts.
+    func logIn(_ secret: String) async throws {
+        _ = try await json("/api/config", password: secret)
+        Keychain.write("admin", secret)
+        loggedIn = true
+    }
+
+    func logOut() {
+        Keychain.delete("admin")
+        loggedIn = false
+    }
+
+    /// Geschuetzter Abruf mit dem gemerkten Passwort.
+    func secured(_ path: String, method: String = "GET") async throws -> [String: Any] {
+        do {
+            return try await json(path, method: method, password: Keychain.read("admin") ?? "")
+        } catch let problem as Problem where problem.unauthorized {
+            logOut()
+            throw problem
+        }
+    }
+
+    func send(_ path: String, done: String) {
+        Task {
+            do {
+                _ = try await secured(path, method: "POST")
+                notice = Notice(title: done, text: "")
+            } catch {
+                notice = Notice(title: "Hat nicht geklappt", text: error.localizedDescription)
+            }
         }
     }
 
@@ -159,7 +299,7 @@ extension CockpitModel: WKNavigationDelegate {
         func answer(remember: Bool) {
             let user = alert.textFields?[0].text ?? ""
             let password = alert.textFields?[1].text ?? ""
-            if remember { Keychain.write("admin", password) }
+            if remember { Keychain.write("admin", password); self.loggedIn = true }
             completionHandler(.useCredential, URLCredential(user: user, password: password, persistence: .forSession))
         }
         alert.addAction(UIAlertAction(title: "Anmelden", style: .default) { _ in answer(remember: false) })
@@ -230,6 +370,10 @@ enum Keychain {
         item[kSecValueData] = Data(value.utf8)
         item[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         SecItemAdd(item as CFDictionary, nil)
+    }
+
+    static func delete(_ account: String) {
+        SecItemDelete(query(account) as CFDictionary)
     }
 
     static func read(_ account: String) -> String? {

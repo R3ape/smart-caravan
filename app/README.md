@@ -1,16 +1,32 @@
 # Caravan Cockpit – Handy-App
 
-Verbindet sich mit dem WLAN des Displays und zeigt dessen Weboberfläche
-(`http://192.168.4.1/`), einschließlich Einstellungen und Funkupdate. Die
-Oberfläche kommt weiterhin vom Display; bei Firmware-Änderungen muss die App
-nicht neu gebaut werden.
+Verbindet sich mit dem WLAN des Displays (`http://192.168.4.1/`) und zeigt die
+Werte unter Android und auf dem iPhone in eigenen Ansichten.
 
 Beim ersten Start wählst du das WLAN des Displays und gibst das Passwort ein;
-danach verbindet sich die App beim Öffnen von selbst. Über den Knopf **WLAN**
-lässt sich das Netz später ändern. Unter Android erscheint eine Liste der Netze
-in Reichweite (dafür fragt Android nach dem Standort; die App liest keinen).
-Auf dem iPhone wird der Name eingetippt, weil iOS Apps keine WLAN-Suche erlaubt. Das Einstellungs-Passwort (`admin`) fragt sie erst, wenn die
-Seite es verlangt, und merkt es sich auf Wunsch.
+danach verbindet sich die App beim Öffnen von selbst. Unter Android erscheint eine
+Liste der Netze in Reichweite (dafür fragt Android nach dem Standort; die App liest
+keinen). Auf dem iPhone wird der Name eingetippt, weil iOS Apps keine WLAN-Suche
+erlaubt.
+
+## Ansichten
+
+| Reiter | Inhalt |
+| --- | --- |
+| Übersicht | Lage, Frischwasser, Gas, Batterie, Solar, Temperaturen |
+| Waage | Neigung quer und längs, Nullpunkt setzen |
+| Energie | Urlaub (Kosten, Strom, Wasser, Gas), Batterie, Solar, Landstrom |
+| Verlauf | Luftdruck, Temperatur, Batterie, Solar, Wasser für 24 Stunden oder 7 Tage |
+| Setup | Ansicht der Übersicht, Weboberfläche, WLAN, Updates |
+
+Unter *Setup* wählst du für die Übersicht **Kacheln**, **Wohnwagen** oder beides.
+Einstellungen und Funkupdate öffnen die Weboberfläche des Displays. Am Display
+ausgeschaltete Module werden ausgeblendet; fehlt ein Wert, steht „–“. Wasser- und
+Gasverbrauch im Urlaub sowie der Luftdruck im Verlauf brauchen Cockpit ab 2.1.0.
+
+Die Werte sind ohne Anmeldung sichtbar. Für Verlauf, Nullpunkt und Urlaub fragt
+die App einmal nach dem Einstellungs-Passwort und merkt es sich im privaten
+Speicher der App (*Setup → Abmelden* löscht es).
 
 ## Update-Meldungen (Android)
 
@@ -20,7 +36,9 @@ mit ihrer eigenen Version und mit den Versionen, die Display und Sensor zuletzt
 gemeldet haben (dafür muss sie einmal verbunden gewesen sein). Ist etwas
 veraltet, erscheint eine Benachrichtigung; antippen und *Herunterladen* legt die
 Dateien unter „Downloads“ ab. Eine neue App lässt sich von dort direkt
-installieren. Von Hand geht das über den Knopf **Updates**.
+installieren. Von Hand geht das unter **Setup → Nach Updates suchen**. Ab Cockpit
+2.1.0 wird die Sammeldatei `CaravanUpdate-….scu` angeboten, sofern das Release
+sie enthält.
 
 Geprüft wird nur mit Internet, also nicht im reinen Caravan-WLAN. Den genauen
 Zeitpunkt bestimmt Android. Installiert wird nichts von selbst.
@@ -67,7 +85,7 @@ aufgespielt werden.
 ## Funkupdate
 
 1. Am Display unter Setup → System das Funkupdate freigeben.
-2. In der App: Einstellungen → System → Datei wählen (`.scu`) →
+2. In der App: *Setup → Einstellungen und Funkupdate* (iPhone: Einstellungen) → System → Datei wählen (`.scu`) →
    *Firmware aktualisieren*.
 
 Die `.scu`-Datei muss schon **auf dem Handy liegen**; im Caravan-WLAN gibt es

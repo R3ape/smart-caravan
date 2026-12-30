@@ -7,7 +7,8 @@ import java.util.regex.Pattern;
 final class Versions {
     private static final Pattern NUMBER = Pattern.compile("\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}");
     private static final Pattern PACKAGE =
-            Pattern.compile("Caravan(Display-Cockpit|Sensor)-(\\d{1,5}\\.\\d{1,5}\\.\\d{1,5})\\.scu");
+            Pattern.compile(
+                    "Caravan(Display-Cockpit|Cockpit|Sensor|Update)-(\\d{1,5}\\.\\d{1,5}\\.\\d{1,5})\\.scu");
 
     private static final Pattern APP =
             Pattern.compile("CaravanCockpit-(\\d{1,5}\\.\\d{1,5}\\.\\d{1,5})\\.apk");
@@ -31,12 +32,24 @@ final class Versions {
         return false;
     }
 
-    /** {"app"|"display"|"sensor", Version} zu einem Dateinamen aus einem Release, sonst null. */
+    /** Ab dieser Version versteht das Display eine Datei mit Sensor- und Display-Firmware. */
+    private static final String FIRST_BUNDLE = "2.1.0";
+
+    /**
+     * Soll statt der Einzeldateien die Sammeldatei angeboten werden? Ihre Version ist die
+     * des Displays. Aeltere Displays koennen sie nicht lesen.
+     */
+    static boolean useBundle(String bundle, String installedDisplay) {
+        return newer(bundle, installedDisplay) && !newer(FIRST_BUNDLE, installedDisplay);
+    }
+
+    /** {"app"|"display"|"sensor"|"bundle", Version} zu einem Dateinamen aus einem Release, sonst null. */
     static String[] parsePackage(String file) {
         Matcher app = APP.matcher(file);
         if (app.matches()) return new String[]{"app", app.group(1)};
         Matcher m = PACKAGE.matcher(file);
         if (!m.matches()) return null;
-        return new String[]{m.group(1).equals("Sensor") ? "sensor" : "display", m.group(2)};
+        String kind = m.group(1).equals("Sensor") ? "sensor" : m.group(1).equals("Update") ? "bundle" : "display";
+        return new String[]{kind, m.group(2)};
     }
 }

@@ -5,8 +5,9 @@
     <color name="field">#F2F2F7</color>
     <color name="text">#1C1C1E</color>
     <color name="muted">#636368</color>
-    <color name="tint">#0062CC</color>
-    <color name="tint_text">#0062CC</color>
+    <color name="tint">#0E7C74</color>
+    <color name="tint_text">#0E7C74</color>
     <color name="line">#243C3C43</color>
-    <color name="soft">#1A007AFF</color>
+    <color name="soft">#220E7C74</color>
+    <color name="warn">#9A5B00</color>
 </resources>
