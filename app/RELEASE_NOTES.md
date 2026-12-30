@@ -1,5 +1,17 @@
 # Caravan Cockpit – Handy-App
 
+## 1.5.0 (Android und iPhone)
+
+### Neu
+- **Verbindung über Bluetooth** (Display ab Cockpit 2.2.0), ohne das WLAN zu wechseln. Einmal unter Setup
+  mit dem sechsstelligen Code vom Display koppeln. Das WLAN bleibt als Notlösung.
+- **„Was ist neu“** beim ersten Start jeder Version; das Fenster schließt nur über „Verstanden“.
+- **iPhone: Prüfung auf neue Firmware** für Display und Sensor, mit Herunterladen und Sichern in „Dateien“.
+- Einstellungen und Funkupdate brauchen weiterhin das WLAN.
+
+### Noch nicht erprobt
+- Bluetooth mit einem echten Display (Koppeln, Werte, Wiederverbinden), auf beiden Systemen.
+
 ## 1.4.0 (Android und iPhone)
 
 ### Neu

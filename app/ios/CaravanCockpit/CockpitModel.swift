@@ -3,14 +3,23 @@ import Security
 import SwiftUI
 import WebKit
 
-/// Verbindet mit dem WLAN des Displays und liest dessen Werte. Einstellungen und
-/// Funkupdate laufen weiter ueber die Weboberflaeche.
+/// Verbindet mit dem Display, zuerst ueber Bluetooth, sonst ueber dessen WLAN, und liest die Werte.
+/// Einstellungen und Funkupdate laufen ueber die Weboberflaeche und brauchen das WLAN.
 @MainActor
 final class CockpitModel: NSObject, ObservableObject {
     static let host = "192.168.4.1"
     static let start = URL(string: "http://\(host)/")!
 
-    @Published var status: String? = "Wähle das WLAN deines Caravan-Displays."
+    @Published var status: String? = "Kopple dein iPhone per Bluetooth mit dem Display. Ohne Bluetooth geht es auch über das WLAN."
+    /// Wie status, nur fuer die Weboberflaeche, die immer ueber das WLAN laeuft.
+    @Published var webStatus: String?
+    @Published var showPairing = false
+    @Published var paired = Keychain.read("ble") != nil
+    @Published var overBluetooth = false
+    @Published var updates: [FirmwarePackage] = []
+    private var ble: PhoneBle?
+    /// Verwirft Ergebnisse ueberholter Verbindungsversuche.
+    private var attempt = 0
     @Published var showSetup = false
     @Published var showWeb = false
     /// Zuletzt empfangene Werte; nil, solange nichts da ist.
@@ -44,6 +53,9 @@ final class CockpitModel: NSObject, ObservableObject {
     var ssid: String { UserDefaults.standard.string(forKey: "ssid") ?? "CaravanCockpit" }
     var hasNetwork: Bool { UserDefaults.standard.string(forKey: "ssid") != nil }
     var password: String { Keychain.read("wlan") ?? "" }
+    var savedPassword: Bool { Keychain.read("admin") != nil }
+    var installedDisplay: String? { UserDefaults.standard.string(forKey: "fw.display") }
+    var installedSensor: String? { UserDefaults.standard.string(forKey: "fw.sensor") }
 
     override init() {
         let configuration = WKWebViewConfiguration()
@@ -61,64 +73,229 @@ final class CockpitModel: NSObject, ObservableObject {
     }
 
     func start() {
-        if hasNetwork {
-            connect()
-        } else {
-            showSetup = true
-        }
+        if paired || hasNetwork { connect() }
         poll()
+        Task { await checkUpdatesDaily() }
     }
 
     /// Nach einem App-Wechsel nur neu verbinden, wenn gerade nichts angezeigt wird.
     func resume() {
-        if status != nil && !showSetup && hasNetwork { connect() }
+        if status != nil && !showSetup && !showPairing && (paired || hasNetwork) { connect() }
+        Task { await checkUpdatesDaily() }
+    }
+
+    /// Im Hintergrund den Platz am Display freigeben; dort passen nur zwei Handys.
+    func pause() {
+        guard ble != nil else { return }
+        disconnect()
+        status = "Verbindung pausiert."
     }
 
     func save(ssid: String, password: String) {
         UserDefaults.standard.set(ssid, forKey: "ssid")
         Keychain.write("wlan", password)
-        connect()
+        if showWeb { openWeb() } else if !overBluetooth { connect() }
     }
 
     func reload() {
-        if status != nil {
-            connect()
-        } else if webView.url == nil {
-            webView.load(URLRequest(url: Self.start))
+        if webStatus != nil || webView.url == nil {
+            openWeb()
         } else {
             webView.reload()
         }
     }
 
-    func connect() {
-        guard hasNetwork else {
-            showSetup = true
-            return
-        }
-        if connecting { return }
-        connecting = true
+    private func disconnect() {
+        attempt += 1
+        ble?.close()
+        ble = nil
+        overBluetooth = false
+        loggedIn = savedPassword
         telemetry = nil
-        status = "Verbinde mit „\(ssid)“ …"
+        connecting = false
+    }
+
+    /// Gekoppelt zuerst ueber Bluetooth; das WLAN ist die Notloesung.
+    func connect() {
+        guard paired || hasNetwork else { return }
+        if connecting { return }
+        disconnect()
+        connecting = true
+        let current = attempt
         Task {
             var problem: String?
-            if await !reachable() {
-                problem = await joinWifi()
-                // Nach dem Beitritt braucht das Handy kurz fuer seine Adresse.
-                var tries = 0
-                while tries < 6, await !reachable() {
-                    tries += 1
-                    try? await Task.sleep(for: .seconds(1))
+            if let key = Keychain.read("ble") {
+                status = "Suche dein Display über Bluetooth …"
+                let next = newLink()
+                ble = next
+                do {
+                    let id = UserDefaults.standard.string(forKey: "ble.id").flatMap(UUID.init)
+                    _ = try await next.connect(to: id)
+                    let reply = try await next.call("POST", "/ble/auth", body: Self.encode(["key": key]))
+                    guard current == attempt else { return }
+                    if reply.status == 200 {
+                        useBluetooth()
+                        return
+                    }
+                    if reply.status == 401 {
+                        forgetKey()
+                        notice = Notice(title: "Neu koppeln", text: "Das Display kennt dieses iPhone nicht mehr.")
+                    }
+                    problem = "Anmeldung fehlgeschlagen (Fehler \(reply.status))."
+                } catch {
+                    problem = error.localizedDescription
+                }
+                guard current == attempt else { return }
+                next.close()
+                ble = nil
+            }
+            if hasNetwork {
+                status = "Verbinde mit „\(ssid)“ …"
+                problem = await joinIfNeeded() ?? problem
+                if await reachable() {
+                    guard current == attempt else { return }
+                    connecting = false
+                    status = nil
+                    offline = false
+                    await readInstalled()
+                    return
                 }
             }
+            guard current == attempt else { return }
             connecting = false
-            if await reachable() {
-                status = nil
-                offline = false
-            } else {
-                status = "Keine Verbindung zum Display.\n\n"
-                    + (problem ?? "Ist es eingeschaltet und das WLAN-Passwort richtig?")
+            status = "Keine Verbindung zum Display.\n\n"
+                + (problem ?? "Ist es eingeschaltet und das WLAN-Passwort richtig?")
+        }
+    }
+
+    private func newLink() -> PhoneBle {
+        let link = PhoneBle()
+        link.onLost = { [weak self, weak link] in
+            guard let self, let link, self.ble === link else { return }
+            self.disconnect()
+            self.status = "Verbindung verloren. Neuer Versuch in wenigen Sekunden."
+            Task {
+                try? await Task.sleep(for: .seconds(8))
+                if self.status != nil, self.ble == nil { self.connect() }
             }
         }
+        return link
+    }
+
+    private func useBluetooth() {
+        connecting = false
+        overBluetooth = true
+        loggedIn = true   // ein gekoppeltes iPhone braucht kein Webpasswort
+        status = nil
+        offline = false
+        Task { await readInstalled() }
+    }
+
+    /// Koppelt mit dem sechsstelligen Code, den das Display zeigt.
+    func pair(_ code: String) async throws {
+        disconnect()
+        let current = attempt
+        let next = newLink()
+        ble = next
+        status = "Koppeln läuft …"
+        do {
+            let id = try await next.connect(to: nil)
+            let reply = try await next.call("POST", "/ble/pair", body: Self.encode(["code": code]))
+            let answer = (try? JSONSerialization.jsonObject(with: reply.body)) as? [String: Any]
+            guard reply.status == 200, let key = answer?["key"] as? String else {
+                throw Problem(errorDescription: reply.status == 403 ? "Der Code ist falsch."
+                    : reply.status == 409 ? "Am Display ist kein Kopplungsfenster offen."
+                    : reply.status == 429 ? "Zu viele Fehlversuche. Öffne die Kopplung am Display neu."
+                    : "Das Display antwortet mit Fehler \(reply.status)")
+            }
+            Keychain.write("ble", key)
+            UserDefaults.standard.set(id.uuidString, forKey: "ble.id")
+            paired = true
+            guard current == attempt else { return }
+            useBluetooth()
+        } catch {
+            if current == attempt {
+                disconnect()
+                status = "Nicht gekoppelt.\n\n\(error.localizedDescription)"
+            }
+            throw error
+        }
+    }
+
+    private func forgetKey() {
+        Keychain.delete("ble")
+        UserDefaults.standard.removeObject(forKey: "ble.id")
+        paired = false
+    }
+
+    func unpair() {
+        Task {
+            _ = try? await ble?.call("POST", "/ble/unpair", body: "{}")
+            disconnect()
+            forgetKey()
+            status = "Die Kopplung ist entfernt."
+            if hasNetwork { connect() }
+        }
+    }
+
+    // MARK: Weboberflaeche
+
+    /// Laeuft ueber das WLAN; eine Bluetooth-Verbindung fuer die Werte bleibt daneben bestehen.
+    func openWeb() {
+        showWeb = true
+        webStatus = "Verbinde mit dem Caravan-WLAN …"
+        Task {
+            let problem = await joinIfNeeded()
+            if await reachable() {
+                webStatus = nil
+                if webView.url == nil { webView.load(URLRequest(url: Self.start)) } else { webView.reload() }
+            } else {
+                webStatus = "Die Weboberfläche braucht das WLAN des Displays.\n\n"
+                    + (problem ?? "Wähle es unter Einstellungen → WLAN und tippe dann auf „Neu laden“.")
+            }
+        }
+    }
+
+    private func joinIfNeeded() async -> String? {
+        if await reachable() { return nil }
+        guard hasNetwork else { return "Wähle das WLAN unter Einstellungen → WLAN." }
+        let problem = await joinWifi()
+        // Nach dem Beitritt braucht das Handy kurz fuer seine Adresse.
+        var tries = 0
+        while tries < 6, await !reachable() {
+            tries += 1
+            try? await Task.sleep(for: .seconds(1))
+        }
+        return problem
+    }
+
+    // MARK: Updates
+
+    /// Welche Versionen laufen auf Display und Sensor?
+    private func readInstalled() async {
+        guard let system = try? await json("/api/system") else { return }
+        for (key, field) in [("fw.display", "firmware"), ("fw.sensor", "sensor_firmware")] {
+            if let value = system[field] as? String, Versions.parts(value) != nil {
+                UserDefaults.standard.set(value, forKey: key)
+            }
+        }
+    }
+
+    func checkUpdates() async throws {
+        updates = try await Updates.check(display: installedDisplay, sensor: installedSensor)
+        UserDefaults.standard.set(Date(), forKey: "updates.checked")
+    }
+
+    /// Hoechstens einmal am Tag von selbst; Fehler zeigt nur die Suche von Hand.
+    private func checkUpdatesDaily() async {
+        let last = UserDefaults.standard.object(forKey: "updates.checked") as? Date
+        guard installedDisplay != nil, updates.isEmpty,
+              last == nil || Date().timeIntervalSince(last!) > 24 * 3600 else { return }
+        try? await checkUpdates()
+    }
+
+    private static func encode(_ object: [String: String]) -> String {
+        String(decoding: (try? JSONSerialization.data(withJSONObject: object)) ?? Data(), as: UTF8.self)
     }
 
     private func reachable() async -> Bool {
@@ -192,6 +369,15 @@ final class CockpitModel: NSObject, ObservableObject {
     }
 
     func json(_ path: String, method: String = "GET", password: String? = nil) async throws -> [String: Any] {
+        if overBluetooth, let ble {
+            let reply = try await ble.call(method, path, body: method == "POST" ? "{}" : nil)
+            guard reply.status == 200 else {
+                throw Problem(errorDescription: reply.status == 401
+                    ? "Dieses iPhone ist am Display nicht mehr angemeldet. Kopple es neu."
+                    : "Das Display antwortet mit Fehler \(reply.status)", unauthorized: reply.status == 401)
+            }
+            return try JSONSerialization.jsonObject(with: reply.body) as? [String: Any] ?? [:]
+        }
         var request = URLRequest(url: URL(string: "http://\(Self.host)\(path)")!)
         request.httpMethod = method
         if let password {
@@ -241,7 +427,7 @@ final class CockpitModel: NSObject, ObservableObject {
         do {
             return try await json(path, method: method, password: Keychain.read("admin") ?? "")
         } catch let problem as Problem where problem.unauthorized {
-            logOut()
+            if !overBluetooth { logOut() }
             throw problem
         }
     }
@@ -278,7 +464,7 @@ extension CockpitModel: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if (error as NSError).code == NSURLErrorCancelled { return }
-        status = "Die Seite ist nicht erreichbar.\n\(error.localizedDescription)"
+        webStatus = "Die Seite ist nicht erreichbar.\n\(error.localizedDescription)"
     }
 
     func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,

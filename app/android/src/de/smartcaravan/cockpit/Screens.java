@@ -35,7 +35,12 @@ final class Screens {
         void history(int days, Consumer<JSONObject> result, Consumer<String> failed);
         void login();
         boolean loggedIn();
+        boolean savedPassword();
         void logout();
+        boolean paired();
+        boolean overBluetooth();
+        void pairBluetooth();
+        void unpairBluetooth();
         int layout();
         void layout(int value);
         void webInterface();
@@ -583,9 +588,15 @@ final class Screens {
         s.root.addView(Ui.text(a, "Display", 13, R.color.muted, true), Ui.wide(a, 16));
         LinearLayout display = card(s.root);
         action(display, "Einstellungen und Funkupdate", "Öffnet die Weboberfläche", host::webInterface);
+        if (host.paired()) {
+            action(display, "Bluetooth-Kopplung entfernen",
+                    host.overBluetooth() ? "Verbunden über Bluetooth" : "Gekoppelt", host::unpairBluetooth);
+        } else {
+            action(display, "Mit Bluetooth koppeln", "Ab Cockpit 2.2.0, ohne WLAN-Wechsel", host::pairBluetooth);
+        }
         action(display, "Caravan-WLAN", host.wifiName(), host::chooseWifi);
         View forget = action(display, "Abmelden", "Gespeichertes Passwort löschen", host::logout);
-        forget.setVisibility(host.loggedIn() ? View.VISIBLE : View.GONE);
+        forget.setVisibility(host.savedPassword() ? View.VISIBLE : View.GONE);
 
         s.root.addView(Ui.text(a, "App", 13, R.color.muted, true), Ui.wide(a, 16));
         LinearLayout app = card(s.root);

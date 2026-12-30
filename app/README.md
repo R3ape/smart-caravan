@@ -28,7 +28,24 @@ Die Werte sind ohne Anmeldung sichtbar. Für Verlauf, Nullpunkt und Urlaub fragt
 die App einmal nach dem Einstellungs-Passwort und merkt es sich im privaten
 Speicher der App (*Setup → Abmelden* löscht es).
 
-## Update-Meldungen (Android)
+## Verbindung
+
+Die App verbindet sich zuerst über **Bluetooth** (Display ab Cockpit 2.2.0), sonst über das WLAN des Displays.
+
+- **Koppeln (einmal je Handy):** am Display Einstellungen → WLAN → Handy-App (Bluetooth) → Koppeln, den Code
+  unter **Setup → Mit Bluetooth koppeln** eingeben. Ein Webpasswort braucht das Handy danach nicht.
+- Der Schlüssel liegt im Android Keystore bzw. im Schlüsselbund des iPhones.
+- Im Hintergrund trennt die App, damit der Platz am Display frei wird (zwei Handys gleichzeitig).
+- **Nur über WLAN:** Einstellungen und Funkupdate (Weboberfläche).
+
+Protokoll: `docs/HANDY-PROTOKOLL.md` (ab Cockpit 2.2.0).
+
+## „Was ist neu“
+
+Beim ersten Start einer Version zeigt die App die Änderungen. **Bei jeder neuen Version** die Listen in
+`android/src/de/smartcaravan/cockpit/WhatsNew.java` und `ios/CaravanCockpit/WhatsNew.swift` anpassen.
+
+## Update-Meldungen
 
 Die App fragt einmal am Tag die
 [Releases](https://github.com/R3ape/smart-caravan/releases) ab und vergleicht sie
@@ -40,7 +57,12 @@ installieren. Von Hand geht das unter **Setup → Nach Updates suchen**. Ab Cock
 2.1.0 wird die Sammeldatei `CaravanUpdate-….scu` angeboten, sofern das Release
 sie enthält.
 
-Geprüft wird nur mit Internet, also nicht im reinen Caravan-WLAN. Den genauen
+Geprüft wird nur mit Internet, also nicht im reinen Caravan-WLAN.
+
+**iPhone:** unter Setup → „Nach Firmware-Updates suchen“, außerdem höchstens einmal am Tag beim Öffnen (ohne
+Benachrichtigung). Die Datei über „sichern“ in der App „Dateien“ ablegen und beim Funkupdate auswählen. Die
+iPhone-App selbst wird weiter über Xcode aktualisiert.
+ Den genauen
 Zeitpunkt bestimmt Android. Installiert wird nichts von selbst.
 
 ## Android (ab Android 10)

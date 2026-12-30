@@ -380,6 +380,10 @@ struct HistoryScreen: View {
 struct SettingsScreen: View {
     @ObservedObject var model: CockpitModel
     @AppStorage("layout") private var layout = 2
+    @State private var confirmUnpair = false
+    @State private var checking = false
+    @State private var note: String?
+    @State private var files: [String: URL] = [:]
 
     var body: some View {
         Form {
@@ -392,26 +396,48 @@ struct SettingsScreen: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
-            Section("Display") {
-                Button("Einstellungen und Funkupdate") {
-                    model.showWeb = true
-                    if model.status == nil { model.webView.load(URLRequest(url: CockpitModel.start)) }
+            Section("Verbindung") {
+                if model.paired {
+                    LabeledContent("Bluetooth", value: model.overBluetooth ? "Verbunden" : "Gekoppelt")
+                    Button("Kopplung entfernen", role: .destructive) { confirmUnpair = true }
+                } else {
+                    Button("Mit Bluetooth koppeln") { model.showPairing = true }
                 }
                 Button("Caravan-WLAN: \(model.hasNetwork ? model.ssid : "noch keins")") { model.showSetup = true }
-                if model.loggedIn {
+            }
+            Section("Display") {
+                Button("Einstellungen und Funkupdate") { model.openWeb() }
+                if model.savedPassword {
                     Button("Abmelden", role: .destructive) { model.logOut() }
                 }
             }
-            Section("App") {
-                LabeledContent("Version",
-                               value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")
+            Section {
+                Button(checking ? "Suche …" : "Nach Firmware-Updates suchen") { search() }
+                    .disabled(checking)
+                ForEach(model.updates) { item in
+                    if let file = files[item.file] {
+                        ShareLink(item: file) { Label("\(item.label) sichern", systemImage: "square.and.arrow.down") }
+                    } else {
+                        Button("\(item.label) herunterladen") { load(item) }
+                    }
+                }
+                LabeledContent("App-Version", value: WhatsNewView.version)
+            } header: {
+                Text("Updates")
+            } footer: {
+                Text(updateNote)
             }
+        }
+        .confirmationDialog("Kopplung entfernen?", isPresented: $confirmUnpair, titleVisibility: .visible) {
+            Button("Entfernen", role: .destructive) { model.unpair() }
+        } message: {
+            Text("Danach verbindet sich das iPhone nur noch über das WLAN.")
         }
         .fullScreenCover(isPresented: $model.showWeb) {
             NavigationStack {
                 ZStack {
                     WebView(webView: model.webView)
-                    if let text = model.status { ConnectionView(model: model, text: text) }
+                    if let text = model.webStatus { ConnectionView(model: model, text: text, web: true) }
                 }
                 .navigationTitle("Display")
                 .navigationBarTitleDisplayMode(.inline)
@@ -424,6 +450,43 @@ struct SettingsScreen: View {
             }
             .tint(Color.brand)
             .sheet(isPresented: $model.showSetup) { SetupView(model: model) }
+        }
+    }
+
+    private var updateNote: String {
+        if let note { return note }
+        guard let display = model.installedDisplay else {
+            return "Die Versionen deiner Geräte sind noch nicht bekannt. Verbinde dich einmal mit dem Display."
+        }
+        return "Installiert: Display \(display)" + (model.installedSensor.map { ", Sensor \($0)" } ?? "")
+    }
+
+    private func search() {
+        checking = true
+        note = nil
+        Task {
+            do {
+                try await model.checkUpdates()
+                if model.installedDisplay != nil {
+                    note = model.updates.isEmpty ? "Display und Sensor sind auf dem neuesten Stand."
+                        : "Lade die Datei, sichere sie in „Dateien“ und wähle sie dann beim Funkupdate aus."
+                }
+            } catch {
+                note = error.localizedDescription
+            }
+            checking = false
+        }
+    }
+
+    private func load(_ item: FirmwarePackage) {
+        note = "Lade \(item.file) …"
+        Task {
+            do {
+                files[item.file] = try await Updates.download(item)
+                note = "Jetzt auf „sichern“ tippen und „In Dateien sichern“ wählen."
+            } catch {
+                note = error.localizedDescription
+            }
         }
     }
 }

@@ -2,6 +2,7 @@ package de.smartcaravan.cockpit;
 
 import android.app.Activity;
 import android.Manifest;
+import android.bluetooth.BluetoothAdapter;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -64,8 +65,8 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 /**
- * Verbindet mit dem WLAN des Displays und zeigt dessen Werte. Einstellungen und
- * Funkupdate laufen weiter ueber die Weboberflaeche.
+ * Verbindet mit dem Display, zuerst ueber Bluetooth, sonst ueber dessen WLAN, und zeigt die Werte.
+ * Einstellungen und Funkupdate laufen ueber die Weboberflaeche und brauchen das WLAN.
  */
 public class MainActivity extends Activity implements Screens.Host {
     private static final String HOST = Api.HOST;
@@ -74,6 +75,7 @@ public class MainActivity extends Activity implements Screens.Host {
     private static final int PICK_FILE = 1;
     private static final int ASK_LOCATION = 2;
     private static final int ASK_NOTIFY = 3;
+    private static final int ASK_BLUETOOTH = 4;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable retry = this::connect;
@@ -82,7 +84,13 @@ public class MainActivity extends Activity implements Screens.Host {
     private SharedPreferences prefs;
     private ConnectivityManager.NetworkCallback callback;
     private ValueCallback<Uri[]> fileCallback;
-    private Network bound;
+    private Network bound;        // Caravan-WLAN, nur dort laeuft die Weboberflaeche
+    private Api.Link link;        // Weg fuer die Werte: Bluetooth oder WLAN
+    private PhoneBle ble;
+    private boolean droppedForPause;
+    private Runnable afterPermission;
+    private TextView pairButton;
+    private TextView backButton;
     private int attempt;          // verwirft Antworten ueberholter Verbindungsversuche
     private boolean pageLoaded;
     private Sheet picker;
@@ -129,14 +137,32 @@ public class MainActivity extends Activity implements Screens.Host {
         setContentView(buildLayout());
         open(state == null ? Screens.OVERVIEW : state.getInt("tab"));
         Updates.schedule(this);
+        WhatsNew.showOnce(this, view);
         if (getIntent().getBooleanExtra(Updates.EXTRA_DOWNLOAD, false)) {
             getIntent().removeExtra(Updates.EXTRA_DOWNLOAD);
             checkUpdates(true);
         }
-        if (prefs.contains("ssid")) connect();
-        else {
-            showStatus("Willkommen", "Wähle das WLAN deines Caravan-Displays.", false);
-            showSetup();
+        if (prefs.contains("ssid") || KeyVault.paired(this)) connect();
+        else showStatus("Willkommen", "Kopple dein Handy per Bluetooth mit dem Display. "
+                + "Ohne Bluetooth geht es auch über das WLAN.", false);
+    }
+
+    /** Im Hintergrund den Platz am Display freigeben; dort passen nur zwei Handys. */
+    @Override
+    protected void onStop() {
+        if (ble != null && !isChangingConfigurations()) {
+            droppedForPause = true;
+            release();
+        }
+        super.onStop();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (droppedForPause) {
+            droppedForPause = false;
+            connect();
         }
     }
 
@@ -208,7 +234,7 @@ public class MainActivity extends Activity implements Screens.Host {
         head.addView(Ui.button(this, "‹ Zurück", false, v -> closeWeb()));
         head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         head.addView(Ui.button(this, "Neu laden", false, v -> {
-            if (bound == null) connect();
+            if (bound == null) connectWifi();
             else web.reload();
         }));
         webPane.addView(head);
@@ -289,31 +315,32 @@ public class MainActivity extends Activity implements Screens.Host {
 
     /** Die Verbindungsansicht liegt ueber allem ausser dem Setup, das auch ohne Display nutzbar ist. */
     private void updateOverlay() {
-        boolean needed = bound == null && (webOpen || tab != Screens.SETUP);
+        boolean needed = webOpen ? bound == null : link == null && tab != Screens.SETUP;
+        backButton.setVisibility(webOpen ? View.VISIBLE : View.GONE);
         overlay.setVisibility(needed ? View.VISIBLE : View.GONE);
     }
 
     private void poll() {
         ui.removeCallbacks(poll);
-        final Network network = bound;
-        if (!resumed || network == null || polling || webOpen) return;
+        final Api.Link way = link;
+        if (!resumed || way == null || polling || webOpen) return;
         polling = true;
         final boolean modules = polls++ % 10 == 0;
         io.execute(() -> {
             JSONObject fresh = null;
             try {
                 if (modules) {
-                    Set<String> off = disabledModules(Api.get(network, "/api/status", null));
+                    Set<String> off = disabledModules(way.get("/api/status", null));
                     ui.post(() -> disabled = off);
                 }
-                fresh = new JSONObject(Api.get(network, "/api/telemetry", null));
+                fresh = new JSONObject(way.get("/api/telemetry", null));
             } catch (Exception e) {
                 // Zaehlt unten als Fehlversuch.
             }
             final JSONObject result = fresh;
             ui.post(() -> {
                 polling = false;
-                if (network.equals(bound)) received(result);
+                if (way == link) received(result);
                 if (resumed) ui.postDelayed(poll, 2000);
             });
         });
@@ -355,7 +382,7 @@ public class MainActivity extends Activity implements Screens.Host {
 
     /** Fuehrt etwas aus, wofuer das Display eine Anmeldung verlangt. */
     private void withLogin(Runnable then) {
-        if (password() != null) {
+        if (loggedIn()) {
             then.run();
             return;
         }
@@ -369,15 +396,15 @@ public class MainActivity extends Activity implements Screens.Host {
                 pass.setError("Bitte ausfüllen");
                 return;
             }
-            final Network network = bound;
-            if (network == null) {
+            final Api.Link way = link;
+            if (way == null) {
                 pass.setError("Keine Verbindung zum Display");
                 return;
             }
             io.execute(() -> {
                 try {
                     // Jede geschuetzte Seite taugt zum Pruefen; diese aendert nichts.
-                    Api.get(network, "/api/config", secret);
+                    way.get("/api/config", secret);
                     ui.post(() -> {
                         view.edit().putString("password", secret).apply();
                         sheet.dismiss();
@@ -391,15 +418,15 @@ public class MainActivity extends Activity implements Screens.Host {
     }
 
     private void send(String path, String done) {
-        final Network network = bound;
-        if (network == null) {
+        final Api.Link way = link;
+        if (way == null) {
             toast("Keine Verbindung zum Display");
             return;
         }
         final String secret = password();
         io.execute(() -> {
             try {
-                Api.post(network, path, secret);
+                way.post(path, secret);
                 ui.post(() -> toast(done));
             } catch (Api.Unauthorized e) {
                 ui.post(() -> {
@@ -438,15 +465,15 @@ public class MainActivity extends Activity implements Screens.Host {
 
     @Override
     public void history(int days, Consumer<JSONObject> result, Consumer<String> failed) {
-        final Network network = bound;
+        final Api.Link way = link;
         final String secret = password();
-        if (network == null) {
+        if (way == null) {
             failed.accept("Keine Verbindung zum Display");
             return;
         }
         io.execute(() -> {
             try {
-                JSONObject data = new JSONObject(Api.get(network, "/api/history?days=" + days, secret));
+                JSONObject data = new JSONObject(way.get("/api/history?days=" + days, secret));
                 ui.post(() -> result.accept(data));
             } catch (Api.Unauthorized e) {
                 ui.post(() -> {
@@ -466,6 +493,11 @@ public class MainActivity extends Activity implements Screens.Host {
 
     @Override
     public boolean loggedIn() {
+        return ble != null && link != null || password() != null;
+    }
+
+    @Override
+    public boolean savedPassword() {
         return password() != null;
     }
 
@@ -490,14 +522,19 @@ public class MainActivity extends Activity implements Screens.Host {
         webOpen = true;
         webPane.setVisibility(View.VISIBLE);
         updateOverlay();
-        if (bound == null) return;
+        if (bound == null) {
+            // Die Weboberflaeche geht nur ueber das WLAN, auch wenn die Werte ueber Bluetooth kommen.
+            connectWifi();
+            return;
+        }
         if (pageLoaded) web.reload();
         else web.loadUrl(START);
     }
 
     private void closeWeb() {
         open(tab);
-        poll();
+        if (KeyVault.paired(this) && ble == null) connect();
+        else poll();
     }
 
     @Override
@@ -545,12 +582,19 @@ public class MainActivity extends Activity implements Screens.Host {
         busy = new ProgressBar(this);
         overlay.addView(busy, new LinearLayout.LayoutParams(dp(40), dp(72)));
 
-        retryButton = Ui.button(this, "Erneut verbinden", true, v -> connect());
+        retryButton = Ui.button(this, "Erneut verbinden", true, v -> {
+            if (webOpen) connectWifi();
+            else connect();
+        });
         overlay.addView(retryButton, Ui.wide(this, 32));
+        pairButton = Ui.button(this, "Mit Bluetooth koppeln", true, v -> pairBluetooth());
+        overlay.addView(pairButton, Ui.wide(this, 8));
         chooseButton = Ui.button(this, "Anderes WLAN wählen", false, v -> showSetup());
         overlay.addView(chooseButton, Ui.wide(this, 8));
         overlay.addView(Ui.button(this, "WLAN-Einstellungen des Handys", false,
                 v -> startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS))), Ui.wide(this, 0));
+        backButton = Ui.button(this, "Zurück zur App", false, v -> closeWeb());
+        overlay.addView(backButton, Ui.wide(this, 0));
         return overlay;
     }
 
@@ -715,6 +759,13 @@ public class MainActivity extends Activity implements Screens.Host {
 
     @Override
     public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        if (request == ASK_BLUETOOTH) {
+            Runnable then = afterPermission;
+            afterPermission = null;
+            if (bluetoothAllowed() && then != null) then.run();
+            else message("Bluetooth", "Ohne die Berechtigung geht die Verbindung nur über das WLAN.");
+            return;
+        }
         if (request != ASK_LOCATION || results.length == 0) return;
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED) {
@@ -834,12 +885,11 @@ public class MainActivity extends Activity implements Screens.Host {
         statusTitle.setText(title);
         status.setText(text);
         busy.setVisibility(working ? View.VISIBLE : View.GONE);
-        boolean known = prefs.contains("ssid");
+        boolean paired = KeyVault.paired(this);
+        boolean known = paired || prefs.contains("ssid");
         retryButton.setVisibility(!working && known ? View.VISIBLE : View.GONE);
-        // Beim ersten Start ist die Auswahl die Hauptaktion.
-        chooseButton.setText(known ? "Anderes WLAN wählen" : "WLAN wählen");
-        chooseButton.setTextColor(getColor(known ? R.color.tint_text : android.R.color.white));
-        chooseButton.setBackground(Ui.pressable(this, known ? 0 : getColor(R.color.tint), 16));
+        pairButton.setVisibility(!working && !paired && !webOpen ? View.VISIBLE : View.GONE);
+        chooseButton.setText(prefs.contains("ssid") ? "Anderes WLAN wählen" : "WLAN wählen");
         updateOverlay();
     }
 
@@ -852,13 +902,191 @@ public class MainActivity extends Activity implements Screens.Host {
         }
         cm.bindProcessToNetwork(null);
         bound = null;
+        link = null;
+        if (ble != null) {
+            final PhoneBle old = ble;
+            ble = null;
+            old.close();
+        }
         telemetry = null;
         if (screen != null) screen.update.accept(null);
     }
 
+    /** Gekoppelt zuerst ueber Bluetooth; das WLAN ist die Notloesung. */
+    private void connect() {
+        String key = KeyVault.load(this);
+        if (key == null || !bluetoothAllowed()) {
+            connectWifi();
+            return;
+        }
+        release();
+        final int current = attempt;
+        final PhoneBle next = phone(current);
+        ble = next;
+        showStatus("Suche dein Display", "Über Bluetooth …", true);
+        new Thread(() -> {
+            String problem = null;
+            boolean known = true;
+            try {
+                next.connect(KeyVault.address(this));
+                known = next.auth(key);
+            } catch (Exception e) {
+                problem = String.valueOf(e.getMessage());
+            }
+            final String failed = problem;
+            final boolean accepted = known;
+            ui.post(() -> {
+                if (current != attempt) return;
+                if (failed == null && accepted) {
+                    useBluetooth(next);
+                    return;
+                }
+                if (!accepted) {
+                    KeyVault.forget(this);
+                    message("Neu koppeln", "Das Display kennt dieses Handy nicht mehr.");
+                }
+                if (prefs.contains("ssid")) connectWifi();
+                else {
+                    release();
+                    showStatus("Keine Verbindung", accepted ? failed : "Kopple dein Handy neu.", false);
+                }
+            });
+        }).start();
+    }
+
+    private PhoneBle phone(int current) {
+        return new PhoneBle(this, () -> ui.post(() -> {
+            if (current == attempt) lost();
+        }));
+    }
+
+    private void useBluetooth(PhoneBle next) {
+        link = Api.bluetooth(next);
+        failures = 0;
+        open(tab);
+        readInstalled();
+        poll();
+        askNotifications();
+    }
+
+    private String[] bluetoothPermissions() {
+        return Build.VERSION.SDK_INT >= 31
+                ? new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}
+                : new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
+    }
+
+    private boolean bluetoothAllowed() {
+        for (String permission : bluetoothPermissions()) {
+            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) return false;
+        }
+        return true;
+    }
+
+    @Override
+    public boolean paired() {
+        return KeyVault.paired(this);
+    }
+
+    @Override
+    public boolean overBluetooth() {
+        return ble != null && link != null;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void pairBluetooth() {
+        if (!bluetoothAllowed()) {
+            afterPermission = this::pairBluetooth;
+            requestPermissions(bluetoothPermissions(), ASK_BLUETOOTH);
+            return;
+        }
+        BluetoothAdapter adapter = PhoneBle.adapter(this);
+        if (adapter == null) {
+            message("Bluetooth", "Dieses Handy hat kein Bluetooth.");
+            return;
+        }
+        if (!adapter.isEnabled()) {
+            startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE));
+            return;
+        }
+        if (Build.VERSION.SDK_INT < 31
+                && !getSystemService(LocationManager.class).isLocationEnabled()) {
+            message("Standort einschalten", "Diese Android-Version sucht Bluetooth-Geräte nur bei "
+                    + "eingeschaltetem Standort.");
+            return;
+        }
+        Sheet sheet = new Sheet(this, "Handy koppeln", "Am Display: Einstellungen → WLAN → Handy-App "
+                + "(Bluetooth) → Koppeln. Den sechsstelligen Code hier eingeben, er gilt 2 Minuten.");
+        EditText code = sheet.field("Code vom Display", "", false);
+        code.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        sheet.primary("Koppeln", () -> {
+            String digits = code.getText().toString().trim();
+            if (digits.length() != 6) {
+                code.setError("Sechs Ziffern");
+                return;
+            }
+            sheet.dismiss();
+            pair(digits);
+        }).cancel("Abbrechen").show();
+    }
+
+    private void pair(String code) {
+        release();
+        final int current = attempt;
+        final PhoneBle next = phone(current);
+        ble = next;
+        if (tab == Screens.SETUP) open(Screens.OVERVIEW);
+        showStatus("Kopple", "Bestätige die Bluetooth-Anfrage, falls Android fragt.", true);
+        new Thread(() -> {
+            String problem = null;
+            try {
+                String address = next.connect(null);
+                next.pair(code);
+                KeyVault.address(this, address);
+            } catch (Exception e) {
+                problem = String.valueOf(e.getMessage());
+            }
+            final String failed = problem;
+            ui.post(() -> {
+                if (current != attempt) return;
+                if (failed == null) {
+                    useBluetooth(next);
+                    toast("Gekoppelt");
+                    return;
+                }
+                release();
+                showStatus("Nicht gekoppelt", failed, false);
+            });
+        }).start();
+    }
+
+    @Override
+    public void unpairBluetooth() {
+        confirm("Kopplung entfernen", "Dieses Handy verbindet sich danach nur noch über das WLAN.",
+                "Entfernen", () -> {
+                    final PhoneBle current = overBluetooth() ? ble : null;
+                    io.execute(() -> {
+                        try {
+                            if (current != null) current.call("POST", "/ble/unpair", "{}");
+                        } catch (Exception e) {
+                            // Ohne Verbindung bleibt der Eintrag am Display; dort "Alle entfernen".
+                        }
+                        ui.post(() -> {
+                            KeyVault.forget(this);
+                            if (prefs.contains("ssid")) connectWifi();
+                            else {
+                                release();
+                                showStatus("Nicht verbunden", "Die Kopplung ist entfernt.", false);
+                            }
+                            open(Screens.SETUP);
+                        });
+                    });
+                });
+    }
+
     /** Erst pruefen, ob das Handy schon im Caravan-WLAN ist, sonst selbst verbinden. */
     @SuppressWarnings("deprecation")
-    private void connect() {
+    private void connectWifi() {
         release();
         if (!prefs.contains("ssid")) {
             showSetup();
@@ -942,6 +1170,7 @@ public class MainActivity extends Activity implements Screens.Host {
     private void use(Network network) {
         cm.bindProcessToNetwork(network);
         bound = network;
+        link = Api.wifi(network);
         failures = 0;
         updateOverlay();
         if (webOpen) webInterface();
@@ -962,20 +1191,16 @@ public class MainActivity extends Activity implements Screens.Host {
 
     /** Welche Versionen laufen auf Display und Sensor? /api/system braucht keine Anmeldung. */
     private void readInstalled() {
-        final Network network = bound;
-        if (network == null) return;
+        final Api.Link way = link;
+        if (way == null) return;
         final Context app = getApplicationContext();
-        new Thread(() -> {
+        io.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) network.openConnection(
-                        new URL("http://" + HOST + "/api/system"));
-                c.setConnectTimeout(3000);
-                c.setReadTimeout(5000);
-                Updates.rememberInstalled(app, Updates.read(c));
+                Updates.rememberInstalled(app, way.get("/api/system", password()));
             } catch (Exception e) {
-                // Beim naechsten Seitenaufruf erneut.
+                // Beim naechsten Verbinden erneut.
             }
-        }).start();
+        });
     }
 
     /** Von Hand oder aus der Benachrichtigung: pruefen und das Laden anbieten. */
