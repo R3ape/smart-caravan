@@ -6,7 +6,7 @@ Erfassungseinheit des [Smart-Caravan-Systems](../docs/HANDBUCH.md). Dieses Gerä
 Messfühler und Fremdgeräte aus, prüft die Werte auf Plausibilität und schickt sie im
 Sekundentakt über Bluetooth an den [Display-ESP](../display-esp-next/README.md).
 
-**Firmware 1.20.8** · BLE-Protokollfassung 11
+**Firmware 1.20.9** · BLE-Protokollfassung 11
 
 > **Dieses Gerät hat kein WLAN und keine Bedienoberfläche.** Es ist ausschließlich über
 > Bluetooth erreichbar. Alle Einstellungen kommen als Kommando vom Display. Zum Aufspielen

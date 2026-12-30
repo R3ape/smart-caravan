@@ -185,7 +185,7 @@ Building never flashes display or sensor firmware automatically.
 
 ## Scope of verification
 
-Version **2.2.4** builds for `waveshare_7` and `waveshare_7_knaus`; sensor 1.20.8 builds too. All host tests pass
+Version **2.2.5** builds for `waveshare_7` and `waveshare_7_knaus`; sensor 1.20.8 builds too. All host tests pass
 (`./tests/run.sh`).
 
 **Confirmed on the device:** all pages, dialogs and the wizard in portrait, gas bottle and range in demo mode,

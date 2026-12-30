@@ -2,6 +2,7 @@
 
 #include <DallasTemperature.h>
 #include <OneWire.h>
+#include "Ds18Slots.h"
 #include "Types.h"
 
 class TemperatureSensors {
@@ -57,5 +58,5 @@ class TemperatureSensors {
   ClimateData climate_;
   uint8_t assignedOutside_[8]{};
   uint8_t assignedAwning_[8]{};
-  float readAssigned(const uint8_t rom[8], uint8_t fallbackIndex);
+  ds18::Plaetze plaetze() const { return ds18::verteile(detected_, detectedCount_, assignedOutside_, assignedAwning_); }
 };

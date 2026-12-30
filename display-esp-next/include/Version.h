@@ -2,4 +2,4 @@
 
 // Firmware-Version des Display-ESP. Bei jeder Aenderung erhoehen:
 // groessere Aenderung -> mittlere Zahl (Minor), kleiner Bugfix -> letzte Zahl (Patch).
-#define FIRMWARE_VERSION "2.2.4"
+#define FIRMWARE_VERSION "2.2.5"

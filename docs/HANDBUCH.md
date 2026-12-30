@@ -7,8 +7,8 @@ im Innenraum und einem **Sensor-ESP**, der die Messfühler und die Fremdgeräte 
 
 | | |
 |---|---|
-| Display-ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit-Oberfläche 2.2.4**, quer oder hochkant · [Details](../display-esp-next/README.md) · [Gerätedokumentation](../display-esp-next/docs/GERAET.md) |
-| Sensor-ESP | klassischer ESP32 (`esp32dev`) · Firmware **1.20.8** · [Details](../sensor-esp/README.md) |
+| Display-ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit-Oberfläche 2.2.5**, quer oder hochkant · [Details](../display-esp-next/README.md) · [Gerätedokumentation](../display-esp-next/docs/GERAET.md) |
+| Sensor-ESP | klassischer ESP32 (`esp32dev`) · Firmware **1.20.9** · [Details](../sensor-esp/README.md) |
 | Lizenz | MIT · [Web-Flasher und Releases](#release-und-web-flasher) |
 | Verbindung | Bluetooth Low Energy, Telemetrie im Sekundentakt, Protokollfassung **11** |
 | Sprachen | Deutsch, English, Nederlands (Anzeige und Weboberfläche) |
@@ -100,8 +100,8 @@ flowchart LR
         HX["HX711<br/>Gaswaage"]
     end
 
-    SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.20.8"]
-    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 2.2.4"]
+    SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.20.9"]
+    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 2.2.5"]
     SD[("microSD<br/>Messwertprotokoll")]
     BROWSER["Handy / Notebook<br/>Weboberfläche"]
 
@@ -197,7 +197,7 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 | BNO055 **oder** BNO08x Lagesensor | Sensor-ESP | I²C, `0x28`/`0x29` bzw. `0x4A`/`0x4B` | implementiert; der Baustein wird beim Start selbst erkannt |
 | BME280 **oder** BMP280 Klimasensor | Sensor-ESP | I²C, `0x76` oder `0x77` | implementiert; der Baustein wird beim Start selbst erkannt. Ein BMP280 hat **keinen Feuchtefühler** |
 | BME280 **oder** BMP280 als zweiter Innensensor | Display | I²C-Anschluss des Displays (SDA GPIO 8, SCL GPIO 9), `0x76` oder `0x77` | implementiert, **noch nicht am Gerät erprobt**; ein- und ausschaltbar unter Einstellungen → Sensoren → „Innen am Display“; der Baustein wird selbst erkannt, ein BMP280 hat keinen Feuchtefühler |
-| DS18B20 (2 Stück) | Sensor-ESP | OneWire, GPIO 27 | implementiert, **am Gerät erprobt**; Zuordnung Außen/zweiter Fühler **am Display**, im Sensorspeicher abgelegt; der zweite Fühler heißt wahlweise „Innen 2“ oder „Vorzelt“ |
+| DS18B20 (1 oder 2 Stück) | Sensor-ESP | OneWire, GPIO 27 | implementiert, **am Gerät erprobt**; **ein einzelner Fühler genügt**: er gilt als „Außen“, „Vorzelt“ bleibt leer (das Modul Vorzelt dann unter Setup → Module ausschalten); bei zwei Fühlern Zuordnung Außen/zweiter Fühler **am Display**, im Sensorspeicher abgelegt; der zweite Fühler heißt wahlweise „Innen 2“ oder „Vorzelt“ |
 | A02YYUW Ultraschall | Sensor-ESP | UART2, 9600 Bd | implementiert und am Gerät in Betrieb; mit einem ca. 40 mm hohen **Schaumstoff-Kragen** um den Sensor läuft er stabil und zuverlässig |
 | JBD-BMS | Sensor-ESP | BLE (Client) | implementiert, **am Gerät erprobt**; ein BMS mit neuer Firmware (z. B. DGJBD 4.x) schweigt ohne Anmeldung, der Sensor meldet sich dann wie die JBD-App an (Werkspasswort 123123, ein eigenes Passwort trägt man im BMS-Dialog des Displays ein) |
 | Victron Solar (Instant Readout) | Sensor-ESP | BLE (passiv mitlesend) | implementiert, **am Gerät erprobt** (Leistung, Strom, Batteriespannung; der Funk-Datensatz enthält **keine PV-Spannung**) |
@@ -996,6 +996,7 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](../display-esp-next/
 
 | Version | Inhalt |
 |---|---|
+| Cockpit 2.2.5, Sensor 1.20.9 | Ein einzelner DS18B20 wird erkannt und behalten. Bisher las der Sensor „Außen“ und „Vorzelt“ immer beide, wertete den leeren zweiten Platz als Kabelbruch, vergaß den Fühler und suchte alle 10 Sekunden neu: Er blitzte im Zuordnungsdialog nur kurz auf. Jetzt gilt ein einzelner Fühler als „Außen“, „Vorzelt“ bleibt leer, und eine Zuordnung wird nur bei mehreren Fühlern verlangt. Ein zugeordneter Fühler, der am Bus fehlt, bleibt ein Fehler. Das Display ist unverändert, seine Versionsnummer zählt nur mit |
 | Cockpit 2.2.4, Sensor 1.20.8 | Victron-Solarregler: Die Energie-Seite zeigt die Ladephase (Bulk, Absorption, Float, Lagerung, Ausgleich, Fehler, Start, Aus; Fehler rot, ohne Verbindung „--“). Der Sensor reicht jetzt alle Phasen weiter (bisher kamen Lagerung, Ausgleich, Fehler und Start nur als „Aktiv“ an). `GET /api/telemetry` hat dazu `solar.state_id` (Nummer 0 bis 8, siehe [HANDY-PROTOKOLL.md](HANDY-PROTOKOLL.md)); `solar.state` bleibt als deutscher Text erhalten |
 | Cockpit 2.2.3, Sensor 1.20.7 | JBD-BMS mit Anmeldung: Ein BMS mit neuer Firmware (z. B. DGJBD 4.x) schweigt, bis man sich wie mit der JBD-App angemeldet hat; der Sensor tut das jetzt selbst (Werkspasswort 123123, einmal automatische Wiederholung), ein eigenes Passwort trägt man im BMS-Dialog ein (Befehl `0x14`); neuer Knopf „Bericht“ mit Diensten, Werten und Ablauf der Anmeldung; Ursachencode „Anmeldung abgelehnt“. Victron: einzelne fehlerhafte Datensätze setzen den Regler nicht mehr auf offline, der Sensor hört alle 9 statt alle 18 Sekunden zu, offline gilt erst nach 3 Minuten; der Zuordnungsdialog zeigt kein „PV nan V“ mehr; die Statusliste nennt den Grund statt „nicht erreichbar“. Die Panelspannung liefert nur das VE.Direct-Kabel |
 | Cockpit 2.2.0, Sensor 1.20.2 | Handy-Zugang über Bluetooth: das Display bietet den Dienst an, die App koppelt sich mit einem Code vom Display und kann danach dasselbe wie die Weboberfläche (ohne Funkupdate); neu: Uhrzeit, Höhe über dem Meer, Helligkeit und Abdunkeln lassen sich auch aus der App einstellen (`/api/time`, `/api/config/altitude`, `/api/config/dimming`); die Einstellungsseite „WLAN“ heißt jetzt „WLAN und Handy“; der Einrichtungsassistent hat einen Schritt zum Koppeln der Handy-App; neues Protokoll [HANDY-PROTOKOLL.md](HANDY-PROTOKOLL.md); das Display behält jetzt bis zu 8 Bluetooth-Kopplungen (Sensor und Handys). Mit einer selbst gebauten App am Gerät erprobt |

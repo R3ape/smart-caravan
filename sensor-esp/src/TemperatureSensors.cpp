@@ -29,7 +29,8 @@ void TemperatureSensors::scanBus() {
   }
   scanFails_ = 0; rescanAt_ = 0;
   Serial.printf("DS18B20 gefunden: %u (ROMs: %s)\n", detectedCount_, discoveredRoms().c_str());
-  if (!isAssigned()) status.fail("DS18B20 nicht zugeordnet - am Display zuweisen");
+  // Ein einzelner Fuehler braucht keine Zuordnung: er ist "Aussen".
+  if (plaetze().zuordnungNoetig) status.fail("DS18B20 nicht zugeordnet - am Display zuweisen");
   else status.success();
 }
 
@@ -69,19 +70,6 @@ float TemperatureSensors::tempAt(uint8_t index) {
   return index < detectedCount_ ? dallas_.getTempC(detected_[index]) : DEVICE_DISCONNECTED_C;
 }
 
-// Zugeordnete Adresse bevorzugen. Ohne Zuordnung ersatzweise die Busreihenfolge,
-// damit ueberhaupt ein Wert erscheint - dann koennen die beiden Fuehler nach
-// einem Wiederanlauf allerdings vertauscht sein. Genau deshalb gibt es die
-// Zuordnung am Display.
-float TemperatureSensors::readAssigned(const uint8_t rom[8], uint8_t fallbackIndex) {
-  if (!romLeer(rom)) {
-    DeviceAddress adresse;
-    memcpy(adresse, rom, 8);
-    return dallas_.getTempC(adresse);
-  }
-  return fallbackIndex < detectedCount_ ? dallas_.getTempC(detected_[fallbackIndex]) : DEVICE_DISCONNECTED_C;
-}
-
 void TemperatureSensors::tick() {
   if (!config::climate::DS18B20_ENABLED) return;
   const uint32_t now = millis();
@@ -102,14 +90,19 @@ void TemperatureSensors::tick() {
   }
   if (!conversionPending_ || now - conversionStartedAt_ < 800) return;
   conversionPending_ = false;
-  climate_.outside = readAssigned(assignedOutside_, 0);
-  climate_.awning = readAssigned(assignedAwning_, 1);
-  if (climate_.outside == DEVICE_DISCONNECTED_C || climate_.awning == DEVICE_DISCONNECTED_C) {
+  // Zugeordnete Adresse bevorzugen. Ohne Zuordnung ersatzweise die Busreihenfolge, damit ueberhaupt ein Wert
+  // erscheint. Ein Platz ohne Fuehler (nur ein Fuehler am Bus) bleibt leer (NAN) und ist KEIN Fehler.
+  const ds18::Plaetze p = plaetze();
+  climate_.outside = p.aussen != ds18::KEINER ? dallas_.getTempC(detected_[p.aussen]) : NAN;
+  climate_.awning = p.vorzelt != ds18::KEINER ? dallas_.getTempC(detected_[p.vorzelt]) : NAN;
+  const bool weg = p.aussenFehlt || p.vorzeltFehlt || climate_.outside == DEVICE_DISCONNECTED_C ||
+                   climate_.awning == DEVICE_DISCONNECTED_C;
+  if (weg) {
     status.fail("DS18B20 disconnected or missing");
     if (scanFails_ < 5) ++scanFails_;
     rescanAt_ = now + 10000;     // Bus neu absuchen, Fuehler koennte gewechselt sein
     detectedCount_ = 0;
-  } else if (!isAssigned()) {
+  } else if (p.zuordnungNoetig) {
     // Werte kommen trotzdem (ueber die Busreihenfolge), aber sie koennen
     // vertauscht sein - deshalb kein "success".
     status.fail("DS18B20 nicht zugeordnet - am Display zuweisen");

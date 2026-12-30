@@ -6,7 +6,7 @@ Acquisition unit of the [Smart Caravan system](../docs/HANDBUCH.en.md). This dev
 sensors and third-party devices, checks the values for plausibility and sends them once per
 second over Bluetooth to the [display ESP](../display-esp-next/README.en.md).
 
-**Firmware 1.20.8** · BLE protocol version 11
+**Firmware 1.20.9** · BLE protocol version 11
 
 > **This device has no Wi-Fi and no user interface.** It can only be reached over
 > Bluetooth. All settings arrive as a command from the display. For flashing

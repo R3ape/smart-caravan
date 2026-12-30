@@ -74,6 +74,7 @@ lauf test_level_learning -I sensor-esp/include
 lauf test_mopeka -I sensor-esp/include
 lauf test_jbdauth -I sensor-esp/include
 lauf test_solarstate -I sensor-esp/include
+lauf test_ds18slots -I sensor-esp/include
 lauf test_solarphase -I display-esp-next/include
 lauf test_senso4s -I sensor-esp/include
 lauf test_wasserpaket -I sensor-esp/include

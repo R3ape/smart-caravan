@@ -7,8 +7,8 @@ inside the caravan and a **sensor ESP** that collects the sensors and the third-
 
 | | |
 |---|---|
-| Display ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit UI 2.2.4**, landscape or portrait · [Details](../display-esp-next/README.en.md) · [Device documentation](../display-esp-next/docs/GERAET.en.md) |
-| Sensor ESP | classic ESP32 (`esp32dev`) · firmware **1.20.8** · [Details](../sensor-esp/README.en.md) |
+| Display ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit UI 2.2.5**, landscape or portrait · [Details](../display-esp-next/README.en.md) · [Device documentation](../display-esp-next/docs/GERAET.en.md) |
+| Sensor ESP | classic ESP32 (`esp32dev`) · firmware **1.20.9** · [Details](../sensor-esp/README.en.md) |
 | License | MIT · [Web flasher and releases](#release-and-web-flasher) |
 | Link | Bluetooth Low Energy, telemetry once per second, protocol version **11** |
 | Languages | German, English, Dutch (display and web interface) |
@@ -99,8 +99,8 @@ flowchart LR
         HX["HX711<br/>gas scale"]
     end
 
-    SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.20.8"]
-    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 2.2.4"]
+    SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.20.9"]
+    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 2.2.5"]
     SD[("microSD<br/>measurement log")]
     BROWSER["Phone / laptop<br/>web interface"]
 
@@ -197,7 +197,7 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 | BNO055 **or** BNO08x orientation sensor | sensor ESP | I²C, `0x28`/`0x29` or `0x4A`/`0x4B` | implemented; the chip is detected automatically at start |
 | BME280 **or** BMP280 climate sensor | sensor ESP | I²C, `0x76` or `0x77` | implemented; the chip is detected automatically at start. A BMP280 has **no humidity sensor** |
 | BME280 **or** BMP280 as a second indoor sensor | display | display I²C connector (SDA GPIO 8, SCL GPIO 9), `0x76` or `0x77` | implemented, **not yet tried on the device**; can be switched on and off under Settings → Sensors → "Inside at the display"; the chip is detected automatically, a BMP280 has no humidity sensor |
-| DS18B20 (2 units) | sensor ESP | OneWire, GPIO 27 | implemented, **tried on the device**; outside/awning assignment **on the display**, stored in the sensor's memory |
+| DS18B20 (1 or 2 units) | sensor ESP | OneWire, GPIO 27 | implemented, **tried on the device**; **a single probe is enough**: it counts as "outside", "awning" stays empty (then switch the awning module off under Setup → Modules); with two probes the outside/second assignment is made **on the display** and stored in the sensor's memory |
 | A02YYUW ultrasonic | sensor ESP | UART2, 9600 baud | implemented and in use on the device; with a **foam collar** about 40 mm high around the sensor it runs stably and reliably |
 | JBD BMS | sensor ESP | BLE (client) | implemented, **tried on the device**; a BMS with new firmware (e.g. DGJBD 4.x) stays silent without a login, so the sensor logs in like the JBD app (factory password 123123; a password of your own is entered in the BMS dialog on the display) |
 | Victron solar (Instant Readout) | sensor ESP | BLE (passive listening) | implemented, **tried on the device** (power, current, battery voltage; the broadcast contains **no PV voltage**) |
@@ -986,6 +986,7 @@ The versions of the last days (details in the [Cockpit README](../display-esp-ne
 
 | Version | Content |
 |---|---|
+| Cockpit 2.2.5, Sensor 1.20.9 | A single DS18B20 is detected and kept. Before, the sensor always read "outside" and "awning", took the empty second slot for a broken cable, forgot the probe and searched again every 10 seconds: it only flashed up briefly in the assignment dialog. Now a single probe counts as "outside", "awning" stays empty, and an assignment is only required with several probes. An assigned probe that is missing from the bus is still an error. The display is unchanged, its version number just counts along |
 | Cockpit 2.2.4, Sensor 1.20.8 | Victron solar charger: the energy page shows the charge stage (bulk, absorption, float, storage, equalise, fault, start, off; fault in red, "--" without a connection). The sensor now passes on all stages (storage, equalise, fault and start used to arrive as "active" only). `GET /api/telemetry` gains `solar.state_id` (number 0 to 8, see [HANDY-PROTOKOLL.md](HANDY-PROTOKOLL.md)); `solar.state` stays as German text |
 | Cockpit 2.2.3, Sensor 1.20.7 | JBD BMS with login: a BMS with new firmware (e.g. DGJBD 4.x) stays silent until you have logged in like the JBD app; the sensor now does that itself (factory password 123123, one automatic retry), a password of your own is entered in the BMS dialog (command `0x14`); new "Bericht" button with services, values and the course of the login; cause code "login refused". Victron: single faulty records no longer set the charger offline, the sensor listens every 9 instead of every 18 seconds, offline only counts after 3 minutes; the assignment dialog no longer shows "PV nan V"; the status list names the reason instead of "not reachable". Only the VE.Direct cable provides the panel voltage |
 | Cockpit 2.2.0, Sensor 1.20.2 | phone access over Bluetooth: the display offers the service, the app pairs with a code shown on the display and can then do the same as the web interface (except wireless update); new: time, altitude, brightness and dimming can also be set from the app (`/api/time`, `/api/config/altitude`, `/api/config/dimming`); the settings page "Wi-Fi" is now called "Wi-Fi and phone"; the setup wizard has a step for pairing the phone app; new protocol [HANDY-PROTOKOLL.md](HANDY-PROTOKOLL.md) (German); the display now keeps up to 8 Bluetooth pairings (sensor and phones). Tried on the device with a self-built app |
