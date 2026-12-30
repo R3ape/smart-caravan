@@ -58,6 +58,12 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
+                    if model.demo {
+                        Text("Demo-Modus: Alle Werte sind erfunden.")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.warn)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     if model.offline {
                         Text("Keine Antwort vom Display. Die Werte sind veraltet.")
                             .font(.footnote.weight(.semibold))
@@ -106,6 +112,7 @@ struct ConnectionView: View {
                 if known && !web && !model.paired {
                     Button("Mit Bluetooth koppeln") { model.showPairing = true }
                 }
+                if !web { Button("Demo ansehen") { model.setDemo(true) } }
             }
         }
         .background(Color(.systemBackground))
@@ -134,7 +141,7 @@ struct PairingView: View {
                         .keyboardType(.numberPad)
                         .textContentType(.oneTimeCode)
                 } footer: {
-                    Text(problem ?? "Am Display: Einstellungen → WLAN → Handy-App (Bluetooth) → Koppeln. "
+                    Text(problem ?? "Am Display: Einstellungen → WLAN und Handy → Koppeln. "
                         + "Der Code gilt 2 Minuten.")
                         .foregroundStyle(problem == nil ? Color.secondary : Color.red)
                 }

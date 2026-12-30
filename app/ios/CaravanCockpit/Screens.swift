@@ -13,6 +13,20 @@ private struct Card<Content: View>: View {
     }
 }
 
+/// Text mit farbigem Punkt; der Name traegt die Aussage, die Farbe unterstuetzt nur.
+private struct Phase: View {
+    let phase: (name: String, color: Color?)
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let color = phase.color {
+                Circle().fill(color).frame(width: 8, height: 8).accessibilityHidden(true)
+            }
+            Text(phase.name)
+        }
+    }
+}
+
 private struct Row: View {
     let name: String
     let value: String
@@ -37,12 +51,17 @@ private struct Tile: View {
     let name, value, detail: String
     var percent: Double?
     var bar = false
+    var phase: (name: String, color: Color?)?
 
     var body: some View {
         Card {
             Caption(name)
             Text(value).font(.title.weight(.semibold))
-            Caption(detail)
+            if let phase {
+                Phase(phase: phase).font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Caption(detail)
+            }
             if bar {
                 ProgressView(value: min(max(percent ?? 0, 0), 100), total: 100).tint(Color.brand)
             }
@@ -65,14 +84,13 @@ struct OverviewScreen: View {
         let water = t.value("water", "water", "fresh_percent")
         let gas = t.value("gas", "gas", "percent")
         let soc = t.value("battery", "battery", "soc")
-        let solar = t.value("solar", "solar", "power")
         let inside = t.value("inside", "climate", "inside")
         let outside = t.value("outside", "climate", "outside")
         let on = { (module: String) in t.valid(module) != nil }
 
         if layout != 0 {
             Card {
-                VanOverview(solar: on("solar") ? fmt(solar, 0, "W") : nil,
+                VanOverview(solar: on("solar") ? t.solar("power", 0, "W") : nil,
                             water: on("water") ? fmt(water, 0, "%") : nil,
                             gas: on("gas") ? fmt(gas, 0, "%") : nil,
                             inside: on("inside") ? fmt(inside, 1, "°C") : nil,
@@ -106,11 +124,14 @@ struct OverviewScreen: View {
                          detail: fmt(t.value("battery", "battery", "voltage"), 1, "V"), percent: soc, bar: true)
                 }
                 if on("solar") {
-                    Tile(name: "Solar", value: fmt(solar, 0, "W"), detail: t["solar", "state"] as? String ?? "–")
+                    Tile(name: "Solar", value: t.solar("power", 0, "W"), detail: "", phase: t.solarPhase)
                 }
                 if on("inside") {
-                    Tile(name: "Innen", value: fmt(inside, 1, "°C"),
+                    Tile(name: "Innen 1", value: fmt(inside, 1, "°C"),
                          detail: fmt(t.number("climate", "humidity"), 0, "% Feuchte"))
+                }
+                if probeUsed(t) {
+                    Tile(name: "Display-Sensor", value: probeValue(t), detail: probeDetail(t))
                 }
                 if on("outside") {
                     Tile(name: "Außen", value: fmt(outside, 1, "°C"), detail: "Wetter \(t.weather)")
@@ -123,13 +144,30 @@ struct OverviewScreen: View {
                     + fmt(t.value("battery", "battery", "current"), 1, "A"))
             }
             if on("shore") { Row("Landstrom", fmt(t.value("shore", "shore", "power"), 0, "W")) }
-            if on("awning") { Row("Vorzelt", fmt(t.value("awning", "climate", "awning"), 1, "°C")) }
+            // In der reinen Wohnwagen-Ansicht gibt es keine Kacheln, dort steht er als Zeile.
+            if layout == 1 && probeUsed(t) { Row("Display-Sensor", probeValue(t)) }
+            if on("awning") { Row(model.awningName, fmt(t.value("awning", "climate", "awning"), 1, "°C")) }
             Row("Luftfeuchte innen", fmt(t.number("climate", "humidity"), 0, "%"))
             Row("Luftdruck", fmt(t.number("climate", "pressure_sealevel") ?? t.number("climate", "pressure"), 0, "hPa"))
             Row("Wetter", t.weather)
             if t["door", "known"] as? Bool == true { Row("Tür", t["door", "open"] as? Bool == true ? "offen" : "zu") }
             if t["fill2", "known"] as? Bool == true { Row("Zweiter Tank", fmt(t.number("fill2", "percent"), 0, "%")) }
         }
+    }
+
+    /// Den Fuehler am Display nennt die Telemetrie nur, wenn er fuer Innen 1 eingeschaltet ist.
+    private func probeUsed(_ t: Telemetry) -> Bool { (t.number("climate", "inside_mode") ?? 0) != 0 }
+
+    private func probeFound(_ t: Telemetry) -> Bool { t["climate", "display_ok"] as? Bool == true }
+
+    private func probeValue(_ t: Telemetry) -> String {
+        fmt(probeFound(t) ? t.number("climate", "inside_display") : nil, 1, "°C")
+    }
+
+    private func probeDetail(_ t: Telemetry) -> String {
+        if !probeFound(t) { return "Kein Fühler gefunden" }
+        if let humidity = t.number("climate", "display_humidity") { return fmt(humidity, 0, "% Feuchte") }
+        return fmt(t.number("climate", "display_pressure"), 0, "hPa")
     }
 }
 
@@ -238,8 +276,13 @@ struct EnergyScreen: View {
         }
         Card {
             if t.valid("solar") != nil {
-                Row("Solar", fmt(t.value("solar", "solar", "power"), 0, "W"))
-                Row("PV-Spannung", fmt(t.value("solar", "solar", "pv_voltage"), 1, "V"))
+                Row("Solar", t.solar("power", 0, "W"))
+                LabeledContent("Ladephase") { Phase(phase: t.solarPhase) }.padding(.vertical, 6)
+                Row("Ladestrom", t.solar("current", 1, "A"))
+                Row("Spannung am Regler", t.solar("battery_voltage", 2, "V"))
+                // Erreichbar, aber ohne Spannung: dann laeuft der Regler ueber Bluetooth.
+                Row("PV-Spannung", t.valid("solar") == true && t.number("solar", "pv_voltage") == nil
+                    ? "nur mit VE.Direct-Kabel" : t.solar("pv_voltage", 1, "V"))
             }
             if t.valid("shore") != nil {
                 Row("Landstrom", fmt(t.value("shore", "shore", "power"), 0, "W"))
@@ -257,6 +300,7 @@ struct HistoryScreen: View {
     @State private var series = Series.pressure
     @State private var data: [String: Any]?
     @State private var note = ""
+    @State private var csv: URL?
 
     enum Series: String, CaseIterable {
         case pressure = "Luftdruck", inside = "Temperatur", battery = "Batterie", solar = "Solar", water = "Wasser"
@@ -315,7 +359,7 @@ struct HistoryScreen: View {
         let range = first.map(\.y)
         Card {
             Caption(series.rawValue + (series == .pressure && data?["pressure_sealevel"] as? Bool == true
-                ? " (Meereshöhe)" : series == .inside ? " (innen, orange Vorzelt)" : ""))
+                ? " (Meereshöhe)" : series == .inside ? " (Innen 1, orange \(model.awningName))" : ""))
             Text(fmt(first.last?.y, digits, series.unit)).font(.largeTitle.weight(.semibold))
             Caption(data == nil ? note : range.isEmpty ? "Für diesen Wert liegt nichts im Protokoll."
                     : "Von \(fmt(range.min(), digits, "")) bis \(fmt(range.max(), digits, series.unit))")
@@ -338,6 +382,10 @@ struct HistoryScreen: View {
                 }
                 .frame(height: 200)
                 Caption(days == 1 ? "Letzte 24 Stunden" : "Letzte 7 Tage")
+                if let csv {
+                    ShareLink(item: csv) { Label("Als CSV sichern", systemImage: "square.and.arrow.down") }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
             }
         }
         if !model.loggedIn {
@@ -356,14 +404,19 @@ struct HistoryScreen: View {
 
     private func load() async {
         data = nil
+        csv = nil
         guard model.status == nil else { note = "Warte auf das Display …"; return }
         guard model.loggedIn else { note = "Für den Verlauf brauchst du das Einstellungs-Passwort."; return }
         note = "Lade …"
         do {
             // Das Display rechnet im Hintergrund und antwortet erst mit "loading".
             for _ in 0..<10 {
-                let result = try await model.secured("/api/history?days=\(days)")
-                if result["available"] as? Bool == true { data = result; return }
+                let result = try await model.request("/api/history?days=\(days)")
+                if result["available"] as? Bool == true {
+                    data = result
+                    csv = writeCsv(result)
+                    return
+                }
                 if result["loading"] as? Bool != true { break }
                 try await Task.sleep(for: .seconds(2))
             }
@@ -372,6 +425,35 @@ struct HistoryScreen: View {
         } catch {
             note = error.localizedDescription
         }
+    }
+
+    /// Die Verlaufsdaten als Tabelle fuer deutsches Excel: Semikolon und Dezimalkomma.
+    private func writeCsv(_ data: Answer) -> URL? {
+        let keys = ["inside", "awning", "outside", "battery", "solar", "shore", "water", "pressure"]
+        var text = "\u{FEFF}Zeit;Innen 1 (°C);\(model.awningName) (°C);Außen (°C);Batterie (%);Solar (W);"
+            + "Landstrom (W);Wasser (l);Luftdruck (hPa)\n"
+        let count = (data["inside"] as? [Any])?.count ?? 0
+        let from = data.num("chart_start") ?? 0, to = data.num("window_end") ?? 0
+        let time = DateFormatter()
+        time.locale = Locale(identifier: "de_DE")
+        time.dateFormat = "dd.MM.yyyy HH:mm"
+        for i in 0..<count {
+            // Ohne gestellte Uhr gibt es keine Zeit, nur die Nummer des Messpunkts.
+            if from > 1_700_000_000 && to > from {
+                text += time.string(from: Date(timeIntervalSince1970: from + (to - from) * Double(i) / Double(max(1, count - 1))))
+            } else {
+                text += String(i + 1)
+            }
+            for key in keys {
+                let values = data[key] as? [Any] ?? []
+                let number = i < values.count ? values[i] as? NSNumber : nil
+                text += ";" + (number.map { String($0.doubleValue).replacingOccurrences(of: ".", with: ",") } ?? "")
+            }
+            text += "\n"
+        }
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("caravan-verlauf-\(days == 1 ? "24h" : "7-tage").csv")
+        return (try? Data(text.utf8).write(to: file)) == nil ? nil : file
     }
 }
 
@@ -387,6 +469,12 @@ struct SettingsScreen: View {
 
     var body: some View {
         Form {
+            if model.demo {
+                Section {
+                    Text("Demo-Modus: Alle Werte sind erfunden.")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Color.warn)
+                }
+            }
             Section("Ansicht der Übersicht") {
                 Picker("Ansicht", selection: $layout) {
                     Text("Kacheln").tag(0)
@@ -396,7 +484,18 @@ struct SettingsScreen: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
-            Section("Verbindung") {
+            Section("Einstellungen des Displays") {
+                ForEach(Topic.allCases) { topic in
+                    NavigationLink(topic.rawValue) { TopicView(model: model, topic: topic) }
+                }
+                Button("Funkupdate (Weboberfläche)") { model.openWeb() }
+            }
+            Section {
+                Toggle("Demo-Modus", isOn: Binding(get: { model.demo }, set: { model.setDemo($0) }))
+            } footer: {
+                Text("Erfundene Werte zum Ansehen, ohne Display.")
+            }
+            Section("Verbindung dieses iPhones") {
                 if model.paired {
                     LabeledContent("Bluetooth", value: model.overBluetooth ? "Verbunden" : "Gekoppelt")
                     Button("Kopplung entfernen", role: .destructive) { confirmUnpair = true }
@@ -405,9 +504,8 @@ struct SettingsScreen: View {
                 }
                 Button("Caravan-WLAN: \(model.hasNetwork ? model.ssid : "noch keins")") { model.showSetup = true }
             }
-            Section("Display") {
-                Button("Einstellungen und Funkupdate") { model.openWeb() }
-                if model.savedPassword {
+            if model.savedPassword {
+                Section {
                     Button("Abmelden", role: .destructive) { model.logOut() }
                 }
             }

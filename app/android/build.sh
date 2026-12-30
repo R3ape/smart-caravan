@@ -10,13 +10,16 @@ TOOLS="$SDK/build-tools/35.0.0"
 JAR="$SDK/platforms/android-35/android.jar"
 [ -f "$JAR" ] && [ -x "$TOOLS/aapt2" ] || { echo "Android-SDK fehlt, siehe ../README.md" >&2; exit 1; }
 
-VERSION="1.5.0"
+VERSION="1.6.0"
 rm -rf build && mkdir -p build/classes build/dex
 
 "$TOOLS/aapt2" compile --dir res -o build/res.zip
-"$TOOLS/aapt2" link -I "$JAR" --manifest AndroidManifest.xml \
+# Die Werte der Demo teilen sich beide Apps.
+mkdir -p build/assets
+cp ../ios/CaravanCockpit/demo.json build/assets/
+"$TOOLS/aapt2" link -A build/assets -I "$JAR" --manifest AndroidManifest.xml \
   --min-sdk-version 29 --target-sdk-version 35 \
-  --version-code 8 --version-name "$VERSION" \
+  --version-code 9 --version-name "$VERSION" \
   --java build/gen -o build/unsigned.apk build/res.zip
 
 javac --release 11 -classpath "$JAR" -d build/classes $(find src build/gen -name '*.java')

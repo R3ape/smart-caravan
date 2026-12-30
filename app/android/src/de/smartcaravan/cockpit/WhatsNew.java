@@ -9,13 +9,14 @@ import android.content.SharedPreferences;
  */
 final class WhatsNew {
     private static final String[] NEW = {
-            "Eigene Ansichten: Übersicht, Waage, Energie, Verlauf und Setup",
-            "Verbindung über Bluetooth, ohne das WLAN zu wechseln (Display ab Cockpit 2.2.0, unter Setup koppeln)",
-            "Übersicht als Kacheln, Wohnwagen oder beides",
-            "Urlaub mit Kosten, Strom, Wasser und Gas; Verlauf mit Luftdruck (ab Cockpit 2.1.0)",
+            "Demo-Modus zum Ansehen der App ohne Display",
+            "Alle Einstellungen des Displays direkt in der App, unter Setup nach Themen; die Weboberfläche brauchst du nur noch für Updates",
+            "Eigene Anzeige für den Temperaturfühler am Display",
+            "Verlauf als CSV und Sicherung der Einstellungen speichern",
     };
     private static final String[] FIXED = {
-            "Die Update-Prüfung erkennt die gemeinsame Datei für Display und Sensor (ab Cockpit 2.1.0)",
+            "Der zweite Temperaturfühler heißt jetzt wie am Display: Innen 2 oder Vorzelt",
+            "Victron: nicht mehr „Offline“, wenn er nur nicht lädt; die PV-Spannung nennt, dass sie das Kabel braucht",
     };
 
     private WhatsNew() {

@@ -1,5 +1,7 @@
 # Caravan Cockpit – Handy-App
 
+**[Anleitung mit Bildern](ANLEITUNG.md)**
+
 Verbindet sich mit dem WLAN des Displays (`http://192.168.4.1/`) und zeigt die
 Werte unter Android und auf dem iPhone in eigenen Ansichten.
 
@@ -17,12 +19,24 @@ erlaubt.
 | Waage | Neigung quer und längs, Nullpunkt setzen |
 | Energie | Urlaub (Kosten, Strom, Wasser, Gas), Batterie, Solar, Landstrom |
 | Verlauf | Luftdruck, Temperatur, Batterie, Solar, Wasser für 24 Stunden oder 7 Tage |
-| Setup | Ansicht der Übersicht, Weboberfläche, WLAN, Updates |
+| Setup | Ansicht der Übersicht, Einstellungen des Displays, Verbindung, Updates |
 
 Unter *Setup* wählst du für die Übersicht **Kacheln**, **Wohnwagen** oder beides.
-Einstellungen und Funkupdate öffnen die Weboberfläche des Displays. Am Display
+Am Display
 ausgeschaltete Module werden ausgeblendet; fehlt ein Wert, steht „–“. Wasser- und
 Gasverbrauch im Urlaub sowie der Luftdruck im Verlauf brauchen Cockpit ab 2.1.0.
+
+Hat das Display einen Temperaturfühler und ist er für „Innen 1“ eingeschaltet, zeigt die Übersicht ihn als
+eigene Kachel „Display-Sensor“. Der zweite Fühler heißt wie am Display („Innen 2“ oder „Vorzelt“). Unter
+*Verlauf* lässt sich der Zeitraum als CSV-Datei speichern (Semikolon, Dezimalkomma).
+
+## Einstellungen
+
+Unter **Setup → Einstellungen des Displays**, nach Themen: Anzeige, Sensoren, Gas, Wasser und Waage,
+Batterie und Strom, Verbindungen, System (mit Sicherung der Einstellungen als Datei). Sie laufen über
+Bluetooth oder WLAN. Sprache und Fühlername starten das Display neu. Nur am Display gehen das Passwort der
+Weboberfläche und die Zuordnung der Temperaturfühler zu „Außen“ und „Innen 2“. Die Weboberfläche braucht es
+nur noch für das Funkupdate.
 
 Die Werte sind ohne Anmeldung sichtbar. Für Verlauf, Nullpunkt und Urlaub fragt
 die App einmal nach dem Einstellungs-Passwort und merkt es sich im privaten
@@ -32,13 +46,19 @@ Speicher der App (*Setup → Abmelden* löscht es).
 
 Die App verbindet sich zuerst über **Bluetooth** (Display ab Cockpit 2.2.0), sonst über das WLAN des Displays.
 
-- **Koppeln (einmal je Handy):** am Display Einstellungen → WLAN → Handy-App (Bluetooth) → Koppeln, den Code
+- **Koppeln (einmal je Handy):** am Display Einstellungen → WLAN und Handy → Koppeln, den Code
   unter **Setup → Mit Bluetooth koppeln** eingeben. Ein Webpasswort braucht das Handy danach nicht.
 - Der Schlüssel liegt im Android Keystore bzw. im Schlüsselbund des iPhones.
 - Im Hintergrund trennt die App, damit der Platz am Display frei wird (zwei Handys gleichzeitig).
-- **Nur über WLAN:** Einstellungen und Funkupdate (Weboberfläche).
+- **Nur über WLAN:** das Funkupdate (Weboberfläche).
 
 Protokoll: `docs/HANDY-PROTOKOLL.md` (ab Cockpit 2.2.0).
+
+## Demo-Modus
+
+*Demo ansehen* auf dem Startbildschirm oder der Schalter unter *Setup* zeigt alle Ansichten mit erfundenen
+Werten, ohne Display, Funk oder Internet. Änderungen gelten nur bis zum Beenden; Funkupdate und Updatesuche
+sind gesperrt. Die Werte stehen für beide Apps in `ios/CaravanCockpit/demo.json`.
 
 ## „Was ist neu“
 
@@ -107,7 +127,7 @@ aufgespielt werden.
 ## Funkupdate
 
 1. Am Display unter Setup → System das Funkupdate freigeben.
-2. In der App: *Setup → Einstellungen und Funkupdate* (iPhone: Einstellungen) → System → Datei wählen (`.scu`) →
+2. In der App: *Setup → Funkupdate* → System → Datei wählen (`.scu`) →
    *Firmware aktualisieren*.
 
 Die `.scu`-Datei muss schon **auf dem Handy liegen**; im Caravan-WLAN gibt es

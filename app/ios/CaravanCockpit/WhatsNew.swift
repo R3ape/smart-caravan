@@ -6,13 +6,15 @@ struct WhatsNewView: View {
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
     private static let new = [
-        "Eigene Ansichten: Übersicht, Waage, Energie, Verlauf und Setup",
-        "Verbindung über Bluetooth, ohne das WLAN zu wechseln (Display ab Cockpit 2.2.0, unter Setup koppeln)",
-        "Übersicht als Kacheln, Wohnwagen oder beides",
-        "Urlaub mit Kosten, Strom, Wasser und Gas; Verlauf mit Luftdruck (ab Cockpit 2.1.0)",
-        "Prüfung auf neue Firmware für Display und Sensor",
+        "Demo-Modus zum Ansehen der App ohne Display",
+        "Alle Einstellungen des Displays direkt in der App, unter Setup nach Themen; die Weboberfläche brauchst du nur noch für Updates",
+        "Eigene Anzeige für den Temperaturfühler am Display",
+        "Verlauf als CSV und Sicherung der Einstellungen speichern",
     ]
-    private static let fixed: [String] = []
+    private static let fixed = [
+        "Der zweite Temperaturfühler heißt jetzt wie am Display: Innen 2 oder Vorzelt",
+            "Victron: nicht mehr „Offline“, wenn er nur nicht lädt; die PV-Spannung nennt, dass sie das Kabel braucht",
+    ]
 
     let done: () -> Void
 

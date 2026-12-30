@@ -10,4 +10,6 @@
     <color name="line">#1FFFFFFF</color>
     <color name="soft">#333FD0C4</color>
     <color name="warn">#FFB340</color>
+    <color name="good">#30D158</color>
+    <color name="bad">#FF6961</color>
 </resources>

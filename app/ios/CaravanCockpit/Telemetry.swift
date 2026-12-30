@@ -23,6 +23,31 @@ struct Telemetry {
         valid(module) == true ? number(group, key) : nil
     }
 
+    /// Solarwerte ohne gueltige Daten heissen laut Schnittstelle "--".
+    func solar(_ key: String, _ digits: Int, _ unit: String) -> String {
+        guard let v = value("solar", "solar", key), v.isFinite else { return "--" }
+        return fmt(v, digits, unit)
+    }
+
+    /// Ladephase und die Farbe, die das Display dafuer nutzt (nil: neutral).
+    var solarPhase: (name: String, color: Color?) {
+        guard valid("solar") == true else { return ("--", nil) }
+        guard let id = number("solar", "state_id").map(Int.init) else {
+            // Aeltere Firmware nennt nur den Text.
+            let text = self["solar", "state"] as? String ?? "--"
+            return (text == "Offline" ? "Aus" : text, nil)
+        }
+        let names = ["Aus", "Bulk", "Absorption", "Float", "Aktiv", "Lagerung", "Ausgleich", "Fehler", "Start"]
+        let color: Color?
+        switch id {
+        case 1, 2, 6: color = .warn
+        case 3, 5: color = .green
+        case 7: color = .red
+        default: color = nil
+        }
+        return (names.indices.contains(id) ? names[id] : "Aktiv", color)
+    }
+
     var weather: String {
         switch Int(number("climate", "weather_trend") ?? 0) {
         case 1: return "wird schnell schlechter"

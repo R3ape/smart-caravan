@@ -4,7 +4,7 @@ import SwiftUI
 import WebKit
 
 /// Verbindet mit dem Display, zuerst ueber Bluetooth, sonst ueber dessen WLAN, und liest die Werte.
-/// Einstellungen und Funkupdate laufen ueber die Weboberflaeche und brauchen das WLAN.
+/// Nur das Funkupdate laeuft ueber die Weboberflaeche und braucht das WLAN.
 @MainActor
 final class CockpitModel: NSObject, ObservableObject {
     static let host = "192.168.4.1"
@@ -16,6 +16,10 @@ final class CockpitModel: NSObject, ObservableObject {
     @Published var showPairing = false
     @Published var paired = Keychain.read("ble") != nil
     @Published var overBluetooth = false
+    /// Demo-Modus: erfundene Werte statt eines Displays.
+    @Published var demo = UserDefaults.standard.bool(forKey: "demo")
+    private var display = DemoDisplay()
+    private var demoAwning = 1
     @Published var updates: [FirmwarePackage] = []
     private var ble: PhoneBle?
     /// Verwirft Ergebnisse ueberholter Verbindungsversuche.
@@ -28,6 +32,46 @@ final class CockpitModel: NSObject, ObservableObject {
     @Published var loggedIn = Keychain.read("admin") != nil
     @Published var showLogin = false
     @Published var notice: Notice?
+    /// Wie der zweite Temperaturfuehler am Display heisst: 0 "Innen 2", 1 "Vorzelt".
+    @Published var awningLabel = UserDefaults.standard.integer(forKey: "awning_label") {
+        didSet { UserDefaults.standard.set(awningLabel, forKey: "awning_label") }
+    }
+    var awningName: String { (demo ? demoAwning : awningLabel) == 1 ? "Vorzelt" : "Innen 2" }
+
+    /// Uebernimmt den Namen des zweiten Fuehlers; die Demo aendert den gemerkten nicht.
+    func setAwning(_ value: Int) {
+        if demo {
+            objectWillChange.send()
+            demoAwning = value
+        } else if value != awningLabel {
+            awningLabel = value
+        }
+    }
+
+    func setDemo(_ on: Bool) {
+        guard demo != on else { return }
+        disconnect()
+        demo = on
+        UserDefaults.standard.set(on, forKey: "demo")
+        display = DemoDisplay()
+        demoAwning = 1
+        disabled = []
+        victron = nil
+        updates = []
+        offline = false
+        if on {
+            enterDemo()
+        } else if paired || hasNetwork {
+            connect()
+        } else {
+            status = "Kopple dein iPhone per Bluetooth mit dem Display. Ohne Bluetooth geht es auch über das WLAN."
+        }
+    }
+
+    private func enterDemo() {
+        loggedIn = true
+        status = nil
+    }
 
     struct Notice: Identifiable {
         let id = UUID()
@@ -38,6 +82,8 @@ final class CockpitModel: NSObject, ObservableObject {
     var afterLogin: (() -> Void)?
     private var poller: Task<Void, Never>?
     private var disabled: Set<String> = []
+    /// Zustand des Victron-Reglers aus /api/status, nil solange unbekannt.
+    private var victron: String?
     private let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.allowsCellularAccess = false
@@ -73,14 +119,14 @@ final class CockpitModel: NSObject, ObservableObject {
     }
 
     func start() {
-        if paired || hasNetwork { connect() }
+        if demo { enterDemo() } else if paired || hasNetwork { connect() }
         poll()
         Task { await checkUpdatesDaily() }
     }
 
     /// Nach einem App-Wechsel nur neu verbinden, wenn gerade nichts angezeigt wird.
     func resume() {
-        if status != nil && !showSetup && !showPairing && (paired || hasNetwork) { connect() }
+        if !demo && status != nil && !showSetup && !showPairing && (paired || hasNetwork) { connect() }
         Task { await checkUpdatesDaily() }
     }
 
@@ -92,6 +138,7 @@ final class CockpitModel: NSObject, ObservableObject {
     }
 
     func save(ssid: String, password: String) {
+        setDemo(false)
         UserDefaults.standard.set(ssid, forKey: "ssid")
         Keychain.write("wlan", password)
         if showWeb { openWeb() } else if !overBluetooth { connect() }
@@ -117,6 +164,7 @@ final class CockpitModel: NSObject, ObservableObject {
 
     /// Gekoppelt zuerst ueber Bluetooth; das WLAN ist die Notloesung.
     func connect() {
+        if demo { return }
         guard paired || hasNetwork else { return }
         if connecting { return }
         disconnect()
@@ -188,11 +236,16 @@ final class CockpitModel: NSObject, ObservableObject {
         loggedIn = true   // ein gekoppeltes iPhone braucht kein Webpasswort
         status = nil
         offline = false
-        Task { await readInstalled() }
+        Task {
+            // Das Display hat ohne Internet keine richtige Uhr; aeltere Firmware lehnt das ab.
+            _ = try? await request("/api/time", method: "PUT", body: ["epoch": Int(Date().timeIntervalSince1970)])
+            await readInstalled()
+        }
     }
 
     /// Koppelt mit dem sechsstelligen Code, den das Display zeigt.
     func pair(_ code: String) async throws {
+        setDemo(false)
         disconnect()
         let current = attempt
         let next = newLink()
@@ -242,6 +295,10 @@ final class CockpitModel: NSObject, ObservableObject {
 
     /// Laeuft ueber das WLAN; eine Bluetooth-Verbindung fuer die Werte bleibt daneben bestehen.
     func openWeb() {
+        if demo {
+            notice = Notice(title: "Funkupdate", text: "In der Demo gibt es kein Display, das aktualisiert werden kann.")
+            return
+        }
         showWeb = true
         webStatus = "Verbinde mit dem Caravan-WLAN …"
         Task {
@@ -282,6 +339,7 @@ final class CockpitModel: NSObject, ObservableObject {
     }
 
     func checkUpdates() async throws {
+        if demo { throw Problem(errorDescription: "In der Demo wird nicht nach Updates gesucht.") }
         updates = try await Updates.check(display: installedDisplay, sensor: installedSensor)
         UserDefaults.standard.set(Date(), forKey: "updates.checked")
     }
@@ -289,7 +347,7 @@ final class CockpitModel: NSObject, ObservableObject {
     /// Hoechstens einmal am Tag von selbst; Fehler zeigt nur die Suche von Hand.
     private func checkUpdatesDaily() async {
         let last = UserDefaults.standard.object(forKey: "updates.checked") as? Date
-        guard installedDisplay != nil, updates.isEmpty,
+        guard !demo, installedDisplay != nil, updates.isEmpty,
               last == nil || Date().timeIntervalSince(last!) > 24 * 3600 else { return }
         try? await checkUpdates()
     }
@@ -335,10 +393,20 @@ final class CockpitModel: NSObject, ObservableObject {
                 guard let self else { return }
                 if self.status == nil, UIApplication.shared.applicationState == .active {
                     do {
-                        if round % 10 == 0 { self.disabled = try await self.disabledModules() }
+                        if round % 5 == 0 {
+                            (self.disabled, self.victron) = try await self.moduleStates()
+                            if self.loggedIn, let label = try? await self.request("/api/config")["awning_label"] as? Int {
+                                self.setAwning(label)
+                            }
+                        }
                         round += 1
                         var json = try await self.json("/api/telemetry")
                         var valid = json["valid"] as? [String: Any] ?? [:]
+                        // Ob die Solarwerte aktuell sind, entscheidet der Modulzustand, nicht die Ladephase.
+                        if let state = self.victron, valid["solar"] != nil {
+                            valid["solar"] = (valid["link"] as? Bool ?? true)
+                                && state != "Offline" && state != "Ungültig"
+                        }
                         self.disabled.forEach { valid[$0] = nil }
                         json["valid"] = valid
                         failures = 0
@@ -354,13 +422,15 @@ final class CockpitModel: NSObject, ObservableObject {
     }
 
     /// /api/status nennt die Module mit ihren deutschen Namen.
-    private func disabledModules() async throws -> Set<String> {
+    private func moduleStates() async throws -> (Set<String>, String?) {
         let names = ["Innentemperatur": "inside", "Außentemperatur": "outside", "Vorzelttemperatur": "awning",
                      "Frischwassertank": "water", "Wasserwaage": "level", "JBD-BMS": "battery",
                      "Victron Solar": "solar", "Landstrom": "shore", "Gas": "gas"]
         let modules = try await json("/api/status")["modules"] as? [[String: Any]] ?? []
-        return Set(modules.filter { $0["state"] as? String == "Deaktiviert" }
+        let disabled = Set(modules.filter { $0["state"] as? String == "Deaktiviert" }
             .compactMap { names[$0["name"] as? String ?? ""] })
+        let victron = modules.first { $0["name"] as? String == "Victron Solar" }?["state"] as? String
+        return (disabled, victron)
     }
 
     struct Problem: LocalizedError {
@@ -368,13 +438,21 @@ final class CockpitModel: NSObject, ObservableObject {
         var unauthorized = false
     }
 
-    func json(_ path: String, method: String = "GET", password: String? = nil) async throws -> [String: Any] {
+    func json(_ path: String, method: String = "GET", body: [String: Any]? = nil,
+              password: String? = nil) async throws -> [String: Any] {
+        if demo {
+            guard let answer = display.answer(method, path, body ?? [:]) else {
+                throw Problem(errorDescription: Self.explain(404))
+            }
+            return answer
+        }
+        let payload = method == "GET" ? nil : try JSONSerialization.data(withJSONObject: body ?? [:])
         if overBluetooth, let ble {
-            let reply = try await ble.call(method, path, body: method == "POST" ? "{}" : nil)
-            guard reply.status == 200 else {
+            let reply = try await ble.call(method, path, body: payload.map { String(decoding: $0, as: UTF8.self) })
+            guard reply.status == 200 || reply.status == 202 else {
                 throw Problem(errorDescription: reply.status == 401
                     ? "Dieses iPhone ist am Display nicht mehr angemeldet. Kopple es neu."
-                    : "Das Display antwortet mit Fehler \(reply.status)", unauthorized: reply.status == 401)
+                    : Self.explain(reply.status), unauthorized: reply.status == 401)
             }
             return try JSONSerialization.jsonObject(with: reply.body) as? [String: Any] ?? [:]
         }
@@ -384,18 +462,27 @@ final class CockpitModel: NSObject, ObservableObject {
             let login = Data("admin:\(password)".utf8).base64EncodedString()
             request.setValue("Basic \(login)", forHTTPHeaderField: "Authorization")
         }
-        if method == "POST" {
+        if let payload {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = Data("{}".utf8)
+            request.httpBody = payload
         }
         let (data, response) = try await session.data(for: request)
         switch (response as? HTTPURLResponse)?.statusCode {
-        case 200: break
+        case 200, 202: break
         case 401: throw Problem(errorDescription: "Passwort falsch oder kurz gesperrt", unauthorized: true)
-        case 403: throw Problem(errorDescription: "Das Display lehnt ab. Ist dort ein Passwort für die Einstellungen gesetzt?")
-        case let code: throw Problem(errorDescription: "Das Display antwortet mit Fehler \(code ?? 0)")
+        case let code: throw Problem(errorDescription: Self.explain(code ?? 0))
         }
         return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+    }
+
+    private static func explain(_ status: Int) -> String {
+        switch status {
+        case 400, 422: return "Das Display nimmt diesen Wert nicht an."
+        case 403: return "Das Display lehnt ab. Ist dort ein Passwort für die Einstellungen gesetzt, und läuft die neueste Firmware?"
+        case 404: return "Das kennt diese Display-Firmware noch nicht."
+        case 502: return "Die Sensor-Box oder der Sensor ist gerade nicht erreichbar."
+        default: return "Das Display antwortet mit Fehler \(status)"
+        }
     }
 
     // MARK: Anmeldung
@@ -423,9 +510,9 @@ final class CockpitModel: NSObject, ObservableObject {
     }
 
     /// Geschuetzter Abruf mit dem gemerkten Passwort.
-    func secured(_ path: String, method: String = "GET") async throws -> [String: Any] {
+    func request(_ path: String, method: String = "GET", body: [String: Any]? = nil) async throws -> [String: Any] {
         do {
-            return try await json(path, method: method, password: Keychain.read("admin") ?? "")
+            return try await json(path, method: method, body: body, password: Keychain.read("admin") ?? "")
         } catch let problem as Problem where problem.unauthorized {
             if !overBluetooth { logOut() }
             throw problem
@@ -435,7 +522,7 @@ final class CockpitModel: NSObject, ObservableObject {
     func send(_ path: String, done: String) {
         Task {
             do {
-                _ = try await secured(path, method: "POST")
+                _ = try await request(path, method: "POST")
                 notice = Notice(title: done, text: "")
             } catch {
                 notice = Notice(title: "Hat nicht geklappt", text: error.localizedDescription)

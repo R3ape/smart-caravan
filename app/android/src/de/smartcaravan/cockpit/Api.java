@@ -23,49 +23,56 @@ final class Api {
         }
     }
 
+    /** Das Display hat die Anfrage beantwortet, aber nicht mit Erfolg. */
+    static final class Refused extends IOException {
+        final int status;
+
+        Refused(int status) {
+            super(explain(status));
+            this.status = status;
+        }
+
+        private static String explain(int status) {
+            if (status == 400 || status == 422) return "Das Display nimmt diesen Wert nicht an.";
+            if (status == 403) return "Das Display lehnt ab. Ist dort ein Passwort für die Einstellungen gesetzt, "
+                    + "und läuft die neueste Firmware?";
+            if (status == 404) return "Das kennt diese Display-Firmware noch nicht.";
+            if (status == 502) return "Die Sensor-Box oder der Sensor ist gerade nicht erreichbar.";
+            return "Das Display antwortet mit Fehler " + status;
+        }
+    }
+
     /** Ein Weg zum Display. Die Aufrufe blockieren. */
     interface Link {
-        String get(String path, String password) throws Exception;
+        /** body ist JSON oder null. */
+        String send(String method, String path, String body, String password) throws Exception;
 
-        String post(String path, String password) throws Exception;
+        default String get(String path, String password) throws Exception {
+            return send("GET", path, null, password);
+        }
+
+        default String post(String path, String password) throws Exception {
+            return send("POST", path, "{}", password);
+        }
     }
 
     static Link wifi(Network network) {
-        return new Link() {
-            @Override
-            public String get(String path, String password) throws Exception {
-                return call(network, "GET", path, password);
-            }
-
-            @Override
-            public String post(String path, String password) throws Exception {
-                return call(network, "POST", path, password);
-            }
-        };
+        return (method, path, body, password) -> call(network, method, path, body, password);
     }
 
     /** Ein gekoppeltes Handy ist angemeldet; das Webpasswort braucht es hier nicht. */
     static Link bluetooth(PhoneBle ble) {
-        return new Link() {
-            @Override
-            public String get(String path, String password) throws Exception {
-                return body(ble.call("GET", path, null));
+        return (method, path, body, password) -> {
+            PhoneProto.Reply reply = ble.call(method, path, body);
+            if (reply.status == 401) {
+                throw new IOException("Dieses Handy ist am Display nicht mehr angemeldet. Kopple es neu.");
             }
-
-            @Override
-            public String post(String path, String password) throws Exception {
-                return body(ble.call("POST", path, "{}"));
-            }
+            if (reply.status != 200 && reply.status != 202) throw new Refused(reply.status);
+            return reply.body;
         };
     }
 
-    private static String body(PhoneProto.Reply reply) throws IOException {
-        if (reply.status == 401) throw new IOException("Dieses Handy ist am Display nicht mehr angemeldet. Kopple es neu.");
-        if (reply.status != 200) throw new IOException("Das Display antwortet mit Fehler " + reply.status);
-        return reply.body;
-    }
-
-    private static String call(Network network, String method, String path, String password)
+    private static String call(Network network, String method, String path, String body, String password)
             throws Exception {
         HttpURLConnection c = (HttpURLConnection)
                 network.openConnection(new URL("http://" + HOST + path));
@@ -77,17 +84,16 @@ final class Api {
                 c.setRequestProperty("Authorization", "Basic " + Base64.encodeToString(
                         ("admin:" + password).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP));
             }
-            if (method.equals("POST")) {
+            if (!method.equals("GET")) {
                 c.setRequestProperty("Content-Type", "application/json");
                 c.setDoOutput(true);
                 try (OutputStream out = c.getOutputStream()) {
-                    out.write("{}".getBytes(StandardCharsets.UTF_8));
+                    out.write((body == null ? "{}" : body).getBytes(StandardCharsets.UTF_8));
                 }
             }
             int code = c.getResponseCode();
             if (code == 401) throw new Unauthorized();
-            if (code == 403) throw new IOException("Das Display lehnt ab. Ist dort ein Passwort für die Einstellungen gesetzt?");
-            if (code != 200) throw new IOException("Das Display antwortet mit Fehler " + code);
+            if (code != 200 && code != 202) throw new Refused(code);
             return Updates.read(c);
         } finally {
             c.disconnect();

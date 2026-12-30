@@ -1,5 +1,26 @@
 # Caravan Cockpit – Handy-App
 
+## 1.6.0 (Android und iPhone)
+
+### Neu
+- **Alle Einstellungen des Displays in der App**, unter Setup nach Themen. Die Weboberfläche braucht es nur
+  noch für das Funkupdate.
+- Demo-Modus mit erfundenen Werten, um die App ohne Display anzusehen (Setup oder „Demo ansehen“).
+- Eigene Kachel für den Temperaturfühler am Display.
+- Verlauf als CSV und Sicherung der Einstellungen speichern.
+- Über Bluetooth stellt die App die Uhr des Displays.
+
+### Behoben
+- Der zweite Temperaturfühler heißt wie am Display („Innen 2“ oder „Vorzelt“).
+- Der Victron-Regler wird nicht mehr als „Offline“ gezeigt, wenn er nur nicht lädt. Ob er erreichbar ist,
+  kommt jetzt aus dem Modulstatus; die Ladephase heißt dann „Aus“.
+- Ladephase mit allen Stufen und Farben wie am Display, dazu Ladestrom und Spannung am Regler.
+- Ohne VE.Direct-Kabel steht bei der PV-Spannung „nur mit VE.Direct-Kabel“.
+
+### Noch nicht erprobt
+- Die neuen Einstellungen liefen nur gegen ein nachgestelltes Display, nicht am echten Gerät und nicht über
+  Bluetooth.
+
 ## 1.5.0 (Android und iPhone)
 
 ### Neu
