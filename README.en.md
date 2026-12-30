@@ -132,17 +132,23 @@ display accepts only packages signed by the project's author.
 
 ## Phone app
 
-Instead of the browser you can open the web interface in a small app. It connects to the display's Wi-Fi and shows
-the same interface, including settings and wireless update. The app's own screens are in German.
+The app shows the display's values in its own views (overview, level, energy, history) and sets every setting of
+the display. It runs on Android and on the iPhone and speaks German, English and Dutch, depending on the phone's
+language. The **[guide with pictures (German)](app/ANLEITUNG.md)** is in the `app` folder.
+
+**Connection:** The app connects over **Bluetooth** (display with Cockpit 2.2.0 or later) without switching the
+phone's Wi-Fi. You pair once with a six-digit code: on the display under Settings → Wi-Fi and phone (or in the setup
+wizard), in the app under Setup (pair with Bluetooth). The display's Wi-Fi stays as a fallback, and only the
+wireless update still goes over Wi-Fi. The **demo mode** shows every view with made-up values, even without a display.
 
 | Phone | Status |
 |---|---|
-| Android (10 or later) | Pick the Wi-Fi from a list; afterwards the app connects by itself when opened. Connection, settings and wireless update are **tried on a phone** |
-| iPhone (iOS 17 or later) | Built and checked in the simulator, **not tried on an iPhone or with the display yet.** Build it yourself with Xcode; connecting automatically needs a paid Apple developer account |
+| Android (10 or later) | Ready to download in the [releases](https://github.com/R3ape/smart-caravan/releases) under "Handy-App" (currently 1.6.0); it reports new versions of the app and the firmware. The Wi-Fi connection with settings and wireless update was **tried on a phone** (up to 1.3). Bluetooth and the settings in the app (from 1.4) are **not yet tried with a real display** |
+| iPhone (iOS 17 or later) | The source code is in [app/ios](app/ios): build it yourself with Xcode; connecting automatically needs a paid Apple developer account. The **Bluetooth connection to a real display is tried on an iPhone** (version 1.5); the settings of version 1.6 are **not yet tried on the device** |
 
-The Android app is available in the [releases](https://github.com/R3ape/smart-caravan/releases) under "Handy-App". It reports new versions of the app and the firmware. [Instructions (German)](app/README.md).
-
-**Without Wi-Fi, over Bluetooth:** the display can also talk to the phone directly. The protocol is described ([HANDY-PROTOKOLL.md](docs/HANDY-PROTOKOLL.md), German) so an app can use it. There is no finished app for it yet; the path has been tried on the display with a self-built app. Over Bluetooth everything the web interface can do is adjustable (except the wireless update and the password). Pairing is done on the display under Settings → Wi-Fi and phone or in the setup wizard.
+**Your own app or integration:** The protocol the app uses to talk to the display is described
+([HANDY-PROTOKOLL.md](docs/HANDY-PROTOKOLL.md), German). Over Bluetooth everything the web interface can do is
+adjustable, except the wireless update and the password.
 
 ## Something does not work?
 

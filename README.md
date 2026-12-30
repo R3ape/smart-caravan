@@ -134,17 +134,24 @@ einfachsten spielst du sie wieder mit dem Web-Flasher ein. Ohne Kabel geht es ü
 
 ## Handy-App
 
-Statt im Browser kannst du die Weboberfläche auch in einer kleinen App öffnen. Sie verbindet sich mit dem WLAN
-des Displays und zeigt dieselbe Oberfläche, mit Einstellungen und Funkupdate.
+Die App zeigt die Werte des Displays in eigenen Ansichten (Übersicht, Waage, Energie, Verlauf) und stellt alle
+Einstellungen des Displays ein. Sie läuft auf Android und auf dem iPhone und ist auf Deutsch, Englisch und
+Niederländisch, je nach Sprache des Handys. Die **[Anleitung mit Bildern](app/ANLEITUNG.md)** liegt im Ordner `app`.
+
+**Verbindung:** Die App verbindet sich über **Bluetooth** (Display ab Cockpit 2.2.0), ohne das WLAN des Handys zu
+wechseln. Gekoppelt wird einmal mit einem sechsstelligen Code: am Display unter Einstellungen → WLAN und Handy
+(oder im Einrichtungsassistenten), in der App unter Setup → Mit Bluetooth koppeln. Das WLAN des Displays bleibt als
+Notlösung, und nur das Funkupdate läuft weiterhin über das WLAN. Der **Demo-Modus** zeigt alle Ansichten mit
+erfundenen Werten, auch ganz ohne Display.
 
 | Handy | Stand |
 |---|---|
-| Android (ab 10) | WLAN aus einer Liste wählen, danach verbindet sich die App beim Öffnen von selbst. Verbindung, Einstellungen und Funkupdate sind **am Handy erprobt** |
-| iPhone (ab iOS 17) | Im Simulator gebaut und geprüft, **noch nicht am iPhone und am Display erprobt.** Selbst bauen mit Xcode; automatisches Verbinden braucht ein bezahltes Apple-Entwicklerkonto |
+| Android (ab 10) | Fertig in den [Releases](https://github.com/R3ape/smart-caravan/releases) unter „Handy-App“ (aktuell 1.6.0); sie meldet neue Versionen von App und Firmware. Die WLAN-Verbindung samt Einstellungen und Funkupdate war **am Handy erprobt** (bis 1.3). Bluetooth und die Einstellungen in der App (ab 1.4) sind **noch nicht am echten Display erprobt** |
+| iPhone (ab iOS 17) | Der Quelltext liegt in [app/ios](app/ios): selbst bauen mit Xcode; automatisches Verbinden braucht ein bezahltes Apple-Entwicklerkonto. Die **Bluetooth-Verbindung zum echten Display ist am iPhone erprobt** (Version 1.5), die Einstellungen der Version 1.6 **noch nicht am Gerät** |
 
-Die Android-App liegt fertig in den [Releases](https://github.com/R3ape/smart-caravan/releases) unter „Handy-App“. Sie meldet neue Versionen von App und Firmware. [Anleitung](app/README.md).
-
-**Ohne WLAN über Bluetooth:** Das Display kann auch direkt mit dem Handy sprechen. Das Protokoll dafür ist beschrieben ([HANDY-PROTOKOLL.md](docs/HANDY-PROTOKOLL.md)), damit eine App es nutzen kann. Eine fertige App dafür gibt es noch nicht; mit einer selbst gebauten App ist der Weg am Display erprobt. Über Bluetooth lässt sich alles einstellen, was die Weboberfläche kann (außer dem Funkupdate und dem Passwort). Gekoppelt wird am Display unter Einstellungen → WLAN und Handy oder im Einrichtungsassistenten.
+**Eigene App oder Anbindung:** Das Protokoll, über das die App mit dem Display spricht, ist beschrieben
+([HANDY-PROTOKOLL.md](docs/HANDY-PROTOKOLL.md)). Über Bluetooth lässt sich alles einstellen, was die
+Weboberfläche kann, außer dem Funkupdate und dem Passwort.
 
 ## Etwas funktioniert nicht?
 
