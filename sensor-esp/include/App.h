@@ -70,6 +70,7 @@ class App {
   Senso4sClient senso4s_;
   uint8_t senso4sMac_[6]{};   // nur Haupttask (Auswahl/Scanbericht)
   NimBLECharacteristic* gasChar_ = nullptr;
+  NimBLECharacteristic* bmsReportChar_ = nullptr;
   void buildGasReport(BleGasReport& out);
   void publishGas();
   void applyGasToTelemetry(BleTelemetry& out, const BleGasReport& gas);

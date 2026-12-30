@@ -41,6 +41,10 @@ struct Telemetry {
   float shoreKwhToday = 0, shoreKwhTrip = 0;
   bool tripActive = false;
   uint32_t tripStartEpoch = 0, tripStopEpoch = 0;
+  // Wasser und Gas seit Reisebeginn (Summe der Abnahmen des Fuellstands, siehe Verbrauch.h).
+  // "Known" heisst: in diesem Urlaub gab es mindestens einen brauchbaren Messwert.
+  float tripWaterL = 0, tripGasKg = 0;
+  bool tripWaterKnown = false, tripGasKnown = false;
   bool shoreDayKnown = false;    // false = keine NTP-Zeit, "heute" = seit Start
   uint8_t shoreGeneration = 0;   // 1 = Gen1 (Wattminuten), 2 = Gen2 (Wattstunden)
   double shoreRawCounter = 0;    // Rohwert des Geraetezaehlers (Diagnose)
@@ -87,6 +91,8 @@ struct Telemetry {
   uint8_t levelLearnState = 0;
   float levelMotionDeg = 0;
   float levelRequiredDeg = 0;
+  uint8_t bmsDiag = 0;    // BMS_DIAG_*: Grund, warum das BMS keine Daten liefert (0 = unbekannt)
+  uint8_t solarDiag = 0;  // SOLAR_DIAG_*: dasselbe fuer Victron per BLE
   float fill2Percent = 0;
   bool fill2Known = false;
 };

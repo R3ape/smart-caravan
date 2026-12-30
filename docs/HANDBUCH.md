@@ -7,8 +7,8 @@ im Innenraum und einem **Sensor-ESP**, der die Messfühler und die Fremdgeräte 
 
 | | |
 |---|---|
-| Display-ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit-Oberfläche 1.50.0**, quer oder hochkant · [Details](../display-esp-next/README.md) · [Gerätedokumentation](../display-esp-next/docs/GERAET.md) |
-| Sensor-ESP | klassischer ESP32 (`esp32dev`) · Firmware **1.20.1** · [Details](../sensor-esp/README.md) |
+| Display-ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit-Oberfläche 2.2.4**, quer oder hochkant · [Details](../display-esp-next/README.md) · [Gerätedokumentation](../display-esp-next/docs/GERAET.md) |
+| Sensor-ESP | klassischer ESP32 (`esp32dev`) · Firmware **1.20.8** · [Details](../sensor-esp/README.md) |
 | Lizenz | MIT · [Web-Flasher und Releases](#release-und-web-flasher) |
 | Verbindung | Bluetooth Low Energy, Telemetrie im Sekundentakt, Protokollfassung **11** |
 | Sprachen | Deutsch, English, Nederlands (Anzeige und Weboberfläche) |
@@ -100,8 +100,8 @@ flowchart LR
         HX["HX711<br/>Gaswaage"]
     end
 
-    SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.20.1"]
-    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 2.0.2"]
+    SENSOR["<b>Sensor-ESP</b><br/>ESP32<br/>Firmware 1.20.8"]
+    DISPLAY["<b>Display-ESP</b><br/>ESP32-S3 + 7-Zoll-Touch<br/>Cockpit 2.2.4"]
     SD[("microSD<br/>Messwertprotokoll")]
     BROWSER["Handy / Notebook<br/>Weboberfläche"]
 
@@ -199,8 +199,8 @@ Display-Update erprobt; im seriellen Log steht danach „Sensor-OTA: … Byte in
 | BME280 **oder** BMP280 als zweiter Innensensor | Display | I²C-Anschluss des Displays (SDA GPIO 8, SCL GPIO 9), `0x76` oder `0x77` | implementiert, **noch nicht am Gerät erprobt**; ein- und ausschaltbar unter Einstellungen → Sensoren → „Innen am Display“; der Baustein wird selbst erkannt, ein BMP280 hat keinen Feuchtefühler |
 | DS18B20 (2 Stück) | Sensor-ESP | OneWire, GPIO 27 | implementiert, **am Gerät erprobt**; Zuordnung Außen/zweiter Fühler **am Display**, im Sensorspeicher abgelegt; der zweite Fühler heißt wahlweise „Innen 2“ oder „Vorzelt“ |
 | A02YYUW Ultraschall | Sensor-ESP | UART2, 9600 Bd | implementiert und am Gerät in Betrieb; mit einem ca. 40 mm hohen **Schaumstoff-Kragen** um den Sensor läuft er stabil und zuverlässig |
-| JBD-BMS | Sensor-ESP | BLE (Client) | implementiert |
-| Victron Solar (Instant Readout) | Sensor-ESP | BLE (passiv mitlesend) | implementiert, **noch nicht am Gerät erprobt** |
+| JBD-BMS | Sensor-ESP | BLE (Client) | implementiert, **am Gerät erprobt**; ein BMS mit neuer Firmware (z. B. DGJBD 4.x) schweigt ohne Anmeldung, der Sensor meldet sich dann wie die JBD-App an (Werkspasswort 123123, ein eigenes Passwort trägt man im BMS-Dialog des Displays ein) |
+| Victron Solar (Instant Readout) | Sensor-ESP | BLE (passiv mitlesend) | implementiert, **am Gerät erprobt** (Leistung, Strom, Batteriespannung; der Funk-Datensatz enthält **keine PV-Spannung**) |
 | Victron Solar (VE.Direct) | Sensor-ESP | UART1, 19200 Bd, nur Empfang | implementiert, **noch nicht am Gerät erprobt** |
 | HX711 Gaswaage | Sensor-ESP | GPIO 34 (DT) / 32 (SCK) | implementiert; am Display kalibrierbar; am Gerät in Betrieb genommen (Wägezellen neu verschaltet) |
 | Mopeka Pro Gassensor | Sensor-ESP | BLE, **nur passives Mitlesen** | implementiert, Hosttest vorhanden, **am Gerät mit einem echten Sensor erprobt** |
@@ -302,9 +302,9 @@ Einbaulage und Nullpunkt. Listen mit Funknetzen und Geräten zeigen den Empfang 
 Balken wie am Handy. Weitere Einstellungen wie Batterie-Nennkapazität und Reserve für die
 Restlaufzeit stehen in der Webkonfiguration.
 
-Beim ersten Start — und nach einem Zurücksetzen — führt ein **zwölfstufiger
+Beim ersten Start — und nach einem Zurücksetzen — führt ein **dreizehnstufiger
 Einrichtungsassistent** durch Grundeinstellungen (Helligkeit, **Sprache**), WLAN, Module, BLE-Kopplung, BMS, Victron,
-Tank, Wasserwaage, Temperaturfühler und Strompreis. Der erreichte Schritt wird gespeichert, ein Stromausfall
+Tank, Wasserwaage, Temperaturfühler, Strompreis und die Kopplung der Handy-App. Der erreichte Schritt wird gespeichert, ein Stromausfall
 setzt also nicht zurück. Der Assistent und alle Dialoge sind auch im Hochkantformat nutzbar.
 
 **Sprachen.** Die gesamte Anzeige und die Weboberfläche gibt es auf **Deutsch, English und Nederlands**. Gewählt wird im
@@ -312,13 +312,15 @@ Assistenten, unter Setup → Sprache und Ausrichtung oder in der Weboberfläche 
 Display von selbst neu. Wo eine Übersetzung fehlt, bleibt der deutsche Text stehen. Die Schrift der Anzeige kennt nur
 Umlaute und ß, die Übersetzungen kommen deshalb ohne ë, é und ï aus.
 
-**Funkupdate im Vollbild.** Sobald unter Setup → System „Funkupdate 15 Min freigeben“ gedrückt wird, deckt eine
+**Funkupdate im Vollbild.** Sobald unter Setup → Wartung „Funkupdate 15 Min freigeben“ gedrückt wird, deckt eine
 Vollbildseite die Oberfläche ab: bereit (mit Anleitung und Restzeit), Datei empfangen, vorbereiten, Sensor oder Display
 aktualisieren (Balken, Prozent, Kilobyte), am Ende „abgeschlossen“ (grün) oder „fehlgeschlagen“ (rot, mit Grund).
 „Abbrechen“ nimmt die Freigabe zurück.
 
 **Verlauf.** Die Auswertung der SD-Protokolle läuft in einem eigenen Task mit Zwischenspeicher; Anzeige und Weboberfläche
 bleiben bedienbar (beim ersten Aufruf steht kurz „Verlauf wird geladen …“).
+
+**Urlaubsmodus.** Der Dialog zeigt seit Reisebeginn die Kosten, den Landstrom in kWh, den Wasserverbrauch in Litern und den Gasverbrauch in kg. Wasser und Gas werden aus dem Füllstand berechnet: gezählt werden nur Abnahmen, Nachfüllen und Flaschenwechsel zählen nicht, Schwappen und Rauschen werden herausgefiltert (Median über zehn Minuten, Schwelle 1 L beziehungsweise 0,1 kg). Eine einzelne Abnahme von mehr als 40 L oder 3 kg gilt als Ablassen, nicht als Verbrauch. Ohne Gassensor steht beim Gas „--“. Die Werte stehen auch in der Weboberfläche und unter `trip` in `/api/telemetry`.
 
 **Im Browser** (nur über den eigenen Access Point erreichbar):
 
@@ -383,6 +385,7 @@ gewollt, denn ohne Feuchtewert lässt sich nichts aussagen.
 | Uhrzeit über NTP oder Handy | Display | implementiert; am Handy über `http://192.168.4.1` auch ohne Internet stellbar |
 | BLE zum Sensor | Display | implementiert |
 | BLE-Verschlüsselung und Bonding | beide | implementiert und am Gerät nachgewiesen |
+| BLE zum Handy (App ohne WLAN) | Display | mit einer selbst gebauten App am Display erprobt; Protokoll in [HANDY-PROTOKOLL.md](HANDY-PROTOKOLL.md), Kopplung unter Einstellungen → WLAN und Handy → Handy-App (Bluetooth) oder im Einrichtungsassistenten |
 | WLAN am Sensor | Sensor | **nicht vorhanden** |
 
 **Die BLE-Verbindung ist verschlüsselt und gekoppelt** (LE Secure Connections mit Bonding, ab
@@ -588,11 +591,11 @@ auch dort.
 
 ### 8. Externes WLAN einrichten
 
-Im Assistenten oder unter Einstellungen → WLAN → „Netz wählen" das Heim- oder
+Im Assistenten oder unter Einstellungen → WLAN und Handy → „Netz wählen" das Heim- oder
 Campingplatz-WLAN auswählen und das Passwort eingeben. Das ist **optional** und wird nur für
 die Uhrzeit über NTP und für einen Shelly im selben Netz gebraucht. Ohne externes WLAN
 auf der Wasserwaage-Seite im Browser „Uhrzeit vom Handy übernehmen“ antippen. Der Access Point bleibt
-erreichbar; seine Clients haben beim Wiederverbinden Vorrang. Unter **Setup → WLAN →
+erreichbar; seine Clients haben beim Wiederverbinden Vorrang. Unter **Setup → WLAN und Handy →
 Trennen** lässt sich ein gespeichertes externes Netz entfernen, damit das Display unterwegs
 nicht weiter versucht, sich damit zu verbinden.
 
@@ -610,9 +613,11 @@ abgeschaltet)?
 Nacheinander im Assistenten:
 
 - **Module** — welche Fühler überhaupt abgefragt werden. Abgeschaltete Module kosten keine Zeit.
-- **JBD-BMS** — über die BLE-Suche auswählen.
+- **JBD-BMS** — über die BLE-Suche auswählen. Antwortet das BMS nicht, meldet sich der Sensor wie die JBD-App an (Werkspasswort 123123); ist ein eigenes Passwort gesetzt, trägt man es im BMS-Dialog unter „Passwort“ ein. Der Knopf „Bericht“ zeigt, was das BMS gemeldet hat.
 - **Victron** — entweder über BLE (dann wird der Verschlüsselungsschlüssel aus der
-  VictronConnect-App gebraucht) oder über VE.Direct-Kabel.
+  VictronConnect-App gebraucht) oder über VE.Direct-Kabel. **Die Panelspannung (PV-Spannung) liefert nur das Kabel:**
+  der Bluetooth-Rundruf des Solarreglers enthält nur Batteriespannung, Strom und Leistung. Per Bluetooth zeigt das Display
+  deshalb keine PV-Spannung (im Zuordnungsdialog steht dann Leistung, Strom und Batteriespannung); es schätzt keinen Wert.
 - **Frischwassertank** — Abstand bei leerem und vollem Tank sowie die Kapazität eintragen.
 - **Wasserwaage** — bei verdreht eingebautem Lagesensor zuerst auf der Seite „Ausrichten“
   die Einbaulage einlernen. Zeigen beide Richtungen danach genau umgekehrt, im
@@ -666,7 +671,7 @@ Alle sechs Seiten durchklicken. Im Browser `http://192.168.4.1/` (Wasserwaage, o
 Die erste Installation einer OTA-fähigen Version erfolgt per USB, wie im Web-Flasher oder unter „Selbst bauen“. Danach geht es
 **ohne Kabel**:
 
-1. Am Touchdisplay unter **Setup → System** „Funkupdate 15 Min freigeben“ antippen. Das Display zeigt sofort die
+1. Am Touchdisplay unter **Setup → Wartung** „Funkupdate 15 Min freigeben“ antippen. Das Display zeigt sofort die
    Vollbildseite „Funkupdate bereit“ mit der Restzeit. Eine Freigabe gilt für ein Update.
 2. Das Handy oder den Rechner mit dem Caravan-WLAN verbinden, **`http://192.168.4.1/konfig`** öffnen, anmelden
    (Passwortseite) und unter **System → Firmware aktualisieren** die signierte `.scu`-Datei hochladen. Dazu muss am Display ein
@@ -674,6 +679,8 @@ Die erste Installation einer OTA-fähigen Version erfolgt per USB, wie im Web-Fl
 3. Das Display zeigt den Fortschritt: Datei empfangen, vorbereiten, dann „Sensor wird aktualisiert“ oder „Display wird
    aktualisiert“. Bei einem Display-Update startet es danach selbst neu. Für den Sensor ist kein WLAN nötig; das Image
    läuft über die BLE-Verbindung (je nach Funkverhältnissen einige Minuten, siehe oben).
+
+   **Sammelpaket:** Eine einzelne `.scu`-Datei kann Sensor und Display zugleich enthalten. Das Display prüft beide Teile, installiert zuerst den Sensor, wartet kurz auf dessen Neustart und installiert danach sich selbst. Es genügt ein Upload. Voraussetzung: Das Display läuft bereits mit Cockpit 2.1.0 oder neuer; ein älteres Display kennt das Format nicht und braucht die beiden Einzeldateien. Erzeugen mit `tools/make_bundle.py` aus den beiden signierten Einzelpaketen.
 4. Das Ergebnis erscheint auf der Vollbildseite („abgeschlossen“ in Grün oder „fehlgeschlagen“ in Rot mit Grund). Wird ein
    Upload abgelehnt, nennt die Antwort den **Grund**: nicht freigegeben oder abgelaufen, anderes Update läuft, Anmeldung
    fehlgeschlagen, falscher Weg ins WLAN.
@@ -697,7 +704,7 @@ Passwörter, BLE-Bindungen und weitere Einstellungen sind darin nicht enthalten.
 
 ### 14. Protokollierung und Diagnose nutzen
 
-- **Verlauf am Display:** Seite „Verlauf“ (24 Stunden oder 7 Tage).
+- **Verlauf am Display:** Seite „Verlauf“ (24 Stunden oder 7 Tage) mit den Reitern Temperatur, Wasser, Solar, Landstrom, Batterie und Druck. Der Druck-Reiter zeigt den Luftdruck auf Meereshöhe, sobald unter „Sensoren“ die Höhe eingestellt ist, sonst den Wert vor Ort.
 - **Rohdaten herunterladen:** `http://192.168.4.1/api/history.csv`
 - **Systemzustand:** `http://192.168.4.1/api/system` — Speicher, Laufzeit, Bildzähler,
   BLE-Abbrüche.
@@ -848,7 +855,7 @@ Ohne Karte läuft alles andere normal weiter.
 | Beobachtung | Wahrscheinliche Ursache | Prüfen | Abhilfe |
 |---|---|---|---|
 | Display bleibt dunkel | Versorgung zu schwach, Flachband lose | serieller Monitor | kräftigeres Netzteil, Kabel prüfen |
-| Kein eigenes WLAN | AP-Start fehlgeschlagen oder falsche SSID gesucht | Displaymeldung, Serienprotokoll | SSID unter Setup → WLAN prüfen; Display neu starten und AP-Start im Log prüfen |
+| Kein eigenes WLAN | AP-Start fehlgeschlagen oder falsche SSID gesucht | Displaymeldung, Serienprotokoll | SSID unter Setup → WLAN und Handy prüfen; Display neu starten und AP-Start im Log prüfen |
 | Netzsuche leer | kein 2,4-GHz-Netz in Reichweite oder Scan fehlgeschlagen | Scanmeldung am Display | Netzsuche erneut starten; WLAN des Routers/Hotspots auf 2,4 GHz prüfen |
 | Sensor offline | nicht gekoppelt, stromlos, Safe-Mode | `/api/system` → `sensor_online` | koppeln, Versorgung prüfen |
 | Alle Werte `--` | Sensor sendet, Module abgeschaltet | `/api/telemetry` | Module unter Setup aktivieren |
@@ -894,7 +901,7 @@ Ohne Karte läuft alles andere normal weiter.
   muss das Display neu mit dem Sensor gekoppelt werden (alte Bindungen gelten nicht mehr).
 - **Sonnenstand-Abdunkeln** rechnet mit der fest eingestellten Zeitzone (Mitteleuropa mit Sommerzeit); Gegenden in anderen
   Zeitzonen fehlen in der Liste. Die Abweichung der Rechnung liegt bei ein bis zwei Minuten.
-- **Noch nicht am Gerät erprobt:** der Gassensor Senso4s und die Victron-Anbindung (Bluetooth wie VE.Direct). Sie sind
+- **Noch nicht am Gerät erprobt:** der Gassensor Senso4s und die Victron-Anbindung über das VE.Direct-Kabel. Sie sind
   programmiert und, soweit möglich, am Rechner geprüft, können aber Fehler oder Komplikationen zeigen.
 - **Frischwasser:** Der Ultraschallsensor läuft mit einem ca. 40 mm hohen Schaumstoff-Kragen um den Sensor stabil und
   zuverlässig.
@@ -989,6 +996,11 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](../display-esp-next/
 
 | Version | Inhalt |
 |---|---|
+| Cockpit 2.2.4, Sensor 1.20.8 | Victron-Solarregler: Die Energie-Seite zeigt die Ladephase (Bulk, Absorption, Float, Lagerung, Ausgleich, Fehler, Start, Aus; Fehler rot, ohne Verbindung „--“). Der Sensor reicht jetzt alle Phasen weiter (bisher kamen Lagerung, Ausgleich, Fehler und Start nur als „Aktiv“ an). `GET /api/telemetry` hat dazu `solar.state_id` (Nummer 0 bis 8, siehe [HANDY-PROTOKOLL.md](HANDY-PROTOKOLL.md)); `solar.state` bleibt als deutscher Text erhalten |
+| Cockpit 2.2.3, Sensor 1.20.7 | JBD-BMS mit Anmeldung: Ein BMS mit neuer Firmware (z. B. DGJBD 4.x) schweigt, bis man sich wie mit der JBD-App angemeldet hat; der Sensor tut das jetzt selbst (Werkspasswort 123123, einmal automatische Wiederholung), ein eigenes Passwort trägt man im BMS-Dialog ein (Befehl `0x14`); neuer Knopf „Bericht“ mit Diensten, Werten und Ablauf der Anmeldung; Ursachencode „Anmeldung abgelehnt“. Victron: einzelne fehlerhafte Datensätze setzen den Regler nicht mehr auf offline, der Sensor hört alle 9 statt alle 18 Sekunden zu, offline gilt erst nach 3 Minuten; der Zuordnungsdialog zeigt kein „PV nan V“ mehr; die Statusliste nennt den Grund statt „nicht erreichbar“. Die Panelspannung liefert nur das VE.Direct-Kabel |
+| Cockpit 2.2.0, Sensor 1.20.2 | Handy-Zugang über Bluetooth: das Display bietet den Dienst an, die App koppelt sich mit einem Code vom Display und kann danach dasselbe wie die Weboberfläche (ohne Funkupdate); neu: Uhrzeit, Höhe über dem Meer, Helligkeit und Abdunkeln lassen sich auch aus der App einstellen (`/api/time`, `/api/config/altitude`, `/api/config/dimming`); die Einstellungsseite „WLAN“ heißt jetzt „WLAN und Handy“; der Einrichtungsassistent hat einen Schritt zum Koppeln der Handy-App; neues Protokoll [HANDY-PROTOKOLL.md](HANDY-PROTOKOLL.md); das Display behält jetzt bis zu 8 Bluetooth-Kopplungen (Sensor und Handys). Mit einer selbst gebauten App am Gerät erprobt |
+| Cockpit 2.1.0, Sensor 1.20.2 | Luftdruck als Reiter im Verlauf (Display und Weboberfläche, auf Meereshöhe umgerechnet, wenn die Höhe gesetzt ist); Urlaubsmodus zählt zusätzlich Wasser und Gas seit Reisebeginn; Funkupdate mit Sammelpaket (eine Datei für Sensor und Display, erst Sensor, dann Display) |
+| Cockpit 2.0.3, Sensor 1.20.2 | BMS und Victron: Der Sensor wählt die Schreibart der BMS-Abfrage nach den Fähigkeiten des BMS (bisher immer „ohne Bestätigung“; ein BMS, das nur „mit Bestätigung“ kann, verband sich, antwortete aber nie). Victron-BLE erkennt Solarregler-Datensätze unabhängig von der Produktkennung. Beim Zuordnen nennt das Display jetzt den Grund, wenn keine Daten kommen |
 | Cockpit 2.0.2, Sensor 1.20.1 | Weboberfläche: die Modulliste unter „Sensoren / Module“ wird angezeigt (der Aufruf fehlte), neue Karte „Innen am Display“ (Sensor ein/aus, Variante, Erkennung BME280/BMP280, Livewerte); Wassermessung der Sensor-Box toleriert einzelne schlechte Messpakete (Untergrenze 30 statt 40 mm; liefert der Sensor nur Werte außerhalb des Messbereichs, etwa bei vollem Tank, bleibt er online und der Tank gilt als voll: 100 % mit dem Hinweis „Totzone: Füllstand gilt als voll“; offline nur ohne jede Antwort); alle Module prüfen ihre Werte auf Plausibilität, bei einem Verstoß steht im Modulstatus der Grund und die Anzeigen zeigen „--“ (neue Karte „Modulstatus“ in der Weboberfläche); Feuchtewarnung nennt den Taupunkt-Abstand in „Grad“; Doku: Schaumstoff-Kragen am Wassersensor |
 | Cockpit 2.0.1 | Setup-Unterseiten im neuen Look (Kopf mit rundem Zurück-Knopf, Karten, größere Knöpfe; quer kompakt, hochkant eine Spalte mit Wischen); Diagnose mit Zustandskapseln; abgeschaltete Module (Solar, Landstrom, Batteriestrom) verschwinden von Übersicht und Energie-Seite; der Hinweis „Live-Daten“ steht quer unten rechts am Rand |
 | Cockpit 2.0.0 | Neue Bedienoberfläche am Display und in der Weboberfläche: schwebende Navigationsleiste mit Symbolen, Übersicht mit Batterie-, Wasser- und Gasform in einer Karte, Wohnklima als Tabelle mit Wettertendenz, neu gestaltete Seiten Ausrichten, Wasser & Gas, Energie, Verlauf und Setup (Kacheln statt Liste) sowie Einrichtungsassistent; „Urlaub starten“ fragt vorher den Strompreis ab; Weboberfläche mit Navigation unten und Symbolen je Karte; die Auswahl „Klassisch“ entfällt |

@@ -95,6 +95,7 @@ class KnausUi {
   lv_obj_t* eBmsA_ = nullptr;
   lv_obj_t* eBmsW_ = nullptr;
   lv_obj_t* eSolW_ = nullptr;
+  lv_obj_t* eSolPhase_ = nullptr;   // Ladephase des Victron-Reglers
   lv_obj_t* eSolA_ = nullptr;
   lv_obj_t* eShoreW_ = nullptr;
   lv_obj_t* eShoreV_ = nullptr;
@@ -135,6 +136,8 @@ class KnausUi {
   lv_obj_t* dimOrtDrop_ = nullptr;
   lv_obj_t* dimOffDrop_ = nullptr;
   lv_obj_t* autoDimHint_ = nullptr;
+  void reloadDimFromDevice();    // Regler neu aus dem Speicher laden, wenn Weboberflaeche oder Handy sie geaendert haben
+  uint32_t dimGen_ = 0;          // zuletzt gesehener deviceDimGeneration()
   void showDimMode();            // Bedienelemente je nach Modus ein-/ausblenden und ausrichten
   void setDimHint(const char* text);
   void applyDim();               // effektive Helligkeit an das PWM-Backlight geben
@@ -251,6 +254,7 @@ class KnausUi {
   lv_obj_t* flowCons_ = nullptr;                                  // Verbrauch im Energiefluss
   int32_t waterCardW_ = 0, waterFullW_ = 0;                       // Breite der Wasserkarte einzeln / volle Seite
   bool vacOpen_ = false;
+  lv_obj_t* vacKwh_ = nullptr; lv_obj_t* vacWater_ = nullptr; lv_obj_t* vacGas_ = nullptr;   // Werte im Urlaubsdialog
   lv_obj_t* vacHome_[3] = {};                                     // urspruengliche Eltern der Urlaubsanzeigen
   lv_obj_t* eBatGauge_ = nullptr;  // Batterieform auf der Energie-Seite (Querformat)
   lv_obj_t* batFill_ = nullptr;
@@ -348,10 +352,11 @@ class KnausUi {
   lv_obj_t* histChart_ = nullptr;
   lv_chart_series_t* histSeries_ = nullptr;
   lv_chart_series_t* histSeries2_ = nullptr;
-  lv_obj_t* histTab_[5] = {};
+  lv_obj_t* histTab_[6] = {};
   lv_obj_t* histPeriodBtn_[2] = {};
   lv_obj_t* histEmptyLbl_ = nullptr;  // "keine Daten"-Hinweis
-  lv_obj_t* histAgg_[7] = {};
+  lv_obj_t* histAgg_[8] = {};
+  lv_obj_t* histPressLbl_ = nullptr;   // Name der Druckzeile: Meereshoehe oder vor Ort
   int histActive_ = 0;                // aktiver Tab (fuer Refresh beim Seitenwechsel)
   uint8_t histPeriod_ = 1;
   void showHistory(int tab);          // Chart aus Verlaufsdaten fuellen
@@ -381,7 +386,7 @@ class KnausUi {
   // Schritt persistiert (deviceSetSetupStep), sodass ein Stromausfall den
   // Assistenten an derselben Stelle fortsetzen kann. setupCompleted wird erst
   // ganz am Ende gesetzt.
-  static constexpr int kWizSteps = 12;   // 1=Willkommen ... 10=Temperaturfuehler, 11=Strompreis, 12=Abschluss
+  static constexpr int kWizSteps = 13;   // 1=Willkommen ... 10=Temperaturfuehler, 11=Strompreis, 12=Handy-App, 13=Abschluss
   lv_obj_t* wiz_ = nullptr;
   lv_obj_t* wizTitle_ = nullptr;
   lv_obj_t* wizStepLbl_ = nullptr;
@@ -457,6 +462,8 @@ class KnausUi {
   // Reichweite ist das der einzige Weg, der beweist statt zu vermuten: die
   // eigene Batterie erkennt man an Zellenzahl, Kapazitaet und Ladezustand.
   void openPeripheralVerify(const char* mac);
+  void openBmsReportModal();   // Fehlersuche: Bericht des Sensors zum BMS
+  void openBmsPasswordModal(); // eigenes BMS-Passwort eingeben
   void pollPeripheralVerify();
   // Zuordnung der DS18B20-Fuehler ueber ihre ROM-Adresse. Die Liste wird
   // regelmaessig neu aufgebaut, weil die Messwerte mitlaufen - nur so laesst
@@ -509,6 +516,9 @@ class KnausUi {
   static void onPeriphClear(lv_event_t* e);
   static void onPeriphAccept(lv_event_t* e);
   static void onPeriphReject(lv_event_t* e);
+  static void onBmsReport(lv_event_t* e);
+  static void onBmsPassword(lv_event_t* e);
+  static void onBmsPasswordSave(lv_event_t* e);
   static void onRomOpen(lv_event_t* e);
   static void onRomAssignOutside(lv_event_t* e);
   static void onRomAssignAwning(lv_event_t* e);
@@ -586,11 +596,20 @@ class KnausUi {
   // Zweiter Innensensor am Display: Untermenue unter Einstellungen -> Sensoren
   void openInnenModal();
   void refreshInnenModal(const Telemetry& t);
+  void openPhoneModal();      // Handy-App ueber Bluetooth koppeln
+  void refreshPhoneModal();
+  static void onPhoneOpen(lv_event_t* e);
+  static void onPhoneNewCode(lv_event_t* e);
+  static void onPhoneForget(lv_event_t* e);
   void refreshInnenSub();
   static void onInnenOpen(lv_event_t* e);
   static void onInnenSwitch(lv_event_t* e);
   static void onInnenVar(lv_event_t* e);
   bool innenOpen_ = false;
+  bool phoneOpen_ = false;
+  lv_obj_t* phoneCode_ = nullptr;
+  lv_obj_t* phoneRest_ = nullptr;
+  lv_obj_t* phoneInfo_ = nullptr;
   lv_obj_t* innenSub_ = nullptr;        // Statuszeile unter "Innen am Display" auf der Sensoren-Seite
   lv_obj_t* innenSw_ = nullptr;
   lv_obj_t* innenVarBtn_[2] = {};

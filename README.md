@@ -21,7 +21,7 @@ Temperatur und die Neigung beim Aufstellen. Ohne Cloud, ohne Internet, ohne Kont
 - **Gas, wählbar:** Du entscheidest in den Einstellungen, womit der Füllstand gemessen wird: mit einer
   **Gasflaschenwaage** (HX711 mit Wägezelle), einem **Mopeka-Pro-Sensor** oder einem **Senso4s** (beide per Funk).
   Angezeigt werden Prozent, Restmenge in Kilogramm und die voraussichtliche Reichweite.
-- **Strom und Batterie:** Batterie (JBD-Batteriemanagement), Solarregler von Victron (per Bluetooth oder Kabel)
+- **Strom und Batterie:** Batterie (JBD-Batteriemanagement), Solarregler von Victron (per Bluetooth oder Kabel; die Panelspannung liefert nur das Kabel)
   und Landstrom über einen Shelly-Zwischenstecker.
 - **Wasser und Klima:** Frischwasserstand, zwei Temperaturfühler (zum Beispiel innen und Vorzelt), Luftfeuchte
   und Luftdruck. Aus dem Luftdruck zeigt das Display eine **Wettertendenz** in Worten („Voraussichtlich wird das
@@ -87,7 +87,8 @@ Das meiste läuft am echten Gerät. Einiges ist noch nicht ausprobiert oder hat 
 | Frischwasser (Ultraschallsensor) | **Am Gerät erprobt:** mit einem ca. 40 mm hohen Schaumstoff-Kragen um den Sensor läuft er stabil und zuverlässig |
 | Gas mit Mopeka-Sensor | **Am Gerät erprobt** (läuft). Die Messung ist nur auf wenige Prozent genau |
 | Gas mit Senso4s-Sensor | **Noch nicht getestet** (der Sensor fehlt noch). Die Auswertung ist am Rechner geprüft, die Funkverbindung am Gerät noch nicht |
-| Victron-Solarregler über Bluetooth | **Noch nicht getestet** |
+| Batterie (JBD) mit Anmeldung | **Am Gerät erprobt** an einem BMS mit neuer Firmware (DGJBD 4.4): Das Display meldet sich wie die JBD-App an, Werkspasswort 123123; ein eigenes Passwort trägt man im BMS-Dialog ein |
+| Victron-Solarregler über Bluetooth | **Am Gerät erprobt** (Leistung, Strom und Batteriespannung). Die Panelspannung sendet der Regler per Bluetooth nicht, sie kommt nur über das Kabel |
 | Victron-Solarregler über Kabel (VE.Direct) | **Noch nicht getestet** |
 | Türkontakt | **Nur vorbereitet**, ohne Funktion |
 
@@ -127,7 +128,7 @@ durch alles Weitere:
 
 Neue Versionen stehen auf der Seite der [Releases](https://github.com/R3ape/smart-caravan/releases). Am
 einfachsten spielst du sie wieder mit dem Web-Flasher ein. Ohne Kabel geht es über das **Funkupdate**
-(Setup → System → „Funkupdate freigeben“), dort nimmt das Display nur Pakete an, die der Projektautor signiert hat.
+(Setup → Wartung → „Funkupdate freigeben“), dort nimmt das Display nur Pakete an, die der Projektautor signiert hat.
 
 ## Handy-App
 
@@ -141,6 +142,8 @@ des Displays und zeigt dieselbe Oberfläche, mit Einstellungen und Funkupdate.
 
 Die Android-App liegt fertig in den [Releases](https://github.com/R3ape/smart-caravan/releases) unter „Handy-App“. Sie meldet neue Versionen von App und Firmware. [Anleitung](app/README.md).
 
+**Ohne WLAN über Bluetooth:** Das Display kann auch direkt mit dem Handy sprechen. Das Protokoll dafür ist beschrieben ([HANDY-PROTOKOLL.md](docs/HANDY-PROTOKOLL.md)), damit eine App es nutzen kann. Eine fertige App dafür gibt es noch nicht; mit einer selbst gebauten App ist der Weg am Display erprobt. Über Bluetooth lässt sich alles einstellen, was die Weboberfläche kann (außer dem Funkupdate und dem Passwort). Gekoppelt wird am Display unter Einstellungen → WLAN und Handy oder im Einrichtungsassistenten.
+
 ## Etwas funktioniert nicht?
 
 | Problem | Lösung |
@@ -148,7 +151,7 @@ Die Android-App liegt fertig in den [Releases](https://github.com/R3ape/smart-ca
 | Web-Flasher zeigt keinen Anschluss | Anderes **Datenkabel** probieren, beim Einstecken **BOOT** gedrückt halten, Chrome oder Edge nehmen. Ein **neues Display** meldet sich am Computer erst, wenn **BOOT** beim Einstecken gedrückt ist; am Anschluss „USB“ anstecken, nicht an dem für den Strom |
 | Sensor: „Failed to initialize“ im Web-Flasher | **BOOT** gedrückt halten, kurz **EN** antippen und loslassen, **BOOT** weiter halten, dann „Connect“ klicken, den Anschluss wählen und „Install“ bestätigen. **BOOT** erst loslassen, wenn der Fortschrittsbalken läuft |
 | Display findet die Sensor-Box nicht | Hat sie Strom? Nicht weiter als etwa 10 Meter entfernt? Ist sie schon mit einem anderen Display gekoppelt, an der Sensor-Box die **BOOT**-Taste drücken (öffnet die Kopplung für 5 Minuten) |
-| WLAN-Passwort vergessen | Im Display unter Setup → WLAN nachsehen, oder neu aufspielen mit „Löschen“ |
+| WLAN-Passwort vergessen | Im Display unter Setup → WLAN und Handy nachsehen, oder neu aufspielen mit „Löschen“ |
 | Die Seite im Browser lädt nicht | Mit dem WLAN `CaravanCockpit` verbunden? Adresse mit `http://` (nicht `https://`) eingeben |
 
 Weitere Hilfe steht im [Handbuch](docs/HANDBUCH.md#fehlerdiagnose).

@@ -179,13 +179,13 @@ python3 tools/make_bootlogo.py
 pio run -e waveshare_7 -t uploadfs
 ```
 
-For wireless updates, allow an update for 15 minutes on the display under **Setup → System** and upload the signed
+For wireless updates, allow an update for 15 minutes on the display under **Setup → Maintenance** and upload the signed
 package (private key under `.ota-private/`, not in the repository) under `/konfig`.
 Building never flashes display or sensor firmware automatically.
 
 ## Scope of verification
 
-Version **2.0.2** builds for `waveshare_7` and `waveshare_7_knaus`; sensor 1.20.1 builds too. All host tests pass
+Version **2.2.4** builds for `waveshare_7` and `waveshare_7_knaus`; sensor 1.20.8 builds too. All host tests pass
 (`./tests/run.sh`).
 
 **Confirmed on the device:** all pages, dialogs and the wizard in portrait, gas bottle and range in demo mode,
@@ -194,6 +194,6 @@ freezing, **wireless update of display and sensor** (protocol 10), the sensor co
 English and Dutch**.
 
 **Built and tested on the computer, not explicitly confirmed on the device:** pairing without a passkey (protocol 11, rule in
-`test_pairing`: only at the first pairing or after the BOOT button on the sensor) and re-pairing after a display replacement.
+`test_pairing`: only at the first pairing or after the BOOT button on the sensor), re-pairing after a display replacement and, new in 2.1.0, the pressure tab in the history, the water and gas use in vacation mode (`test_verbrauch`) and the combined package for the wireless update (`test_otabundle`, layout in `OtaBundle.h`).
 
 **Not verified:** the Senso4s with a real sensor and the gas range over several days in the caravan.

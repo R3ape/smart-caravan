@@ -7,8 +7,8 @@ inside the caravan and a **sensor ESP** that collects the sensors and the third-
 
 | | |
 |---|---|
-| Display ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit UI 1.50.0**, landscape or portrait · [Details](../display-esp-next/README.en.md) · [Device documentation](../display-esp-next/docs/GERAET.en.md) |
-| Sensor ESP | classic ESP32 (`esp32dev`) · firmware **1.20.1** · [Details](../sensor-esp/README.en.md) |
+| Display ESP | Waveshare ESP32-S3-Touch-LCD-7B · **Cockpit UI 2.2.4**, landscape or portrait · [Details](../display-esp-next/README.en.md) · [Device documentation](../display-esp-next/docs/GERAET.en.md) |
+| Sensor ESP | classic ESP32 (`esp32dev`) · firmware **1.20.8** · [Details](../sensor-esp/README.en.md) |
 | License | MIT · [Web flasher and releases](#release-and-web-flasher) |
 | Link | Bluetooth Low Energy, telemetry once per second, protocol version **11** |
 | Languages | German, English, Dutch (display and web interface) |
@@ -99,8 +99,8 @@ flowchart LR
         HX["HX711<br/>gas scale"]
     end
 
-    SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.20.1"]
-    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 2.0.2"]
+    SENSOR["<b>Sensor ESP</b><br/>ESP32<br/>firmware 1.20.8"]
+    DISPLAY["<b>Display ESP</b><br/>ESP32-S3 + 7-inch touch<br/>Cockpit 2.2.4"]
     SD[("microSD<br/>measurement log")]
     BROWSER["Phone / laptop<br/>web interface"]
 
@@ -199,8 +199,8 @@ queue). Sensor and display updates are proven on the devices; afterwards the ser
 | BME280 **or** BMP280 as a second indoor sensor | display | display I²C connector (SDA GPIO 8, SCL GPIO 9), `0x76` or `0x77` | implemented, **not yet tried on the device**; can be switched on and off under Settings → Sensors → "Inside at the display"; the chip is detected automatically, a BMP280 has no humidity sensor |
 | DS18B20 (2 units) | sensor ESP | OneWire, GPIO 27 | implemented, **tried on the device**; outside/awning assignment **on the display**, stored in the sensor's memory |
 | A02YYUW ultrasonic | sensor ESP | UART2, 9600 baud | implemented and in use on the device; with a **foam collar** about 40 mm high around the sensor it runs stably and reliably |
-| JBD BMS | sensor ESP | BLE (client) | implemented |
-| Victron solar (Instant Readout) | sensor ESP | BLE (passive listening) | implemented, **not yet tried on the device** |
+| JBD BMS | sensor ESP | BLE (client) | implemented, **tried on the device**; a BMS with new firmware (e.g. DGJBD 4.x) stays silent without a login, so the sensor logs in like the JBD app (factory password 123123; a password of your own is entered in the BMS dialog on the display) |
+| Victron solar (Instant Readout) | sensor ESP | BLE (passive listening) | implemented, **tried on the device** (power, current, battery voltage; the broadcast contains **no PV voltage**) |
 | Victron solar (VE.Direct) | sensor ESP | UART1, 19200 baud, receive only | implemented, **not yet tried on the device** |
 | HX711 gas scale | sensor ESP | GPIO 34 (DT) / 32 (SCK) | implemented; calibratable on the display; in use on the device (load cells rewired) |
 | Senso4s gas bottle scale | sensor ESP | BLE, **passive**: level, battery and status are in the advertisement; only configuration and zeroing connect **briefly** | implemented, host test available, **not yet tried on the device with a real sensor** |
@@ -300,9 +300,9 @@ mounting orientation and zero point. Lists of wireless networks and devices show
 bars, like on a phone. Further settings such as nominal battery capacity and the reserve for the
 remaining runtime are in the web configuration.
 
-On first start, and after a reset, an **twelve-step setup wizard** guides through basic settings
+On first start, and after a reset, a **thirteen-step setup wizard** guides through basic settings
 (brightness, **language**), Wi-Fi, modules, BLE pairing, BMS, Victron, tank, level, temperature
-probes and electricity price. The step reached is saved, so a power cut does not reset it. The wizard and all dialogs
+probes, electricity price and pairing the phone app. The step reached is saved, so a power cut does not reset it. The wizard and all dialogs
 are also usable in portrait.
 
 **Languages.** The whole display and the web interface are available in **German, English and Dutch**.
@@ -310,13 +310,15 @@ You choose in the wizard, under Setup → Language and orientation, or in the we
 (card "Display"); the display then restarts by itself. Where a translation is missing, the German
 text stays. The display font only knows umlauts and ß, so the translations get by without ë, é and ï.
 
-**Wireless update in full screen.** As soon as "Allow wireless update (15 min)" is pressed under Setup → System, a
+**Wireless update in full screen.** As soon as "Allow wireless update (15 min)" is pressed under Setup → Maintenance, a
 full-screen page covers the interface: ready (with instructions and remaining time), receiving the file,
 preparing, updating the sensor or the display (bar, percent, kilobytes), and at the end "completed" (green)
 or "failed" (red, with the reason). "Cancel" withdraws the approval.
 
 **History.** The evaluation of the SD logs runs in a task of its own with an intermediate buffer; display
 and web interface stay usable (on first opening "Loading history …" is shown briefly).
+
+**Vacation mode.** Since the start of the trip the dialog shows the cost, the shore power in kWh, the water use in litres and the gas use in kg. Water and gas are calculated from the fill level: only decreases count, refilling and changing a bottle do not, and sloshing and noise are filtered out (median over ten minutes, threshold 1 L or 0.1 kg). A single drop of more than 40 L or 3 kg counts as draining, not as use. Without a gas sensor the gas shows "--". The values also appear in the web interface and under `trip` in `/api/telemetry`.
 
 **In the browser** (reachable only through the device's own access point):
 
@@ -380,6 +382,7 @@ humidity value nothing can be said.
 | Time over NTP or phone | display | implemented; can be set from the phone via `http://192.168.4.1` even without internet |
 | BLE to the sensor | display | implemented |
 | BLE encryption and bonding | both | implemented and proven on the device |
+| BLE to the phone (app without Wi-Fi) | display | tried on the display with a self-built app; protocol in [HANDY-PROTOKOLL.md](HANDY-PROTOKOLL.md) (German), pairing under Settings → Wi-Fi and phone → Phone app (Bluetooth) or in the setup wizard |
 | Wi-Fi on the sensor | sensor | **not present** |
 
 **The BLE connection is encrypted and bonded** (LE Secure Connections with bonding, from protocol
@@ -582,11 +585,11 @@ works there too.
 
 ### 8. Set up an external Wi-Fi
 
-In the wizard or under Settings → Wi-Fi → "Choose network", select the home or
+In the wizard or under Settings → Wi-Fi and phone → "Choose network", select the home or
 campsite Wi-Fi and enter the password. This is **optional** and is needed only for
 the time over NTP and for a Shelly on the same network. Without an external Wi-Fi tap
 "Take time from phone" on the level page in the browser. The access point stays
-reachable; its clients take priority when reconnecting. Under **Setup → Wi-Fi →
+reachable; its clients take priority when reconnecting. Under **Setup → Wi-Fi and phone →
 Disconnect** a stored external network can be removed, so that the display does not keep
 trying to connect to it while travelling.
 
@@ -604,9 +607,11 @@ switched off)?
 One after another in the wizard:
 
 - **Modules**: which sensors are polled at all. Disabled modules cost no time.
-- **JBD BMS**: select it through the BLE search.
+- **JBD BMS**: select it through the BLE search. If the BMS does not answer, the sensor logs in like the JBD app (factory password 123123); if a password of your own is set, enter it in the BMS dialog under "Passwort". The "Bericht" button shows what the BMS reported.
 - **Victron**: either over BLE (the encryption key from the
-  VictronConnect app is needed then) or over a VE.Direct cable.
+  VictronConnect app is needed then) or over a VE.Direct cable. **Only the cable provides the panel (PV) voltage:**
+  the charger's Bluetooth broadcast contains only battery voltage, current and power. Over Bluetooth the display therefore
+  shows no PV voltage (the assignment dialog then shows power, current and battery voltage); it does not estimate a value.
 - **Fresh-water tank**: enter the distance at empty and full tank and the capacity.
 - **Level**: if the orientation sensor is mounted rotated, first teach the mounting
   orientation on the "Leveling" page. If both directions then point exactly the wrong way, tap
@@ -658,7 +663,7 @@ Click through all six pages. In the browser `http://192.168.4.1/` (level, open) 
 The first installation of an OTA-capable version is done over USB, as in the web flasher or under "Build it yourself". After that it works
 **without a cable**:
 
-1. On the touch display under **Setup → System** tap "Allow wireless update (15 min)". The display immediately shows the
+1. On the touch display under **Setup → Maintenance** tap "Allow wireless update (15 min)". The display immediately shows the
    full-screen page "Wireless update ready" with the remaining time. One approval is valid for one update.
 2. Connect the phone or computer to the caravan Wi-Fi, open **`http://192.168.4.1/konfig`**, log in
    (password page) and upload the signed `.scu` file under **System → Update firmware**. For this a
@@ -666,6 +671,8 @@ The first installation of an OTA-capable version is done over USB, as in the web
 3. The display shows the progress: receiving the file, preparing, then "Updating sensor" or "Updating
    display". After a display update it restarts by itself. The sensor needs no Wi-Fi; the image
    travels over the BLE connection (a few minutes, depending on radio conditions, see above).
+
+   **Combined package:** a single `.scu` file can contain the sensor and the display. The display checks both parts, installs the sensor first, waits briefly for it to restart and then installs itself. One upload is enough. Requirement: the display already runs Cockpit 2.1.0 or newer; an older display does not know the format and needs the two separate files. Create it with `tools/make_bundle.py` from the two signed single packages.
 4. The result appears on the full-screen page ("completed" in green or "failed" in red with the reason). If an
    upload is rejected, the response names the **reason**: not approved or expired, another update running, login
    failed, wrong path into the Wi-Fi.
@@ -690,7 +697,7 @@ are not included.
 
 ### 14. Use logging and diagnostics
 
-- **History on the display:** page "History" (24 hours or 7 days).
+- **History on the display:** page "History" (24 hours or 7 days) with the tabs Temperature, Water, Solar, Shore power, Battery and Pressure. The pressure tab shows the air pressure at sea level once the altitude is set under "Sensors", otherwise the value on site.
 - **Download raw data:** `http://192.168.4.1/api/history.csv`
 - **System state:** `http://192.168.4.1/api/system`: memory, uptime, frame counter,
   BLE drops.
@@ -839,7 +846,7 @@ If a card drops out while running, the display tries to mount it again at growin
 | Observation | Probable cause | Check | Remedy |
 |---|---|---|---|
 | Display stays dark | supply too weak, ribbon cable loose | serial monitor | stronger power supply, check the cable |
-| No own Wi-Fi | AP start failed or wrong SSID searched | display message, serial log | check the SSID under Setup → Wi-Fi; restart the display and check the AP start in the log |
+| No own Wi-Fi | AP start failed or wrong SSID searched | display message, serial log | check the SSID under Setup → Wi-Fi and phone; restart the display and check the AP start in the log |
 | Network search empty | no 2.4 GHz network in range or scan failed | scan message on the display | start the network search again; check that the router/hotspot Wi-Fi is on 2.4 GHz |
 | Sensor offline | not paired, no power, safe mode | `/api/system` → `sensor_online` | pair, check the supply |
 | All values `--` | sensor sends, modules switched off | `/api/telemetry` | enable the modules under Setup |
@@ -884,7 +891,7 @@ If a card drops out while running, the display tries to mount it again at growin
   paired with the sensor again (old bonds no longer apply).
 - **Sun-based dimming** calculates with the fixed configured time zone (Central Europe with daylight saving); regions in other
   time zones are missing from the list. The deviation of the calculation is one to two minutes.
-- **Not yet tried on the device:** the Senso4s gas sensor and the Victron connection (Bluetooth as well as VE.Direct). They
+- **Not yet tried on the device:** the Senso4s gas sensor and the Victron connection over the VE.Direct cable. They
   are programmed and, as far as possible, checked on a computer, but may show errors or complications.
 - **Fresh water:** The ultrasonic sensor runs stably and reliably with a foam collar about 40 mm high around the
   sensor.
@@ -979,6 +986,11 @@ The versions of the last days (details in the [Cockpit README](../display-esp-ne
 
 | Version | Content |
 |---|---|
+| Cockpit 2.2.4, Sensor 1.20.8 | Victron solar charger: the energy page shows the charge stage (bulk, absorption, float, storage, equalise, fault, start, off; fault in red, "--" without a connection). The sensor now passes on all stages (storage, equalise, fault and start used to arrive as "active" only). `GET /api/telemetry` gains `solar.state_id` (number 0 to 8, see [HANDY-PROTOKOLL.md](HANDY-PROTOKOLL.md)); `solar.state` stays as German text |
+| Cockpit 2.2.3, Sensor 1.20.7 | JBD BMS with login: a BMS with new firmware (e.g. DGJBD 4.x) stays silent until you have logged in like the JBD app; the sensor now does that itself (factory password 123123, one automatic retry), a password of your own is entered in the BMS dialog (command `0x14`); new "Bericht" button with services, values and the course of the login; cause code "login refused". Victron: single faulty records no longer set the charger offline, the sensor listens every 9 instead of every 18 seconds, offline only counts after 3 minutes; the assignment dialog no longer shows "PV nan V"; the status list names the reason instead of "not reachable". Only the VE.Direct cable provides the panel voltage |
+| Cockpit 2.2.0, Sensor 1.20.2 | phone access over Bluetooth: the display offers the service, the app pairs with a code shown on the display and can then do the same as the web interface (except wireless update); new: time, altitude, brightness and dimming can also be set from the app (`/api/time`, `/api/config/altitude`, `/api/config/dimming`); the settings page "Wi-Fi" is now called "Wi-Fi and phone"; the setup wizard has a step for pairing the phone app; new protocol [HANDY-PROTOKOLL.md](HANDY-PROTOKOLL.md) (German); the display now keeps up to 8 Bluetooth pairings (sensor and phones). Tried on the device with a self-built app |
+| Cockpit 2.1.0, Sensor 1.20.2 | air pressure as a tab in the history (display and web interface, converted to sea level when the altitude is set); vacation mode also counts water and gas since the start of the trip; wireless update with a combined package (one file for sensor and display, sensor first, then display) |
+| Cockpit 2.0.3, Sensor 1.20.2 | BMS and Victron: the sensor picks the write mode of the BMS request from the BMS's capabilities (it always used "without response" before; a BMS that only supports "with response" connected but never answered). Victron BLE recognises solar charger records regardless of the product ID. When pairing, the display now names the reason if no data arrives |
 | Cockpit 2.0.2, Sensor 1.20.1 | web interface: the module list under "Sensors / Modules" is shown (the call was missing), new card "Inside at the display" (sensor on/off, variant, BME280/BMP280 detection, live values); the sensor box's water measurement tolerates single bad readings (lower limit 30 instead of 40 mm; if the sensor only delivers values outside the measuring range, e.g. with a full tank, it stays online and the tank counts as full: 100 % with the note "Dead zone: level counts as full"; offline only without any reply); every module checks its values for plausibility, on a violation the module status gives the reason and the displays show "--" (new card "Module status" in the web interface); the humidity warning gives the dew-point margin in "degrees"; docs: foam collar for the water sensor |
 | Cockpit 2.0.1 | setup sub-pages in the new look (header with a round back button, cards, larger buttons; compact in landscape, one swipeable column in portrait); diagnostics with state capsules; switched-off modules (solar, shore power, battery current) disappear from the overview and the energy page; the "Live data" hint sits at the bottom right edge in landscape |
 | Cockpit 2.0.0 | new interface on the display and in the web interface: floating navigation bar with icons, overview with battery, water and gas shapes in one card, indoor climate as a table with weather trend, redesigned Leveling, Water & Gas, Energy, History and Setup pages (tiles instead of a list) and setup wizard; "Start trip" now asks for the electricity price first; web interface with the navigation at the bottom and an icon on every card; the "Classic" option is gone |

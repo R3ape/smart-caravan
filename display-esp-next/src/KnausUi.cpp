@@ -15,9 +15,12 @@
 #include "NativeUmlautFont.h"
 #include "DeviceApi.h"
 #include "BleLink.h"
+#include "PeripheralDiag.h"
+#include "PhoneBle.h"
 #include "SystemStatus.h"
 #include "Version.h"
 #include "I18n.h"
+#include "SolarPhase.h"
 
 // Alle Beschriftungen laufen ueber tr(): Deutsch ist der Schluessel, andere Sprachen kommen
 // aus der Tabelle (tools/make_i18n.py). lv_label_set_text schreibt nur bei Aenderung, weil
@@ -852,16 +855,16 @@ void KnausUi::portraitHistory(lv_obj_t* page) {
   lv_obj_t* left = lv_obj_get_child(src, 0);
   lv_obj_t* right = lv_obj_get_child(src, 1);
   lv_obj_set_parent(left, page); setBox(left, 16, 8, 568, 470);
-  for (int i = 0; i < 5; ++i) setBox(histTab_[i], 16 + i * 106, 44, 102, 40);
+  for (int i = 0; i < 6; ++i) setBox(histTab_[i], 16 + i * 90, 44, 86, 40);
   setBox(histChart_, 16, 96, 536, 350);
   setBox(histEmptyLbl_, 40, 230);
   lv_obj_set_parent(right, page); setBox(right, 16, 486, 568, 356);
-  for (int i = 0; i < 7; ++i) {
+  for (int i = 0; i < 8; ++i) {
     const int32_t x = 16 + (i % 2) * 272, y = 99 + (i / 2) * 54;
     setBox(lv_obj_get_child(right, 3 + 2 * i), x, y);
     setBox(histAgg_[i], x, y + 21);
   }
-  setBox(lv_obj_get_child(right, 17), 16, 322);
+  setBox(lv_obj_get_child(right, 19), 16, 322);
 }
 
 void KnausUi::portraitSettings(lv_obj_t* page) {
@@ -1377,6 +1380,8 @@ void KnausUi::buildEnergy(lv_obj_t* page) {
   lv_obj_t* v = panelT(page, 12, 8, 404, 245, "Victron SmartSolar");
   mkLabel(v, "Datenquelle", 16, 48, MUTED, &uiFont14);
   mkLabel(v, "BLE + VE.Direct", 16, 68, CYAN, &uiFont16);
+  mkLabel(v, "Ladephase", 208, 48, MUTED, &uiFont14);
+  eSolPhase_ = mkLabel(v, "--", 208, 68, TXT, &uiFont16);
   eSolW_ = cellV(v, 16, 104, 180, 78, "PV Leistung", "-- W", AMBER, &uiFont24);
   eSolA_ = cellV(v, 208, 104, 180, 78, "Ladestrom", "-- A", TXT, &uiFont24);
   // BMS
@@ -1405,9 +1410,10 @@ void KnausUi::buildEnergy(lv_obj_t* page) {
 
 void KnausUi::buildHistory(lv_obj_t* page) {
   lv_obj_t* left = panelT(page, 12, 8, 548, 503, "Verlauf / SD-Protokoll");
-  static const char* tabs[5] = {"Temperatur", "Wasser", "Solar", "Landstrom", "Batterie"};
-  for (int i = 0; i < 5; ++i) {
-    histTab_[i] = mkAction(left, tabs[i], 16 + i * 103, 42, 99, 48, nullptr, onHistTab, this);
+  static const char* tabs[6] = {"Temperatur", "Wasser", "Solar", "Landstrom", "Batterie", "Druck"};
+  for (int i = 0; i < 6; ++i) {
+    histTab_[i] = mkAction(left, tabs[i], 16 + i * 86, 42, 82, 48, nullptr, onHistTab, this);
+    lv_obj_set_style_text_font(lv_obj_get_child(histTab_[i], 0), &uiFont14, 0);   // sechs Reiter: kleinere Schrift
     lv_obj_set_user_data(histTab_[i], (void*)(intptr_t)i);
     if (g_neuerLook) lv_obj_set_style_radius(histTab_[i], 24, 0);
   }
@@ -1440,13 +1446,14 @@ void KnausUi::buildHistory(lv_obj_t* page) {
   lv_obj_set_user_data(histPeriodBtn_[0], (void*)(intptr_t)1);
   lv_obj_set_user_data(histPeriodBtn_[1], (void*)(intptr_t)7);
   if (g_neuerLook) { lv_obj_set_style_radius(histPeriodBtn_[0], 24, 0); lv_obj_set_style_radius(histPeriodBtn_[1], 24, 0); }
-  const char* names[7] = {"Innen 1 min/max", deviceAwningLabel() ? "Vorzelt min/max" : "Innen 2 min/max",
+  const char* names[8] = {"Innen 1 min/max", deviceAwningLabel() ? "Vorzelt min/max" : "Innen 2 min/max",
                                  "Aussen min/max", "Batterie min/max",
-                                 "Solar", "Landstrom", "Wasser-Delta"};
-  const uint32_t cols[7] = {BLUE, BLUE, BLUE, GREEN, AMBER, AMBER, CYAN};
-  for (int i = 0; i < 7; ++i) {
-    const int32_t y = 99 + i * 54;
-    mkLabel(right, names[i], 16, y, MUTED, &uiFont14);
+                                 "Solar", "Landstrom", "Wasser-Delta", "Luftdruck min/max"};
+  const uint32_t cols[8] = {BLUE, BLUE, BLUE, GREEN, AMBER, AMBER, CYAN, CYAN};
+  for (int i = 0; i < 8; ++i) {
+    const int32_t y = 97 + i * 47;
+    lv_obj_t* name = mkLabel(right, names[i], 16, y, MUTED, &uiFont14);
+    if (i == 7) histPressLbl_ = name;
     histAgg_[i] = mkLabel(right, "--", 16, y + 21, cols[i], &uiFont18);
   }
   mkLabel(right, "Beim Oeffnen aktualisiert", 16, 475, MUTED, &uiFont14);
@@ -1557,6 +1564,8 @@ void KnausUi::buildEnergyWide(lv_obj_t* page) {
   lv_obj_t* v = panelT(page, 0, 0, 486, 223, "Victron SmartSolar");
   mkLabel(v, "Datenquelle", 16, 46, MUTED, &uiFont14);
   mkLabel(v, "BLE + VE.Direct", 16, 66, CYAN, &uiFont16);
+  mkLabel(v, "Ladephase", 252, 46, MUTED, &uiFont14);
+  eSolPhase_ = mkLabel(v, "--", 252, 66, TXT, &uiFont16);
   eSolW_ = cellV(v, 16, 108, 226, 94, "PV Leistung", "-- W", AMBER, &lv_font_montserrat_32);
   eSolA_ = cellV(v, 252, 108, 218, 94, "Ladestrom", "-- A", TXT, &lv_font_montserrat_32);
 
@@ -1588,9 +1597,9 @@ void KnausUi::buildEnergyWide(lv_obj_t* page) {
 
 void KnausUi::buildHistoryWide(lv_obj_t* page) {
   lv_obj_t* left = panelT(page, 0, 0, 700, 458, "Verlauf / SD-Protokoll");
-  static const char* tabs[5] = {"Temperatur", "Wasser", "Solar", "Landstrom", "Batterie"};
-  for (int i = 0; i < 5; ++i) {
-    histTab_[i] = mkAction(left, tabs[i], 16 + i * 134, 42, 128, 44, nullptr, onHistTab, this);
+  static const char* tabs[6] = {"Temperatur", "Wasser", "Solar", "Landstrom", "Batterie", "Druck"};
+  for (int i = 0; i < 6; ++i) {
+    histTab_[i] = mkAction(left, tabs[i], 16 + i * 112, 42, 106, 44, nullptr, onHistTab, this);
     lv_obj_set_user_data(histTab_[i], (void*)(intptr_t)i);
     if (g_neuerLook) lv_obj_set_style_radius(histTab_[i], 24, 0);
   }
@@ -1623,14 +1632,15 @@ void KnausUi::buildHistoryWide(lv_obj_t* page) {
   lv_obj_set_user_data(histPeriodBtn_[0], (void*)(intptr_t)1);
   lv_obj_set_user_data(histPeriodBtn_[1], (void*)(intptr_t)7);
   if (g_neuerLook) { lv_obj_set_style_radius(histPeriodBtn_[0], 24, 0); lv_obj_set_style_radius(histPeriodBtn_[1], 24, 0); }
-  const char* names[7] = {"Innen 1 min/max", deviceAwningLabel() ? "Vorzelt min/max" : "Innen 2 min/max",
+  const char* names[8] = {"Innen 1 min/max", deviceAwningLabel() ? "Vorzelt min/max" : "Innen 2 min/max",
                                  "Aussen min/max", "Batterie min/max",
-                                 "Solar", "Landstrom", "Wasser-Delta"};
-  const uint32_t cols[7] = {BLUE, BLUE, BLUE, GREEN, AMBER, AMBER, CYAN};
-  for (int i = 0; i < 7; ++i) {
-    const int32_t y = 98 + i * 46;
-    mkLabel(right, names[i], 16, y, MUTED, &uiFont14);
-    histAgg_[i] = mkLabel(right, "--", 16, y + 20, cols[i], &uiFont18);
+                                 "Solar", "Landstrom", "Wasser-Delta", "Luftdruck min/max"};
+  const uint32_t cols[8] = {BLUE, BLUE, BLUE, GREEN, AMBER, AMBER, CYAN, CYAN};
+  for (int i = 0; i < 8; ++i) {
+    const int32_t y = 92 + i * 41;
+    lv_obj_t* name = mkLabel(right, names[i], 16, y, MUTED, &uiFont14);
+    if (i == 7) histPressLbl_ = name;
+    histAgg_[i] = mkLabel(right, "--", 16, y + 19, cols[i], &uiFont18);
   }
   mkLabel(right, "Beim Oeffnen aktualisiert", 16, 428, MUTED, &uiFont14);
 }
@@ -1943,9 +1953,10 @@ void KnausUi::buildViewEnergy(lv_obj_t* page, bool pt) {
 
 void KnausUi::buildViewHistory(lv_obj_t* page, bool pt) {
   const int32_t pw = pt ? 568 : 984, x0 = pt ? 16 : 0;
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i < 6; ++i) {
     lv_obj_set_parent(histTab_[i], page);
-    if (pt) setBox(histTab_[i], x0 + i * 112, 0, 107, 44); else setBox(histTab_[i], i * 144, 0, 136, 44);
+    if (pt) setBox(histTab_[i], x0 + i * 94, 0, 90, 44); else setBox(histTab_[i], i * 122, 0, 116, 44);
+    if (pt) lv_obj_set_style_text_font(lv_obj_get_child(histTab_[i], 0), &uiFont14, 0);   // sechs Reiter auf 568 px
   }
   for (int k = 0; k < 2; ++k) {
     lv_obj_set_parent(histPeriodBtn_[k], page);
@@ -1961,13 +1972,14 @@ void KnausUi::buildViewHistory(lv_obj_t* page, bool pt) {
   // Kennzahlen
   const int32_t sy = pt ? 536 : 338, sh = pt ? 276 : 120;
   lv_obj_t* sk = vKarte(page, x0, sy, pw, sh);
-  const char* names[7] = {"Innen 1 min/max", deviceAwningLabel() ? "Vorzelt min/max" : "Innen 2 min/max",
-                          "Aussen min/max", "Batterie min/max", "Solar", "Landstrom", "Wasser-Delta"};
+  const char* names[8] = {"Innen 1 min/max", deviceAwningLabel() ? "Vorzelt min/max" : "Innen 2 min/max",
+                          "Aussen min/max", "Batterie min/max", "Solar", "Landstrom", "Wasser-Delta", "Luftdruck min/max"};
   const int cols = pt ? 2 : 4;
   const int32_t cwid = (pw - 48) / cols, rowh = pt ? 64 : 52;
-  for (int i = 0; i < 7; ++i) {
+  for (int i = 0; i < 8; ++i) {
     const int32_t x = 24 + (i % cols) * cwid, y = 14 + (i / cols) * rowh;
-    mkLabel(sk, names[i], x, y, MUTED, &uiFont14);
+    lv_obj_t* name = mkLabel(sk, names[i], x, y, MUTED, &uiFont14);
+    if (i == 7) histPressLbl_ = name;
     lv_obj_set_parent(histAgg_[i], sk); setBox(histAgg_[i], x, y + 20);
   }
 }
@@ -2002,7 +2014,7 @@ void KnausUi::openVacationModal() {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
-  const int32_t pw = g_hochkant ? 540 : 700, ph = 330;
+  const int32_t pw = g_hochkant ? 540 : 700, ph = 392;
   lv_obj_t* p = mkBox(modal_, ((g_hochkant ? 600 : 1024) - pw) / 2, 100, pw, ph, PANEL, 28, LINE);
   lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(p, "Urlaubsmodus", 24, 18, TXT, &uiFont20);
@@ -2011,19 +2023,27 @@ void KnausUi::openVacationModal() {
   lv_obj_t* teile[3] = {urlaubCost_, urlaubStart_, urlaubState_};
   for (int i = 0; i < 3; ++i) if (teile[i]) { vacHome_[i] = lv_obj_get_parent(teile[i]); lv_obj_set_parent(teile[i], p); }
   if (urlaubCost_) { lv_obj_set_style_text_font(urlaubCost_, &lv_font_montserrat_32, 0); lv_obj_set_pos(urlaubCost_, 24, 98); }
-  if (urlaubStart_) lv_obj_set_pos(urlaubStart_, 24, 150);
-  if (urlaubState_) lv_obj_set_pos(urlaubState_, 24, 176);
+  // Verbrauch seit Reisebeginn: Strom, Wasser, Gas nebeneinander
+  const int32_t cw = (pw - 48) / 3;
+  static const char* const kopf[3] = {"Strom", "Wasser", "Gas"};
+  lv_obj_t** const wert[3] = {&vacKwh_, &vacWater_, &vacGas_};
+  for (int i = 0; i < 3; ++i) {
+    mkLabel(p, kopf[i], 24 + i * cw, 150, MUTED, &uiFont14);
+    *wert[i] = mkLabel(p, "--", 24 + i * cw, 172, TXT, &uiFont20);
+  }
+  if (urlaubStart_) lv_obj_set_pos(urlaubStart_, 24, 216);
+  if (urlaubState_) lv_obj_set_pos(urlaubState_, 24, 242);
   vacOpen_ = true;
   const int32_t bw = (pw - 64) / 2;
-  mkAction(p, "Urlaub starten", 24, 224, bw, 54, nullptr, onResetTrip, this);
-  mkAction(p, "Urlaub stoppen", 40 + bw, 224, bw, 54, nullptr, onStopTrip, this);
+  mkAction(p, "Urlaub starten", 24, 286, bw, 54, nullptr, onResetTrip, this);
+  mkAction(p, "Urlaub stoppen", 40 + bw, 286, bw, 54, nullptr, onStopTrip, this);
 }
 
 void KnausUi::buildSettings(lv_obj_t* page) {
   // Aufgeraeumt wie auf dem Handy: eine Einstiegsliste, jede Zeile oeffnet eine
   // Unterseite mit hoechstens fuenf Eintraegen; "< Zurueck" fuehrt zur Liste.
   static const char* titles[kSetCats] = {"Helligkeit und Abdunkeln", "Sprache und Ausrichtung", "Sensoren",
-                                         "Zubeh\xC3\xB6r und Zuordnung", "WLAN", "Energie",
+                                         "Zubeh\xC3\xB6r und Zuordnung", "WLAN und Handy", "Energie",
                                          "Ger\xC3\xA4t und Diagnose", "Wartung"};
   setHub_ = panelT(page, 101, 8, 644, 503, nullptr);
   if (g_neuerLook) {
@@ -2270,7 +2290,7 @@ void KnausUi::buildSettings(lv_obj_t* page) {
     knopf(k, "Gas", 1, 2, onGasOpen);
   }
 
-  // ---------- Unterseite 4: WLAN ----------
+  // ---------- Unterseite 4: WLAN und Handy ----------
   {
     lv_obj_t* k = karte(4, RH);
     kopf(k, "Eigener WLAN Access Point", "SSID + Passwort \xC3\xA4nderbar");
@@ -2285,6 +2305,9 @@ void KnausUi::buildSettings(lv_obj_t* page) {
          pw ? "Konfigurationsseite im Browser ist passwortgesch\xC3\xBCtzt" : "Ohne Passwort ist die Web-Konfiguration gesperrt",
          pw ? MUTED : AMBER);
     knopf(k, "Passwort", 0, 1, onSecurityOpen);
+    k = karte(4, RH);
+    kopf(k, "Handy-App (Bluetooth)", "Ohne WLAN mit dem Display verbinden");
+    knopf(k, "Koppeln", 0, 1, onPhoneOpen);
   }
 
   // ---------- Unterseite 5: Energie ----------
@@ -2453,7 +2476,7 @@ void KnausUi::refreshHubStatus() {
   snprintf(b, sizeof(b), tr("%d aktiv"), n);
   set(2, b);
   set(3, tr("BLE, BMS, Victron, F\xC3\xBChler, Gas"));
-  set(4, tr("Eigenes Netz, externes Netz, Passwort"));
+  set(4, tr("Eigenes Netz, externes Netz, Handy, Passwort"));
   snprintf(b, sizeof(b), "%.2f EUR/kWh", (double)last_.energyPricePerKwh);
   comma(b);
   set(5, b);
@@ -2606,7 +2629,9 @@ void KnausUi::closeModal() {
     if (urlaubStart_ && vacHome_[1]) lv_obj_set_parent(urlaubStart_, vacHome_[1]);
     if (urlaubState_ && vacHome_[2]) lv_obj_set_parent(urlaubState_, vacHome_[2]);
     vacOpen_ = false;
+    vacKwh_ = vacWater_ = vacGas_ = nullptr;
   }
+  if (phoneOpen_) phoneble::closePairing();   // das Kopplungsfenster gilt nur, solange der Dialog offen ist
   lv_obj_delete(modal_);
   modal_ = nullptr; bleList_ = nullptr; bleStatus_ = nullptr; bleScanning_ = false;
   // Status-Center-Zeiger invalidieren (Kinder wurden mit modal_ geloescht).
@@ -2631,6 +2656,7 @@ void KnausUi::closeModal() {
   climBox_ = climDispName_ = climDisp_ = climBoxRh_ = climDispRh_ = nullptr;
   climPressName_ = climWetter_ = climWetterInfo_ = hoeheTA_ = nullptr;
   innenOpen_ = false; innenSw_ = innenStatus_ = innenNow_ = nullptr;
+  phoneOpen_ = false; phoneCode_ = phoneRest_ = phoneInfo_ = nullptr;
   innenVarBtn_[0] = innenVarBtn_[1] = nullptr;
   // Fahrzeugmasse-Dialog-Zeiger invalidieren (lvlDimLbl_ liegt auf der Seite, bleibt).
   lvlWidthTA_ = nullptr; lvlLenTA_ = nullptr;
@@ -2929,7 +2955,14 @@ void KnausUi::openPeripheralVerify(const char* mac) {
   // etwas bestaetigen koennen, das man gar nicht gesehen hat.
   periphAcceptBtn_ = mkAction(panel, "\xC3\x9C" "bernehmen", 24, 292, 300, 52, nullptr, onPeriphAccept, this);
   lv_obj_add_state(periphAcceptBtn_, LV_STATE_DISABLED);
-  mkAction(panel, "Andere w\xC3\xA4hlen", 344, 292, 300, 52, nullptr, onPeriphReject, this);
+  if (bms) {   // vier Knoepfe: Bericht und Passwort helfen, wenn das BMS nicht antwortet
+    lv_obj_set_width(periphAcceptBtn_, 150);
+    mkAction(panel, "Andere w\xC3\xA4hlen", 184, 292, 150, 52, nullptr, onPeriphReject, this);
+    mkAction(panel, "Bericht", 344, 292, 150, 52, nullptr, onBmsReport, this);
+    mkAction(panel, "Passwort", 504, 292, 150, 52, nullptr, onBmsPassword, this);
+  } else {
+    mkAction(panel, "Andere w\xC3\xA4hlen", 344, 292, 300, 52, nullptr, onPeriphReject, this);
+  }
   periphVerify_ = true;
   periphOpen_ = false;
   periphVerifyAt_ = millis();
@@ -2951,16 +2984,30 @@ void KnausUi::pollPeripheralVerify() {
                (double)last_.batteryV, (double)last_.batterySoc, (unsigned)last_.cellCount,
                (double)last_.batteryRemainAh, (double)last_.batteryFullAh,
                (unsigned)last_.batteryCycles, (double)last_.batteryTemp);
-    else
+    else if (std::isfinite(last_.solarPvV))
       snprintf(text, sizeof(text), tr("%.0f W   PV %.1f V   Batterie %.2f V"),
                (double)last_.solarW, (double)last_.solarPvV, (double)last_.solarBattV);
+    else   // per Bluetooth meldet der Solarregler keine Panelspannung: nicht "nan" anzeigen
+      snprintf(text, sizeof(text), tr("%.0f W   %.1f A   Batterie %.2f V"),
+               (double)last_.solarW, (double)last_.solarA, (double)last_.solarBattV);
     lv_obj_remove_state(periphAcceptBtn_, LV_STATE_DISABLED);
-  } else if (millis() - periphVerifyAt_ < 20000) {
-    snprintf(text, sizeof(text), tr("Verbinde ... (%lu s)"), (unsigned long)((millis() - periphVerifyAt_) / 1000));
   } else {
-    // Nach 20 s ohne Daten ist es sehr wahrscheinlich das falsche Geraet -
-    // etwa eine Steckdose, die nur einen Namen bewirbt.
-    snprintf(text, sizeof(text), "Keine Daten. Vermutlich das falsche Ger\xC3\xA4t\noder es ist nicht in Reichweite.");
+    // Warum keine Daten kommen, meldet der Sensor als Code (aelterer Sensor: kein Code).
+    const uint8_t code = bms ? last_.bmsDiag : (periphRole_ == BLE_DEV_VICTRON ? last_.solarDiag : 0);
+    const char* grund = peripheralDiagText(periphRole_, code);
+    if (millis() - periphVerifyAt_ < 20000) {
+      const unsigned long s = (unsigned long)((millis() - periphVerifyAt_) / 1000);
+      char kopf[48];
+      snprintf(kopf, sizeof(kopf), tr("Verbinde ... (%lu s)"), s);
+      if (grund && s >= 6) snprintf(text, sizeof(text), "%s\n%s", kopf, tr(grund));
+      else snprintf(text, sizeof(text), "%s", kopf);
+    } else if (grund) {
+      snprintf(text, sizeof(text), "%s\n%s", tr("Keine Daten."), tr(grund));
+    } else {
+      // Nach 20 s ohne Daten und ohne Grund ist es sehr wahrscheinlich das falsche Geraet -
+      // etwa eine Steckdose, die nur einen Namen bewirbt.
+      snprintf(text, sizeof(text), "%s", tr("Keine Daten. Vermutlich das falsche Ger\xC3\xA4t\noder es ist nicht in Reichweite."));
+    }
   }
   lv_label_set_text(periphVerifyLbl_, text);
 }
@@ -2969,6 +3016,70 @@ void KnausUi::onPeriphAccept(lv_event_t* e) {
   auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
   showToast("Zuordnung gespeichert");
   if (self) { self->periphVerify_ = false; self->closeModal(); }
+}
+
+void KnausUi::onBmsPassword(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  if (self) self->openBmsPasswordModal();
+}
+
+void KnausUi::openBmsPasswordModal() {
+  closeModal();
+  lv_obj_t* screen = lv_screen_active();
+  modal_ = mkModal(screen);
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 212, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "BMS-Passwort", 24, 14, TXT, &uiFont20);
+  mkAction(p, "X", 880, 7, 48, 48, nullptr, onCloseModal, this);
+  mkLabel(p, "Genau 6 Zeichen. Leer lassen = Werkspasswort 123123.", 24, 62, MUTED, &uiFont14);
+  wifiTA_ = lv_textarea_create(p);   // dieselbe Eingabe wie beim WLAN-Passwort, hier sichtbar
+  lv_textarea_set_one_line(wifiTA_, true);
+  lv_textarea_set_max_length(wifiTA_, 6);
+  lv_obj_set_pos(wifiTA_, 24, 86); lv_obj_set_size(wifiTA_, 640, 54);
+  lv_obj_set_style_text_font(wifiTA_, &uiFont20, 0);
+  mkAction(p, "Speichern", 700, 86, 200, 54, nullptr, onBmsPasswordSave, this);
+  kb_ = lv_keyboard_create(modal_);
+  lv_keyboard_set_mode(kb_, LV_KEYBOARD_MODE_TEXT_LOWER);
+  lv_obj_set_size(kb_, 944, 348); lv_obj_align(kb_, LV_ALIGN_BOTTOM_MID, 0, -8);
+  lv_keyboard_set_textarea(kb_, wifiTA_);
+}
+
+void KnausUi::onBmsPasswordSave(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  if (!self) return;
+  const char* pw = self->wifiTA_ ? lv_textarea_get_text(self->wifiTA_) : "";
+  const size_t n = pw ? strlen(pw) : 0;
+  if (n != 0 && n != 6) { showToast("Bitte genau 6 Zeichen eingeben"); return; }
+  const bool ok = deviceSetBmsPassword(pw ? pw : "");
+  showToast(ok ? "Passwort gesendet, das BMS wird neu angemeldet" : "Senden fehlgeschlagen");
+  self->closeModal();
+}
+
+void KnausUi::onBmsReport(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  if (self) self->openBmsReportModal();
+}
+
+void KnausUi::openBmsReportModal() {
+  closeModal();
+  lv_obj_t* screen = lv_screen_active();
+  modal_ = mkModal(screen);
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  lv_obj_t* p = mkBox(modal_, 24, 12, 976, 520, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "BMS-Bericht", 24, 14, TXT, &uiFont20);
+  mkAction(p, "X", 912, 7, 48, 48, nullptr, onCloseModal, this);
+  char text[520];
+  if (deviceBmsReport(text, sizeof(text)) == 0)
+    snprintf(text, sizeof(text), "%s", tr("Noch kein Bericht. Er entsteht, wenn das BMS etwa 20 Sekunden lang nicht antwortet."));
+  lv_obj_t* l = mkLabel(p, text, 24, 66, CYAN, &uiFont16);
+  lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_set_width(l, 920);
 }
 
 void KnausUi::onPeriphReject(lv_event_t* e) {
@@ -3093,6 +3204,29 @@ void KnausUi::applyAutoDim() {
   const bool wechsel = (active != autoDimActive_);
   autoDimActive_ = active;
   if (wechsel || dimErzwingen_) { dimErzwingen_ = false; applyDim(); }
+}
+
+// Weboberflaeche oder Handy haben Helligkeit oder Abdunkeln geaendert: Regler und Werte neu laden.
+void KnausUi::reloadDimFromDevice() {
+  brightnessPct_ = deviceLoadBrightness();
+  autoDimOn_ = deviceLoadAutoDimOn();
+  dimStartMin_ = deviceLoadAutoDimStart();
+  dimEndMin_ = deviceLoadAutoDimEnd();
+  dimNightPct_ = deviceLoadAutoDimNightPct();
+  dimSun_ = deviceLoadDimSun();
+  dimOrt_ = deviceLoadDimOrt(); if (dimOrt_ < 0 || dimOrt_ >= sonnenstand::kOrtAnzahl) dimOrt_ = 1;
+  dimOff_ = deviceLoadDimOffset(); if (dimOff_ < 0) dimOff_ = 0; if (dimOff_ > 60) dimOff_ = 60;
+  dimOff_ = (dimOff_ / 15) * 15;
+  if (brightnessSlider_) lv_slider_set_value(brightnessSlider_, brightnessPct_, LV_ANIM_OFF);
+  if (autoDimSwitch_) setSwitchState(autoDimSwitch_, autoDimOn_);
+  if (dimStartDrop_) lv_dropdown_set_selected(dimStartDrop_, dimStartMin_ / 30);
+  if (dimEndDrop_) lv_dropdown_set_selected(dimEndDrop_, dimEndMin_ / 30);
+  if (dimNightDrop_) lv_dropdown_set_selected(dimNightDrop_, (dimNightPct_ / 10) - 1);
+  if (dimOrtDrop_) lv_dropdown_set_selected(dimOrtDrop_, dimOrt_);
+  if (dimOffDrop_) lv_dropdown_set_selected(dimOffDrop_, dimOff_ / 15);
+  showDimMode();
+  dimErzwingen_ = true;
+  applyAutoDim();
 }
 
 void KnausUi::onToggleAutoDim(lv_event_t* e) {
@@ -4809,6 +4943,61 @@ void KnausUi::onSecurityClear(lv_event_t* e) {
   s->closeModal();
 }
 
+void KnausUi::onPhoneOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openPhoneModal(); }
+void KnausUi::onPhoneNewCode(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  phoneble::openPairing();
+  s->refreshPhoneModal();
+}
+void KnausUi::onPhoneForget(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  phoneble::forgetAll();
+  s->refreshPhoneModal();
+}
+
+void KnausUi::openPhoneModal() {
+  closeModal();
+  bleList_ = nullptr; bleScanning_ = false; wifiScanning_ = false;
+  lv_obj_t* screen = lv_screen_active();
+  modal_ = mkModal(screen);
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  lv_obj_t* p = mkBox(modal_, 40, 16, 944, 336, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Handy koppeln", 24, 14, TXT, &uiFont20);
+  mkAction(p, "X", 880, 7, 48, 48, nullptr, onCloseModal, this);
+  mkLabel(p, "In der App \"Koppeln\" w\xC3\xA4hlen und diesen Code eingeben:", 24, 62, MUTED, &uiFont16);
+  phoneCode_ = mkLabel(p, "--- ---", 24, 100, CYAN, &lv_font_montserrat_48);
+  phoneRest_ = mkLabel(p, "", 24, 166, MUTED, &uiFont16);
+  phoneInfo_ = mkLabel(p, "", 24, 198, TXT, &uiFont16);
+  mkAction(p, "Neuer Code", 24, 250, 220, 56, nullptr, onPhoneNewCode, this);
+  mkAction(p, "Alle entfernen", 260, 250, 240, 56, nullptr, onPhoneForget, this);
+  mkLabel(p, "Jedes Handy braucht diesen Code nur einmal. Danach verbindet es sich allein.", 24, 312, MUTED, &uiFont14);
+  phoneble::openPairing();
+  phoneOpen_ = true;
+  refreshPhoneModal();
+}
+
+void KnausUi::refreshPhoneModal() {
+  if (!phoneOpen_ || !phoneCode_) return;
+  char b[96];
+  if (phoneble::pairingOpen()) {
+    const uint32_t c = phoneble::pairingCode();
+    snprintf(b, sizeof(b), "%03u %03u", (unsigned)(c / 1000), (unsigned)(c % 1000));
+    lv_label_set_text(phoneCode_, b);
+    lv_obj_set_style_text_color(phoneCode_, lv_color_hex(CYAN), 0);
+    snprintf(b, sizeof(b), tr("Code noch %u s g\xC3\xBCltig"), (unsigned)phoneble::pairingSecondsLeft());
+  } else {
+    lv_label_set_text(phoneCode_, "--- ---");
+    lv_obj_set_style_text_color(phoneCode_, lv_color_hex(MUTED), 0);
+    snprintf(b, sizeof(b), "%s", tr("Kopplung geschlossen. \"Neuer Code\" starten."));
+  }
+  lv_label_set_text(phoneRest_, b);
+  snprintf(b, sizeof(b), tr("Gekoppelte Handys: %d, verbunden: %d"), phoneble::phoneCount(), phoneble::connectedCount());
+  lv_label_set_text(phoneInfo_, b);
+}
+
 void KnausUi::openSecurityModal() {
   closeModal();
   bleList_ = nullptr; bleScanning_ = false; wifiScanning_ = false;
@@ -5251,6 +5440,7 @@ void KnausUi::update(const Telemetry& t) {
   // Dialog aus dem Wizard geoeffnet wurde -> vor dem Wizard-Early-Return).
   if (modal_ && climateOpen_) refreshClimateModal(t);   // Wohnklima-Uebersicht live
   if (modal_ && innenOpen_) refreshInnenModal(t);        // Innen am Display live
+  if (modal_ && phoneOpen_) refreshPhoneModal();         // Code und Restzeit
   if (modal_ && waterCalOpen_)
     wCalFmt(wCalMeasLbl_, "", (t.sensorOnline && !isnan(t.waterDistanceMm)) ? t.waterDistanceMm : NAN);
   // Waehrend der Wizard laeuft nur die Live-Status-Schritte auffrischen; die
@@ -5272,6 +5462,7 @@ void KnausUi::update(const Telemetry& t) {
              tr(days[tmv.tm_wday]), tmv.tm_mday, tr(months[tmv.tm_mon]), tmv.tm_year + 1900);
     textWennAnders(date_, b);
   }
+  if (deviceDimGeneration() != dimGen_) { dimGen_ = deviceDimGeneration(); reloadDimFromDevice(); }
   // Automatisch abdunkeln: Zeitfenster ~alle 15 s pruefen (billig, dimmt nur bei
   // Wechsel). Braucht eine gueltige NTP-/Handy-Uhr.
   if (autoDimOn_ && (lastAutoDimMs_ == 0 || millis() - lastAutoDimMs_ > 15000)) {
@@ -5548,6 +5739,18 @@ void KnausUi::update(const Telemetry& t) {
   // Solar
   setNum2(solW_, eSolW_, "%.0f W", gate(Module::Victron, t.solarW), "-- W");
   setNum2(solA_, eSolA_, "%.1f A", gate(Module::Victron, t.solarA), "-- A");
+  if (eSolPhase_) {   // Ladephase: Bulk/Absorption/Float ..., Fehler rot; ohne Verbindung "--"
+    const bool vic = std::isfinite(gate(Module::Victron, 1.0F));
+    uint32_t col = MUTED;
+    if (vic) switch (solarphase::ton(t.solarState)) {
+      case solarphase::Ton::Laedt: col = AMBER; break;
+      case solarphase::Ton::Fertig: col = GREEN; break;
+      case solarphase::Ton::Fehler: col = REDC; break;
+      default: col = TXT; break;
+    }
+    textWennAnders(eSolPhase_, vic ? tr(solarphase::ui(t.solarState)) : "--");
+    lv_obj_set_style_text_color(eSolPhase_, lv_color_hex(col), 0);
+  }
 
   // Landstrom
   setNum2(shoreW_, eShoreW_, "%.0f W", gate(Module::Shore, t.shoreW), "-- W");
@@ -5604,6 +5807,18 @@ void KnausUi::update(const Telemetry& t) {
     const char* old = lv_label_get_text(urlaubState_);
     if (!old || strcmp(old, d) != 0) lv_label_set_text(urlaubState_, d);
   }
+  if (vacOpen_) {   // Verbrauch seit Reisebeginn im Dialog
+    char b[32];
+    if (vacKwh_) { snprintf(b, sizeof(b), "%.1f kWh", (double)t.shoreKwhTrip); comma(b); textWennAnders(vacKwh_, b); }
+    if (vacWater_) {
+      if (t.tripWaterKnown) { snprintf(b, sizeof(b), "%.0f L", (double)t.tripWaterL); comma(b); } else snprintf(b, sizeof(b), "--");
+      textWennAnders(vacWater_, b);
+    }
+    if (vacGas_) {
+      if (t.tripGasKnown) { snprintf(b, sizeof(b), "%.1f kg", (double)t.tripGasKg); comma(b); } else snprintf(b, sizeof(b), "--");
+      textWennAnders(vacGas_, b);
+    }
+  }
 }
 
 void KnausUi::onHistTab(lv_event_t* e) {
@@ -5620,9 +5835,9 @@ void KnausUi::onHistPeriod(lv_event_t* e) {
 
 // Chart und Kennzahlen verwenden dasselbe Zeitfenster. Luecken bleiben leer.
 void KnausUi::showHistory(int tab) {
-  if (tab < 0 || tab > 4 || !histChart_ || !histSeries_ || !histSeries2_) return;
+  if (tab < 0 || tab > 5 || !histChart_ || !histSeries_ || !histSeries2_) return;
   histActive_ = tab;
-  for (int k = 0; k < 5; ++k)
+  for (int k = 0; k < 6; ++k)
     if (histTab_[k]) lv_obj_set_style_bg_color(histTab_[k], lv_color_hex(k == tab ? SELECTED : (g_neuerLook ? WELL : PANEL2)), 0);
   for (int k = 0; k < 2; ++k)
     if (histPeriodBtn_[k]) lv_obj_set_style_bg_color(histPeriodBtn_[k], lv_color_hex(histPeriod_ == (k ? 7 : 1) ? SELECTED : (g_neuerLook ? WELL : PANEL2)), 0);
@@ -5645,6 +5860,10 @@ void KnausUi::showHistory(int tab) {
     lv_label_set_text(histAgg_[5], b);
     if (ok) { snprintf(b, sizeof(b), "%+.0f L", (double)h.waterDelta); comma(b); } else snprintf(b, sizeof(b), "--");
     lv_label_set_text(histAgg_[6], b);
+    if (ok && isfinite(h.pressureMin) && isfinite(h.pressureMax)) snprintf(b, sizeof(b), "%.0f / %.0f hPa", (double)h.pressureMin, (double)h.pressureMax);
+    else snprintf(b, sizeof(b), "--");
+    lv_label_set_text(histAgg_[7], b);
+    if (histPressLbl_) lv_label_set_text(histPressLbl_, ok && h.pressureSeaLevel ? tr("Luftdruck min/max (Meeresh\xC3\xB6he)") : tr("Luftdruck min/max"));
   }
 
   const float* src = nullptr;
@@ -5655,6 +5874,7 @@ void KnausUi::showHistory(int tab) {
     case 2: src = ok ? h.solar : nullptr; col = AMBER; break;
     case 3: src = ok ? h.shore : nullptr; col = GREEN; break;
     case 4: src = ok ? h.battery : nullptr; col = GREEN; break;
+    case 5: src = ok ? h.pressure : nullptr; col = CYAN;  break;
     default: src = ok ? h.inside : nullptr; secondary = ok ? h.awning : nullptr; col = AMBER; break;
   }
   lv_chart_set_series_color(histChart_, histSeries_, lv_color_hex(col));
@@ -5670,7 +5890,7 @@ void KnausUi::showHistory(int tab) {
     // Wird noch im Hintergrund gerechnet (nach dem Start oder beim ersten Aufruf), steht
     // das da, statt "keine Daten"; update() zeichnet neu, sobald das Ergebnis fertig ist.
     if (histEmptyLbl_) lv_label_set_text(histEmptyLbl_, deviceHistoryLoading() ? "Verlauf wird geladen ..."
-        : tab == 4 ? "Noch keine Batteriedaten im Protokoll" : "Noch keine Verlaufsdaten im Zeitraum");
+        : tab == 4 ? "Noch keine Batteriedaten im Protokoll" : tab == 5 ? "Noch keine Luftdruckdaten im Protokoll" : "Noch keine Verlaufsdaten im Zeitraum");
     if (histEmptyLbl_) lv_obj_remove_flag(histEmptyLbl_, LV_OBJ_FLAG_HIDDEN);
     lv_chart_set_point_count(histChart_, 1);
     lv_chart_set_axis_range(histChart_, LV_CHART_AXIS_PRIMARY_Y, 0, 1);
@@ -5681,6 +5901,8 @@ void KnausUi::showHistory(int tab) {
   }
   if (histEmptyLbl_) lv_obj_add_flag(histEmptyLbl_, LV_OBJ_FLAG_HIDDEN);
   const int n = h.count;
+  const float skala = tab == 5 ? 10.0F : 1.0F;   // Druck in 0,1 hPa: eine Stunde bewegt ihn nur um Bruchteile
+  mn *= skala; mx *= skala;
   int32_t lo = (int32_t)floorf(mn), hi = (int32_t)ceilf(mx);
   if (hi <= lo) hi = lo + 1;
   int32_t pad = (hi - lo) / 8; if (pad < 1) pad = 1;
@@ -5688,8 +5910,8 @@ void KnausUi::showHistory(int tab) {
   lv_chart_set_point_count(histChart_, n);
   lv_chart_set_axis_range(histChart_, LV_CHART_AXIS_PRIMARY_Y, lo, hi);
   for (int i = 0; i < n; ++i) {
-    lv_chart_set_series_value_by_id(histChart_, histSeries_, i, isfinite(src[i]) ? (int32_t)lroundf(src[i]) : LV_CHART_POINT_NONE);
-    lv_chart_set_series_value_by_id(histChart_, histSeries2_, i, secondary && isfinite(secondary[i]) ? (int32_t)lroundf(secondary[i]) : LV_CHART_POINT_NONE);
+    lv_chart_set_series_value_by_id(histChart_, histSeries_, i, isfinite(src[i]) ? (int32_t)lroundf(src[i] * skala) : LV_CHART_POINT_NONE);
+    lv_chart_set_series_value_by_id(histChart_, histSeries2_, i, secondary && isfinite(secondary[i]) ? (int32_t)lroundf(secondary[i] * skala) : LV_CHART_POINT_NONE);
   }
   lv_chart_refresh(histChart_);
 }
@@ -5901,7 +6123,7 @@ void KnausUi::wizShowStep(int step) {
   setBarPct(wizProgress_, wizBarW_, (step - 1) * 100.0f / (kWizSteps - 1));
 
   // Footer: Zurueck ab Schritt 2, Skip nur bei optionalen Schritten, Next-Text.
-  const bool skippable = (step == 3 || (step >= 5 && step <= 10));
+  const bool skippable = (step == 3 || (step >= 5 && step <= 10) || step == 12);
   if (step <= 1) lv_obj_add_flag(wizBack_, LV_OBJ_FLAG_HIDDEN); else lv_obj_remove_flag(wizBack_, LV_OBJ_FLAG_HIDDEN);
   if (skippable) lv_obj_remove_flag(wizSkip_, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(wizSkip_, LV_OBJ_FLAG_HIDDEN);
   lv_obj_t* nlbl = lv_obj_get_child(wizNext_, 0);
@@ -6079,7 +6301,16 @@ void KnausUi::wizShowStep(int step) {
       lv_keyboard_set_textarea(kb, wizPriceTA_);
       break;
     }
-    case 12:  // Abschluss / Zusammenfassung
+    case 12: {  // Handy-App ueber Bluetooth koppeln
+      lv_label_set_text(wizTitle_, "Handy-App");
+      mkLabel(b, "Mit der Handy-App brauchst du kein WLAN: Sie verbindet sich per Bluetooth.", 28, 24, TXT, &uiFont18);
+      mkLabel(b, "Koppeln geht jetzt oder sp\xC3\xA4ter unter Einstellungen > WLAN und Handy.", 28, 56, MUTED, &uiFont14);
+      wizLive_ = mkLabel(b, "...", 28, 100, TXT, &uiFont16);
+      mkAction(b, "Handy koppeln", 28, 150, 320, 56, nullptr, onPhoneOpen, this);
+      mkLabel(b, "\"\xC3\x9C" "berspringen\" ist m\xC3\xB6glich.", 28, 220, MUTED, &uiFont14);
+      break;
+    }
+    case 13:  // Abschluss / Zusammenfassung
       lv_label_set_text(wizTitle_, "Abschluss");
       mkLabel(b, "\xC3\x9C" "bersicht der aktiven Komponenten:", 28, 20, TXT, &uiFont18);
       wizLive_ = mkLabel(b, "...", 28, 58, TXT, &uiFont16);
@@ -6196,7 +6427,7 @@ void KnausUi::wizRefreshLive() {
       snprintf(t, sizeof(t), tr("BMS verbunden\n%.2f V  |  %.0f %% SoC  |  %d Zellen"),
                (double)last_.batteryV, (double)last_.batterySoc, (int)last_.cellCount);
     else
-      snprintf(t, sizeof(t), tr("BMS: %s\n(%s)"), modStateName(m.state), m.message);
+      snprintf(t, sizeof(t), tr("BMS: %s\n(%s)"), modStateName(m.state), tr(m.message));
     comma(t);
   } else if (wizStep_ == 7) {  // Victron
     const ModuleStatus& m = r.modules[(int)Module::Victron];
@@ -6204,7 +6435,7 @@ void KnausUi::wizRefreshLive() {
       snprintf(t, sizeof(t), tr("Victron verbunden\n%.0f W Solar  |  %.1f V Batterie"),
                (double)last_.solarW, (double)last_.solarBattV);
     else
-      snprintf(t, sizeof(t), tr("Victron: %s\n(%s)"), modStateName(m.state), m.message);
+      snprintf(t, sizeof(t), tr("Victron: %s\n(%s)"), modStateName(m.state), tr(m.message));
     comma(t);
   } else if (wizStep_ == 9) {  // Wasserwaage
     const ModuleStatus& m = r.modules[(int)Module::Level];
@@ -6222,7 +6453,12 @@ void KnausUi::wizRefreshLive() {
     snprintf(t, sizeof(t), tr("F\xC3\xBChler gefunden: %d\n%s: %s\n%s: %s"), (int)n,
              tr("Au\xC3\x9F" "en"), aussen ? tr("zugeordnet") : tr("nicht zugeordnet"),
              deviceAwningLabel() ? tr("Vorzelt") : tr("Innen 2"), vorzelt ? tr("zugeordnet") : tr("nicht zugeordnet"));
-  } else if (wizStep_ == 12) {  // Zusammenfassung
+  } else if (wizStep_ == 12) {  // Handy-App
+    const int n = phoneble::phoneCount();
+    if (n > 0) snprintf(t, sizeof(t), tr("Gekoppelte Handys: %d"), n);
+    else snprintf(t, sizeof(t), "%s", tr("Noch kein Handy gekoppelt."));
+    lv_obj_set_style_text_color(wizLive_, lv_color_hex(n > 0 ? GREEN : AMBER), 0);
+  } else if (wizStep_ == 13) {  // Zusammenfassung
     int n = 0;
     n += snprintf(t + n, sizeof(t) - n, tr("Gesamtstatus: %s\n"), severityName(r.overall));
     for (int i = 0; i < 9 && n < (int)sizeof(t) - 40; ++i) {

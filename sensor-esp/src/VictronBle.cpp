@@ -1,4 +1,6 @@
 #include "VictronBle.h"
+#include "BleLink.h"
+#include "VictronRecord.h"
 
 #include <mbedtls/aes.h>
 #include <string>
@@ -18,7 +20,8 @@ void VictronBle::begin() {
   if (!keyText_.length()) keyText_ = VICTRON_BLE_KEY;
   if (!address_.length()) address_ = VICTRON_BLE_ADDRESS;
   keyValid_ = parseKey(keyText_.c_str());
-  status.fail(keyValid_ ? "waiting for Victron BLE advertisement" : "Victron BLE key missing");
+  status.fail(keyValid_ ? "waiting for Victron BLE advertisement" : "Victron BLE key missing",
+              keyValid_ ? SOLAR_DIAG_NOT_SEEN : SOLAR_DIAG_KEY_MISSING);
 }
 
 void VictronBle::snapshot(SolarData& data, SensorStatus& st) const {
@@ -29,7 +32,13 @@ void VictronBle::snapshot(SolarData& data, SensorStatus& st) const {
 }
 
 void VictronBle::tick() {
-  if (status.updatedAt && status.ageMs() > config::solar::OFFLINE_MS) status.fail("Victron BLE timeout");
+  if (status.updatedAt && status.ageMs() > config::solar::BLE_OFFLINE_MS) status.fail("Victron BLE timeout", SOLAR_DIAG_TIMEOUT);
+  if (address_.length() && millis() - lastLogAt_ >= 20000) {   // fuer die Fehlersuche per USB
+    lastLogAt_ = millis();
+    Serial.printf("Victron BLE: %lu Pakete gehoert, %lu gueltig, letztes vor %lu s, RSSI %d, Status: %s\n",
+                  (unsigned long)heard_, (unsigned long)valid_,
+                  heard_ ? (unsigned long)((millis() - lastHeardAt_) / 1000) : 0UL, lastRssi_, status.error);
+  }
 }
 
 bool VictronBle::parseKey(const char* hex) {
@@ -51,7 +60,8 @@ bool VictronBle::parseKey(const char* hex) {
 bool VictronBle::setKey(const String& hex) {
   keyText_ = hex;
   keyValid_ = parseKey(keyText_.c_str());
-  status.fail(keyValid_ ? "waiting for Victron BLE advertisement" : "Victron BLE key invalid");
+  status.fail(keyValid_ ? "waiting for Victron BLE advertisement" : "Victron BLE key invalid",
+              keyValid_ ? SOLAR_DIAG_NOT_SEEN : SOLAR_DIAG_KEY_INVALID);
   return keyValid_;
 }
 
@@ -84,14 +94,22 @@ void VictronBle::onAdvertisement(NimBLEAdvertisedDevice* device) {
   const String address = device->getAddress().toString().c_str();
   if (!configuredAddress.length() || !address.equalsIgnoreCase(configuredAddress)) return;
 
+  ++heard_; lastHeardAt_ = millis(); lastRssi_ = device->getRSSI();
   const std::string manufacturer = device->getManufacturerData();
   const uint8_t* bytes = reinterpret_cast<const uint8_t*>(manufacturer.data());
   size_t length = manufacturer.size();
   // NimBLE normally includes Victron's Bluetooth company identifier 0x02E1.
   if (length >= 2 && bytes[0] == 0xE1 && bytes[1] == 0x02) { bytes += 2; length -= 2; }
-  if (length < 20 || bytes[0] != 0x10 || bytes[3] != 0xA0 || bytes[4] != 0x01) return;
-  if (!keyValid_) { status.fail("Victron found; Instant Readout key missing"); return; }
-  if (bytes[7] != key_[0]) { status.fail("Victron BLE key does not match"); return; }
+  // Ein fehlerhafter oder fremder Datensatz darf ein Geraet, das gerade noch gueltige Werte lieferte, nicht sofort
+  // "offline" setzen (das Display blendete sonst die Solarwerte aus). Nur der Zeitablauf in tick() tut das.
+  auto weicherFehler = [this](const char* text, uint8_t code) { if (!status.online) status.fail(text, code); };
+  if (!victronIsSolarRecord(bytes, length)) {
+    // Adresse stimmt, aber kein Solarregler-Datensatz: Victron mischt verschiedene Rundrufe.
+    weicherFehler("Victron found; record is not a solar charger", SOLAR_DIAG_UNSUPPORTED);
+    return;
+  }
+  if (!keyValid_) { weicherFehler("Victron found; Instant Readout key missing", SOLAR_DIAG_KEY_MISSING); return; }
+  if (bytes[7] != key_[0]) { weicherFehler("Victron BLE key does not match", SOLAR_DIAG_KEY_MISMATCH); return; }
   decryptSolar(bytes + 4, length - 4);
 }
 
@@ -112,13 +130,13 @@ bool VictronBle::decryptSolar(const uint8_t* record, size_t length) {
     ? mbedtls_aes_crypt_ctr(&aes, encryptedLength, &offset, nonceCounter, streamBlock, record + 4, clear)
     : keyResult;
   mbedtls_aes_free(&aes);
-  if (cryptResult != 0 || encryptedLength < 10) { status.fail("Victron BLE decrypt failed"); return false; }
+  if (cryptResult != 0 || encryptedLength < 10) { if (!status.online) status.fail("Victron BLE decrypt failed", SOLAR_DIAG_DECRYPT_FAILED); return false; }
 
   const uint16_t voltageRaw = le16(clear + 2);
   const int16_t currentRaw = signedLe16(clear + 4);
   const uint16_t powerRaw = le16(clear + 8);
   if (voltageRaw == 0x7FFF || currentRaw == 0x7FFF || powerRaw == 0xFFFF) {
-    status.fail("Victron BLE values unavailable");
+    if (!status.online) status.fail("Victron BLE values unavailable", SOLAR_DIAG_NO_VALUES);
     return false;
   }
   portENTER_CRITICAL(&mux_);
@@ -128,6 +146,7 @@ bool VictronBle::decryptSolar(const uint8_t* record, size_t length) {
   data_.power = static_cast<float>(powerRaw);
   data_.pvVoltage = NAN;  // Not part of the Solar Charger Instant Readout record.
   status.success();
+  ++valid_;
   portEXIT_CRITICAL(&mux_);
   return true;
 }

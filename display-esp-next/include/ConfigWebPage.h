@@ -269,6 +269,8 @@ input[type=text],input[type=password],input[type=number],select{border-radius:14
   <div class="kv"><span>Enddatum</span><b class="val" id="tripStop">--</b></div>
   <div class="kv"><span>Landstrom seit Start</span><b class="val" id="tripKwh">-- kWh</b></div>
   <div class="kv"><span>Kosten seit Start</span><b class="val" id="tripCost">-- EUR</b></div>
+  <div class="kv"><span>Wasser seit Start</span><b class="val" id="tripWater">-- L</b></div>
+  <div class="kv"><span>Gas seit Start</span><b class="val" id="tripGas">-- kg</b></div>
   <div class="row"><button class="btn cyan" onclick="startTrip()">Neuen Urlaub starten</button>
     <button class="btn" onclick="stopTrip()">Urlaub stoppen</button></div>
   <div id="tripMsg" class="msg" role="status"></div>
@@ -277,7 +279,7 @@ input[type=text],input[type=password],input[type=number],select{border-radius:14
 <details class="card" id="historyCard"><summary><i class="ico" style="--c:#32ade6;--b:rgba(50,173,230,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg></i><span>Verlauf</span></summary><div class="body">
   <p class="hint">Messwerte der SD-Karte. Leere Abschnitte bedeuten fehlende Messungen.</p>
   <div class="hist-tools"><button class="btn selected" id="histDay" onclick="histSetDays(1)">24 Stunden</button><button class="btn" id="histWeek" onclick="histSetDays(7)">7 Tage</button></div>
-  <div class="hist-tools"><button class="btn selected" data-hist="temperature" onclick="histSetSeries('temperature')">Temperatur</button><button class="btn" data-hist="water" onclick="histSetSeries('water')">Wasser</button><button class="btn" data-hist="solar" onclick="histSetSeries('solar')">Solar</button><button class="btn" data-hist="shore" onclick="histSetSeries('shore')">Landstrom</button><button class="btn" data-hist="battery" onclick="histSetSeries('battery')">Batterie</button></div>
+  <div class="hist-tools"><button class="btn selected" data-hist="temperature" onclick="histSetSeries('temperature')">Temperatur</button><button class="btn" data-hist="water" onclick="histSetSeries('water')">Wasser</button><button class="btn" data-hist="solar" onclick="histSetSeries('solar')">Solar</button><button class="btn" data-hist="shore" onclick="histSetSeries('shore')">Landstrom</button><button class="btn" data-hist="battery" onclick="histSetSeries('battery')">Batterie</button><button class="btn" data-hist="pressure" onclick="histSetSeries('pressure')">Luftdruck</button></div>
   <svg id="histPlot" class="hist-plot" viewBox="0 0 600 210" role="img" aria-label="Messwertverlauf"></svg>
   <div class="hist-legend" id="histLegend">—</div>
   <div class="kv"><span>Innen 1 min/max</span><b class="val" id="histIn">—</b></div>
@@ -286,6 +288,7 @@ input[type=text],input[type=password],input[type=number],select{border-radius:14
   <div class="kv"><span>Batterie min/max</span><b class="val" id="histBat">—</b></div>
   <div class="kv"><span>Solar / Landstrom</span><b class="val" id="histEnergy">—</b></div>
   <div class="kv"><span>Wasseränderung</span><b class="val" id="histWater">—</b></div>
+  <div class="kv"><span id="histPressLbl">Luftdruck min/max</span><b class="val" id="histPress">—</b></div>
   <div id="histMsg" class="msg" role="status"></div>
 </div></details>
 
@@ -303,9 +306,9 @@ input[type=text],input[type=password],input[type=number],select{border-radius:14
 
 <details class="card"><summary><i class="ico" style="--c:#8e9bb0;--b:rgba(142,155,176,.20)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></i><span>System</span></summary><div class="body">
   <button class="btn cyan" onclick="setTime()">Uhrzeit vom Handy &uuml;bernehmen</button><div id="timeMsg" class="msg"></div>
-  <p class="hint">Zuerst am Touchdisplay unter Setup &rarr; System das Funkupdate
-  f&uuml;r 15 Minuten freigeben. Dann signiertes Updatepaket (.scu) laden. Das Display
-  &uuml;bertr&auml;gt Sensor-Updates per BLE. W&auml;hrenddessen die Stromversorgung nicht trennen.</p>
+  <p class="hint">Zuerst am Touchdisplay unter Setup &rarr; Wartung das Funkupdate
+  f&uuml;r 15 Minuten freigeben. Dann das signierte Updatepaket (.scu) laden. Ein Sammelpaket aktualisiert erst den Sensor
+  und danach das Display. Das Display &uuml;bertr&auml;gt Sensor-Updates per BLE. W&auml;hrenddessen die Stromversorgung nicht trennen.</p>
   <input type="file" id="otaFile" accept=".scu">
   <button class="btn cyan" onclick="uploadOta()">Firmware aktualisieren</button>
   <div id="otaMsg" class="msg"></div>
@@ -439,6 +442,8 @@ function loadTel(){gj("/api/telemetry").then(function(t){
   $("tripStart").textContent=tripDate(trip.start_epoch);
   $("tripStop").textContent=trip.active===false?tripDate(trip.stop_epoch):"—";
   $("tripKwh").textContent=sh.energy_kwh_trip!=null?Number(sh.energy_kwh_trip).toFixed(2).replace(".",",")+" kWh":"-- kWh";
+  $("tripWater").textContent=trip.water_l!=null?Math.round(trip.water_l)+" L":"-- L";
+  $("tripGas").textContent=trip.gas_kg!=null?Number(trip.gas_kg).toFixed(1).replace(".",",")+" kg":"-- kg";
   $("tripCost").textContent=sh.energy_kwh_trip!=null?(Number(sh.energy_kwh_trip)*(+($("price").value||0.39))).toFixed(2).replace(".",",")+" EUR":"-- EUR";
   var b=t.battery||{};
   $("batSoc").textContent=(b.soc!=null?Math.round(b.soc)+" %":"--")+" / "+(b.voltage!=null?(Math.round(b.voltage*100)/100)+" V":"--");
@@ -512,23 +517,24 @@ var histDays=1,histSeries="temperature",histData=null;
 function histSetDays(days){histDays=days;$("histDay").classList.toggle("selected",days===1);$("histWeek").classList.toggle("selected",days===7);loadHistory()}
 function histSetSeries(series){histSeries=series;document.querySelectorAll("[data-hist]").forEach(function(b){b.classList.toggle("selected",b.dataset.hist===series)});renderHistory()}
 function histNum(v,d,u){return typeof v==="number"&&isFinite(v)?v.toFixed(d).replace(".",",")+u:"—"}
-function histRange(a,b,unit){return histNum(a,unit===" %"?0:1,unit)+" / "+histNum(b,unit===" %"?0:1,unit)}
+function histRange(a,b,unit){var n=unit===" %"||unit===" hPa"?0:1;return histNum(a,n,unit)+" / "+histNum(b,n,unit)}
 function histSvg(tag,attrs){var e=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.keys(attrs).forEach(function(k){e.setAttribute(k,attrs[k])});return e}
 var histRetry=null;
 function loadHistory(){gj("/api/history?days="+histDays).then(function(d){if(histRetry){clearTimeout(histRetry);histRetry=null}histData=d;if(d&&d.loading){histRetry=setTimeout(loadHistory,3000)}renderHistory()}).catch(function(){histData=null;renderHistory();msg("histMsg","Verlauf konnte nicht geladen werden.",false)})}
 function renderHistory(){var d=histData,svg=$("histPlot");clear(svg);
- if(!d||!d.available||!d.samples){$("histLegend").textContent="Noch keine Protokolldaten im gewählten Zeitraum";["histIn","histIn2","histOut","histBat","histEnergy","histWater"].forEach(function(id){$(id).textContent="—"});return}
+ if(!d||!d.available||!d.samples){$("histLegend").textContent="Noch keine Protokolldaten im gewählten Zeitraum";["histIn","histIn2","histOut","histBat","histEnergy","histWater","histPress"].forEach(function(id){$(id).textContent="—"});return}
  $("histIn").textContent=histRange(d.inside_min,d.inside_max," °C");$("histIn2").textContent=histRange(d.awning_min,d.awning_max," °C");
  $("histOut").textContent=histRange(d.outside_min,d.outside_max," °C");$("histBat").textContent=histRange(d.battery_min,d.battery_max," %");
  $("histEnergy").textContent=histNum(d.solar_kwh,2," kWh")+" / "+histNum(d.shore_kwh,2," kWh");$("histWater").textContent=histNum(d.water_delta,0," L");
+ $("histPress").textContent=histRange(d.pressure_min,d.pressure_max," hPa");$("histPressLbl").textContent=d.pressure_sealevel?"Luftdruck min/max (Meereshöhe)":"Luftdruck min/max";
  var keys=histSeries==="temperature"?["inside","awning"]:[histSeries],colors=["#ff9f0a","#0a84ff"],values=[];
  keys.forEach(function(k){(d[k]||[]).forEach(function(v){if(typeof v==="number"&&isFinite(v))values.push(v)})});
- if(!values.length){$("histLegend").textContent=histSeries==="battery"?"Noch keine Batteriedaten im Protokoll":"Keine Messwerte für diese Auswahl";return}
+ if(!values.length){$("histLegend").textContent=histSeries==="battery"?"Noch keine Batteriedaten im Protokoll":histSeries==="pressure"?"Noch keine Luftdruckdaten im Protokoll":"Keine Messwerte für diese Auswahl";return}
  var lo=Math.min.apply(null,values),hi=Math.max.apply(null,values);if(hi<=lo){lo-=1;hi+=1}else{var pad=(hi-lo)*.12;lo-=pad;hi+=pad}
  [0,1,2,3,4].forEach(function(i){svg.appendChild(histSvg("line",{x1:34,y1:16+i*44,x2:588,y2:16+i*44,stroke:"rgba(128,128,128,.28)"}))});
  keys.forEach(function(k,s){var a=d[k]||[],part=[];function flush(){if(part.length>1)svg.appendChild(histSvg("polyline",{points:part.join(" "),fill:"none",stroke:colors[s],"stroke-width":3,"stroke-linecap":"round","stroke-linejoin":"round"}));part=[]}
  a.forEach(function(v,i){if(typeof v!=="number"||!isFinite(v)){flush();return}part.push((34+i*554/Math.max(1,a.length-1)).toFixed(1)+","+(192-(v-lo)*176/(hi-lo)).toFixed(1))});flush()});
- $("histLegend").textContent=(histSeries==="temperature"?"Innen 1 (ocker) · Innen 2 (blau)":"Wertebereich: "+histNum(lo,1,"")+" bis "+histNum(hi,1,""))+" · "+(histDays===1?"24 Stunden":"7 Tage")+" · "+d.samples+" Messungen"}
+ $("histLegend").textContent=(histSeries==="temperature"?"Innen 1 (ocker) · Innen 2 (blau)":"Wertebereich: "+histNum(lo,histSeries==="pressure"?0:1,"")+" bis "+histNum(hi,histSeries==="pressure"?0:1,""))+" · "+(histDays===1?"24 Stunden":"7 Tage")+" · "+d.samples+" Messungen"}
 function saveLang(){send("/api/config/language",{value:+$("lang").value}).then(function(r){msg("dispMsg",r.ok?"Gespeichert":"Fehler",r.ok);if(r.ok)setTimeout(function(){location.reload()},2500)})}
 function saveAwnLbl(){send("/api/config/awning_label",{value:+$("awnLbl").value}).then(function(r){msg("dispMsg",r.ok?"Gespeichert":"Fehler",r.ok);if(r.ok)setTimeout(function(){location.reload()},2500)})}
 function saveBr(){send("/api/config/brightness",{value:+$("br").value}).then(function(r){msg("dispMsg",r.ok?"Helligkeit gesetzt":"Fehler",r.ok)})}

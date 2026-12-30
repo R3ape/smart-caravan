@@ -3,6 +3,7 @@
 #include <math.h>
 #include <string.h>
 #include "BleLink.h"   // BLE_ONLINE_* Bitpositionen
+#include "PeripheralDiag.h"   // Klartext zum Ursachencode von BMS und Victron
 #include "Config.h"    // SHELLY_HOST (Landstrom optional)
 
 namespace {
@@ -115,6 +116,13 @@ ModuleStatus evalSensorModule(Module id, LinkState link, bool bitOnline,
   return s;
 }
 
+// "nicht erreichbar" sagt wenig: nennt der Sensor einen Grund (BMS/Victron), steht er statt dessen da.
+void nennGrund(ModuleStatus& s, uint8_t rolle, uint8_t code) {
+  if (s.state != ModState::Offline || !s.message || strcmp(s.message, "nicht erreichbar") != 0) return;
+  const char* text = peripheralDiagText(rolle, code);
+  if (text) s.message = text;
+}
+
 }  // namespace
 
 const char* moduleName(Module m) {
@@ -209,9 +217,11 @@ SystemStatusReport computeSystemStatus(const Telemetry& t, uint16_t enabledMask,
         case Module::Level:
           s = evalSensorModule(id, r.link, online(t, BLE_ONLINE_BNO055), levelIssue(t), t.simulation); break;
         case Module::Bms:
-          s = evalSensorModule(id, r.link, online(t, BLE_ONLINE_BMS), bmsIssue(t), t.simulation); break;
+          s = evalSensorModule(id, r.link, online(t, BLE_ONLINE_BMS), bmsIssue(t), t.simulation);
+          nennGrund(s, BLE_DEV_BMS, t.bmsDiag); break;
         case Module::Victron:
-          s = evalSensorModule(id, r.link, online(t, BLE_ONLINE_VICTRON), solarIssue(t), t.simulation); break;
+          s = evalSensorModule(id, r.link, online(t, BLE_ONLINE_VICTRON), solarIssue(t), t.simulation);
+          nennGrund(s, BLE_DEV_VICTRON, t.solarDiag); break;
         case Module::Shore:
           // Landstrom laeuft ueber Shelly am Display (unabhaengig vom Sensor-Link).
           // Online = beim letzten Poll erreichbar (nicht anhand Leistung>0).

@@ -1,5 +1,5 @@
 // ERZEUGT von tools/make_i18n.py - nicht von Hand aendern.
-// Weboberflaeche: 347 Texte, 36 Bruchstuecke.
+// Weboberflaeche: 353 Texte, 36 Bruchstuecke.
 static const char* const kWebDict[][3] = {
   {"Modulstatus", "Module status", "Modulestatus"},
   {"Zeigt je Modul, ob die Werte stimmen. Bei \342\200\236Ung\303\274ltig\342\200\234 steht der Grund dabei, die Anzeigen zeigen dann \342\200\236--\342\200\234.", "Shows for each module whether its values are plausible. For \"Invalid\" the reason is listed, and the displays then show \"--\".", "Toont per module of de waarden kloppen. Bij \"Ongeldig\" staat de reden erbij, de schermen tonen dan \"--\"."},
@@ -182,7 +182,7 @@ static const char* const kWebDict[][3] = {
   {"Uhrzeit vom Handy \303\274bernehmen", "Take time from phone", "Tijd van telefoon overnemen"},
   {"Firmware aktualisieren", "Update firmware", "Firmware bijwerken"},
   {"Zugriffsschutz", "Access protection", "Toegangsbeveiliging"},
-  {"Zuerst am Touchdisplay unter Setup \342\206\222 System das Funkupdate f\303\274r 15 Minuten freigeben. Dann signiertes Updatepaket (.scu) laden. Das Display \303\274bertr\303\244gt Sensor-Updates per BLE. W\303\244hrenddessen die Stromversorgung nicht trennen.", "First allow the wireless update for 15 minutes on the touch display under Setup \342\206\222 System. Then load the signed update package (.scu). The display transfers sensor updates over BLE. Do not disconnect the power meanwhile.", "Geef eerst op het touchdisplay onder Setup \342\206\222 Systeem de draadloze update 15 minuten vrij. Laad dan het ondertekende updatepakket (.scu). Het display draagt sensorupdates over via BLE. Haal ondertussen de stroom er niet af."},
+  {"Zuerst am Touchdisplay unter Setup \342\206\222 Wartung das Funkupdate f\303\274r 15 Minuten freigeben. Dann das signierte Updatepaket (.scu) laden. Ein Sammelpaket aktualisiert erst den Sensor und danach das Display. Das Display \303\274bertr\303\244gt Sensor-Updates per BLE. W\303\244hrenddessen die Stromversorgung nicht trennen.", "First allow the wireless update for 15 minutes on the touch display under Setup \342\206\222 Maintenance. Then load the signed update package (.scu). A combined package updates the sensor first and the display afterwards. The display transfers sensor updates over BLE. Do not disconnect the power meanwhile.", "Geef eerst op het touchdisplay onder Setup \342\206\222 Onderhoud de draadloze update 15 minuten vrij. Laad dan het ondertekende updatepakket (.scu). Een gecombineerd pakket werkt eerst de sensor bij en daarna het display. Het display draagt sensorupdates over via BLE. Haal ondertussen de stroom er niet af."},
   {"gesetzt und ge\303\244ndert (Einstellungen \342\206\222 Sicherheit). Absichtlich nicht hier: so wandert es nie \303\274ber unverschl\303\274sseltes HTTP und l\303\244sst sich nicht aus der Ferne abschalten. Diese Seite ist ausserdem nur \303\274ber den Caravan-WLAN-Zugang erreichbar, nicht aus einem externen Netz. Die Wasserwaage-Seite bleibt immer ohne Anmeldung offen. Benutzername:", "set and changed (Settings \342\206\222 Security). Deliberately not here: that way it never travels over unencrypted HTTP and cannot be switched off remotely. This page is also only reachable via the caravan Wi-Fi access, not from an external network. The spirit level page always stays open without login. User name:", "ingesteld en gewijzigd (Instellingen \342\206\222 Beveiliging). Bewust niet hier: zo gaat het nooit over onversleuteld HTTP en kan het niet op afstand worden uitgezet. Deze pagina is bovendien alleen bereikbaar via de caravan-wifi, niet vanuit een extern netwerk. De waterpaspagina blijft altijd zonder aanmelding open. Gebruikersnaam:"},
   {"\302\267 Au\303\237en:", "\302\267 Outside:", "\302\267 Buiten:"},
   {"Das Passwort wird", "The password is", "Het wachtwoord wordt"},
@@ -348,6 +348,12 @@ static const char* const kWebDict[][3] = {
   {"Aus: es wird nur der Sensor der Sensor-Box benutzt", "Off: only the sensor box sensor is used", "Uit: alleen de sensor van de sensorbox wordt gebruikt"},
   {"Kein Sensor gefunden: Kabel, Anschluss und Adresse 0x76 oder 0x77 pr\303\274fen", "No sensor found: check cable, connector and address 0x76 or 0x77", "Geen sensor gevonden: kabel, aansluiting en adres 0x76 of 0x77 controleren"},
   {"Display-Sensor liefert noch keine Werte", "Display sensor is not delivering values yet", "Display-sensor levert nog geen waarden"},
+  {"Luftdruck", "Air pressure", "Luchtdruk"},
+  {"Luftdruck min/max", "Air pressure min/max", "Luchtdruk min/max"},
+  {"Luftdruck min/max (Meeresh\303\266he)", "Air pressure min/max (sea level)", "Luchtdruk min/max (zeeniveau)"},
+  {"Noch keine Luftdruckdaten im Protokoll", "No air pressure data in the log yet", "Nog geen luchtdrukgegevens in het logboek"},
+  {"Wasser seit Start", "Water since start", "Water sinds start"},
+  {"Gas seit Start", "Gas since start", "Gas sinds start"},
 };
 static const char* const kWebFrag[][3] = {
   {" Millimeter; Libelle ", " millimetres; bubble ", " millimeter; libel "},

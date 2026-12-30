@@ -24,6 +24,8 @@ class VictronBle {
   String keyText_;
   String address_;
   SolarData data_;
+  uint32_t heard_ = 0, valid_ = 0, lastHeardAt_ = 0, lastLogAt_ = 0;   // Zaehler fuer das Protokoll (USB)
+  int lastRssi_ = 0;
 
   bool parseKey(const char* hex);
   bool decryptSolar(const uint8_t* record, size_t length);

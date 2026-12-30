@@ -8,17 +8,7 @@
 #include "Config.h"
 #include "Version.h"
 #include "PairingPolicy.h"
-
-namespace {
-uint8_t mapSolarState(const char* s) {
-  if (!s) return BLE_SOLAR_OFFLINE;
-  if (strstr(s, "BULK") || strstr(s, "Bulk")) return BLE_SOLAR_BULK;
-  if (strstr(s, "ABS") || strstr(s, "Abs")) return BLE_SOLAR_ABSORPTION;
-  if (strstr(s, "FLOAT") || strstr(s, "Float")) return BLE_SOLAR_FLOAT;
-  if (strstr(s, "OFF") || strstr(s, "Off")) return BLE_SOLAR_OFFLINE;
-  return BLE_SOLAR_OTHER;
-}
-}  // namespace
+#include "SolarState.h"
 
 namespace {
 VictronBle* activeVictronBle = nullptr;
@@ -216,10 +206,12 @@ void App::begin() {
     NimBLEScan* scan = NimBLEDevice::getScan();
     scan->setAdvertisedDeviceCallbacks(&sharedScanCallbacks);
     scan->setInterval(160);   // 100 ms
-    scan->setWindow(48);      //  30 ms  -> ~30 % innerhalb des Fensters
+    scan->setWindow(96);      //  60 ms  -> ~60 % innerhalb des Fensters (vorher 30 %: ein Victron-Paket wurde nur
+                              //  mit etwa 30 % Wahrscheinlichkeit gehoert, ein ganzes 3-s-Fenster blieb oft leer)
     scan->setActiveScan(false);  // passiv reicht: Victron sendet im Advertisement
   }
   // Gespeicherte BMS-MAC (manuelle Kopplung) -> nur zu diesem Geraet verbinden.
+  bms_.setPassword(preferences_.getString("bmsPw", "").c_str());   // leer = Werkspasswort
   const String storedBmsAddr = preferences_.getString("bmsAddr", config::bms::ADDRESS);
   bms_.setTargetAddress(storedBmsAddr);
   bms_.setSuspended(!(modulesMask_ & MOD_BMS));  // deaktiviertes BMS gar nicht erst verbinden
@@ -296,6 +288,10 @@ void App::beginBle() {
       CARAVAN_CHR_GAS,
       NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC |
       NIMBLE_PROPERTY::NOTIFY);
+  bmsReportChar_ = service->createCharacteristic(
+      CARAVAN_CHR_BMSREPORT,
+      NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC |
+      NIMBLE_PROPERTY::NOTIFY);
   service->start();
 
   NimBLEAdvertising* advertising = NimBLEDevice::getAdvertising();
@@ -353,6 +349,13 @@ void App::tick() {
     }
   }
   bms_.tick();  // respektiert setSuspended() (bei deaktiviertem BMS pausiert)
+  {
+    char bericht[480]; size_t laenge = 0;
+    if (bmsReportChar_ && bms_.takeReport(bericht, sizeof(bericht), laenge)) {
+      bmsReportChar_->setValue(reinterpret_cast<uint8_t*>(bericht), laenge);
+      bmsReportChar_->notify();
+    }
+  }
   senso4s_.setSuspended(otaQuiet_ || gasReaderDisplay_ || gasEffective() != GAS_SRC_SENSO4S);
   senso4s_.tick();   // kurze Verbindung in eigener Aufgabe, nur wenn faellig
   if (!otaQuiet_) serviceScan();  // gemeinsamer, nicht blockierender Scan
@@ -670,6 +673,9 @@ void App::buildTelemetry(BleTelemetry& out) {
   // Online-Bits nur fuer aktive Module (deaktivierte melden offline).
   if ((modulesMask_ & MOD_BMS) && bmsStatus.online) out.online |= BLE_ONLINE_BMS;
   if ((modulesMask_ & MOD_VICTRON) && victronOnline) out.online |= BLE_ONLINE_VICTRON;
+  // Warum ein Modul keine Daten liefert, damit das Display beim Zuordnen den Grund nennen kann.
+  if ((modulesMask_ & MOD_BMS) && !bmsStatus.online) out.bmsDiag = bmsStatus.diag;
+  if ((modulesMask_ & MOD_VICTRON) && !victronOnline && victronPrio_ != VICTRON_PRIO_VEDIRECT) out.solarDiag = victronStatus.diag;
   if ((modulesMask_ & MOD_WATER) && water_.status.online) out.online |= BLE_ONLINE_TANK;
   if ((modulesMask_ & MOD_LEVEL) && i2c_.levelStatus.online) out.online |= BLE_ONLINE_BNO055;
   if ((modulesMask_ & MOD_INSIDE) && i2c_.bmeStatus.online) out.online |= BLE_ONLINE_BME280;
@@ -925,6 +931,15 @@ void App::handleCommand(const uint8_t* data, size_t length) {
         preferences_.putString("vicKey", key);
         Serial.println("Victron key set via BLE");
       }
+      break;
+    }
+    case BLE_CMD_SET_BMS_PASSWORD: {   // 6 ASCII-Zeichen; ohne Nutzdaten oder ungueltig = Werkspasswort
+      char pw[8] = {0};
+      if (length >= 2) { const size_t n = length - 1 < sizeof(pw) - 1 ? length - 1 : sizeof(pw) - 1; memcpy(pw, data + 1, n); }
+      if (pw[0] && !jbdauth::validPassword(pw)) { Serial.println("BMS-Passwort ABGELEHNT (genau 6 sichtbare Zeichen)"); break; }
+      preferences_.putString("bmsPw", pw);
+      bms_.setPassword(pw);
+      Serial.println(pw[0] ? "BMS-Passwort gesetzt" : "BMS-Passwort auf Werkseinstellung");
       break;
     }
     case BLE_CMD_SCAN_START:
@@ -1207,7 +1222,7 @@ void App::serviceScan() {
   const uint32_t fensterMs = manuell ? 8000 : 3000;
   // Waehrend das BMS sein Geraet sucht, oefter hinsehen; sonst reicht ein
   // kurzes Fenster alle 15 s - Victron sendet mehrmals pro Sekunde.
-  const uint32_t pauseMs = manuell ? 0 : (bms_.wantsScan() ? 5000 : 15000);
+  const uint32_t pauseMs = manuell ? 0 : (bms_.wantsScan() ? 5000 : 6000);   // vorher 15 s: Victron wurde zu selten gehoert
 
   NimBLEScan* scan = NimBLEDevice::getScan();
   scan->setActiveScan(manuell);   // nur bei der Suche aktiv (Namen erfragen)

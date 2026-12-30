@@ -6,10 +6,11 @@ struct SensorStatus {
   bool online = false;
   const char* error = "not initialized";
   uint32_t updatedAt = 0;
+  uint8_t diag = 0;   // Ursachencode fuer das Display (BMS_DIAG_* / SOLAR_DIAG_*), 0 = keiner
 
   uint32_t ageMs() const { return updatedAt == 0 ? UINT32_MAX : millis() - updatedAt; }
-  void success() { online = true; error = ""; updatedAt = millis(); }
-  void fail(const char* message) { online = false; error = message; }
+  void success() { online = true; error = ""; updatedAt = millis(); diag = 0; }
+  void fail(const char* message, uint8_t code = 0) { online = false; error = message; diag = code; }
 };
 
 struct BatteryData {

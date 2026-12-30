@@ -71,6 +71,7 @@ bool deviceLoadNight();
 void deviceSaveDisplay(int brightnessPercent, bool night);
 void deviceSetBacklight(int percent);   // echtes PWM-Backlight (0..100)
 bool deviceSetVictron(const char* keyHex);
+bool deviceSetBmsPassword(const char* password);   // 6 Zeichen; leer = Werkspasswort. Der Sensor speichert es selbst.
 bool deviceWifiConnect(const char* ssid, const char* password);
 void deviceWifiDisconnect();  // gespeichertes externes WLAN entfernen, AP bleibt online
 bool deviceStartWifiScan();  // pausiert laufende STA-Wiederverbindungen fuer die Suche
@@ -78,6 +79,7 @@ bool deviceStartWifiScan();  // pausiert laufende STA-Wiederverbindungen fuer di
 // BLE-Sensor-Kopplung (7d). Die native UI ruft diese Bruecke, damit sie nicht
 // direkt NimBLE/SensorLink einbinden muss.
 struct DeviceBleFound { String mac; String name; int rssi; bool active; };
+size_t deviceBmsReport(char* out, size_t cap);   // letzter BMS-Bericht des Sensors (Fehlersuche), 0 = keiner
 void deviceBleScan();                                      // Suche anstossen
 bool deviceBleScanBusy();                                  // laeuft ein Scan?
 size_t deviceBleResults(DeviceBleFound* out, size_t max);  // Ergebnisse holen
@@ -170,6 +172,7 @@ String deviceShellyDetectResult();
 // Verlauf/Historie aus /logs/current.csv (gemeinsam für Web-Endpoint + native Seite).
 constexpr int HISTORY_POINTS = 40;
 struct HistoryData {
+  HistoryData() { for (float& v : pressure) v = NAN; }
   bool available = false;          // SD + Datei vorhanden
   long samples = 0;                // Gesamtzahl gelesener Messpunkte (Tail)
   int count = 0;                   // gefüllte Chart-Punkte (<= HISTORY_POINTS)
@@ -180,8 +183,11 @@ struct HistoryData {
   float solar[HISTORY_POINTS]{};
   float shore[HISTORY_POINTS]{};
   float water[HISTORY_POINTS]{};
+  float pressure[HISTORY_POINTS];  // hPa; mit gesetzter Hoehe auf Meereshoehe umgerechnet, sonst vor Ort
   float insideMin = 0, insideMax = 0, outsideMin = 0, outsideMax = 0;
   float awningMin = 0, awningMax = 0, batteryMin = 0, batteryMax = 0;
+  float pressureMin = NAN, pressureMax = NAN;
+  bool pressureSeaLevel = false;    // true: Werte sind auf Meereshoehe umgerechnet
   float solarKwh = 0, shoreKwh = 0, waterDelta = 0;
   // Zeitfenster ehrlich ausweisen: die Aggregate decken den GESAMTEN gelesenen
   // Dateiausschnitt ab, das Diagramm nur die letzten HISTORY_POINTS Messungen.
@@ -214,6 +220,10 @@ bool deviceLoadDimSun();
 int deviceLoadDimOrt();
 int deviceLoadDimOffset();
 void deviceSaveDimSun(bool sun, int ortIndex, int offsetMin);
+// Zaehler, der steigt, sobald Helligkeit oder Abdunkeln von aussen (Weboberflaeche, Handy) geaendert wurden.
+// Die Oberflaeche liest daran ab, dass sie ihre Regler neu aus dem Speicher laden muss.
+uint32_t deviceDimGeneration();
+void deviceDimChanged();
 
 // --- Versionierte Konfiguration + Einrichtungs-Assistent -------------------
 // Persistenz liegt in Preferences ("display"). deviceInitConfig() migriert beim

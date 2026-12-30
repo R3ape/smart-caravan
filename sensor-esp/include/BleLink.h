@@ -40,6 +40,9 @@ inline OtaOffsetVerdict otaOffsetVerdict(uint32_t offset, uint32_t received) {
 // die Telemetrie byteweise unveraendert. Ein Display ohne diese Charakteristik
 // (aelterer Sensor) laeuft weiter, es fehlen dann nur die Gas-Details.
 #define CARAVAN_CHR_GAS           "5ca7ab00-0008-4b00-8b00-000000000001"  // READ_ENC + NOTIFY
+// BMS-Bericht (Fehlersuche): Text mit Diensten, Kennlinien und Antworten auf Testabfragen. Fehlt bei aelterem
+// Sensor, dann gibt es den Bericht nicht.
+#define CARAVAN_CHR_BMSREPORT     "5ca7ab00-0009-4b00-8b00-000000000001"  // READ_ENC + NOTIFY, Text
 
 // --- Sicherheit: Kopplung ohne Passkey, Bonding, Verschluesselung ------------
 // Ohne das hier ist die Verbindung offen: wer in Funkreichweite ist, kann
@@ -187,6 +190,10 @@ enum : uint8_t {
   BLE_SOLAR_ABSORPTION = 2,
   BLE_SOLAR_FLOAT = 3,
   BLE_SOLAR_OTHER = 4,
+  BLE_SOLAR_STORAGE = 5,
+  BLE_SOLAR_EQUALIZE = 6,
+  BLE_SOLAR_FAULT = 7,
+  BLE_SOLAR_STARTING = 8,
 };
 
 #pragma pack(push, 1)
@@ -207,7 +214,7 @@ struct BleTelemetry {
   float cellMin, cellMax, cellDiff;
   uint16_t batteryCycles;
   uint8_t cellCount;
-  uint8_t reservedB;
+  uint8_t bmsDiag;     // BMS_DIAG_*: warum das BMS keine Daten liefert (0 = kein Grund / unbekannt)
   // Solar (Victron)
   float solarW, solarA, solarPvV, solarBattV;
   // Gas: Prozent + Reserve fuer Waegezelle (kg)
@@ -241,11 +248,38 @@ struct BleTelemetry {
   // neue Antwort erkannt wird. Die Gradwerte erlauben Live-Feedback.
   uint16_t levelLearnRevision;
   uint8_t levelLearnState;  // LEVEL_LEARN_*
-  uint8_t levelLearnReserved;
+  uint8_t solarDiag;   // SOLAR_DIAG_*: warum Victron per BLE keine Daten liefert (0 = kein Grund)
   float levelMotionDeg;
   float levelRequiredDeg;
 };  // 180 Bytes, passt bei MTU>=185 (182 Byte ATT-Nutzdaten)
 static_assert(sizeof(BleTelemetry) == 180, "BLE-Telemetrie muss in ein Notify passen");
+
+// Ursachen, die der Sensor-ESP fuer BMS und Victron-BLE meldet. Sie belegen sich in
+// bmsDiag/solarDiag (frueher ungenutzte Reservebytes, Struktur und Laenge unveraendert):
+// ein altes Display ignoriert sie, ein neues Display zeigt bei altem Sensor keinen Grund.
+enum BmsDiag : uint8_t {
+  BMS_DIAG_NONE = 0,
+  BMS_DIAG_NOT_SEEN = 1,       // Adresse bisher nicht im Rundruf gehoert
+  BMS_DIAG_CONNECT_FAILED = 2, // Verbindungsaufbau scheiterte (z. B. von einem Handy belegt)
+  BMS_DIAG_NO_SERVICE = 3,     // verbunden, aber JBD-Dienst/Kennlinien fehlen oder unbrauchbar
+  BMS_DIAG_NO_ANSWER = 4,      // verbunden und abonniert, aber keine Antwort auf die Abfrage
+  BMS_DIAG_BAD_FRAME = 5,      // Antwort mit falscher Pruefsumme/Kennung
+  BMS_DIAG_DISCONNECTED = 6,   // Verbindung wurde getrennt
+  BMS_DIAG_WRITE_REFUSED = 7,  // verbunden, aber das BMS lehnt das Schreiben der Abfrage ab (Passwort/Kopplung?)
+  BMS_DIAG_OTHER_DATA = 8,     // verbunden, es kommen Daten, aber nicht im JBD-Format
+  BMS_DIAG_PASSWORD_WRONG = 9, // das BMS hat die Anmeldung (Schluessel oder Passwort) abgelehnt
+};
+enum SolarDiag : uint8_t {
+  SOLAR_DIAG_NONE = 0,
+  SOLAR_DIAG_KEY_MISSING = 1,
+  SOLAR_DIAG_KEY_INVALID = 2,
+  SOLAR_DIAG_KEY_MISMATCH = 3,
+  SOLAR_DIAG_DECRYPT_FAILED = 4,
+  SOLAR_DIAG_NO_VALUES = 5,    // Geraet meldet "nicht verfuegbar"
+  SOLAR_DIAG_NOT_SEEN = 6,     // Adresse bisher nicht im Rundruf gehoert
+  SOLAR_DIAG_UNSUPPORTED = 7,  // Geraet gehoert, Datensatz aber kein Solarregler-Datensatz
+  SOLAR_DIAG_TIMEOUT = 8,      // war da, schweigt seit Minuten
+};
 
 struct BleCalibration {
   float tankEmptyMm, tankFullMm, tankCapacityL, vehicleLengthMm, vehicleWidthMm;
@@ -327,6 +361,7 @@ enum : uint8_t {
                                    // (0 Konfiguration lesen, 1 schreiben, 2 Nullabgleich).
                                    // Aktion 1 mit 9 weiteren Byte: float Leergewicht(kg) +
                                    // float Gasmenge(kg) + uint8 Nutzungsmodus (1..5).
+  BLE_CMD_SET_BMS_PASSWORD = 0x14, // 6 ASCII-Zeichen: Passwort des JBD-BMS (ohne Nutzdaten = Werkspasswort 123123)
   BLE_CMD_GAS_READER      = 0x13,  // 1 Byte: wer die Funk-Gassensoren (Mopeka, Senso4s) mitliest:
                                    // 0 = Sensorbox (Vorgabe), 1 = Display. Bei 1 hoert die Sensorbox
                                    // nicht mehr nach ihnen und gibt die Funkzeit frei.

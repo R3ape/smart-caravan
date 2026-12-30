@@ -48,6 +48,9 @@ constexpr bool ENABLED = true;
 constexpr bool BLE_ENABLED = true;
 constexpr uint32_t BAUD = 19200;
 constexpr uint32_t OFFLINE_MS = 15000;
+// Victron per BLE wird nur in kurzen Fenstern gehoert (alle ~18 s). 15 s waren kuerzer als der Abstand
+// der Fenster; schon ein verpasstes Fenster machte das Geraet "offline".
+constexpr uint32_t BLE_OFFLINE_MS = 180000;   // 3 Minuten ohne gueltigen Datensatz
 }  // namespace solar
 
 namespace water {

@@ -72,6 +72,9 @@ lauf test_innen
 lauf test_wetter
 lauf test_level_learning -I sensor-esp/include
 lauf test_mopeka -I sensor-esp/include
+lauf test_jbdauth -I sensor-esp/include
+lauf test_solarstate -I sensor-esp/include
+lauf test_solarphase -I display-esp-next/include
 lauf test_senso4s -I sensor-esp/include
 lauf test_wasserpaket -I sensor-esp/include
 lauf test_lagerechnung -I sensor-esp/include
@@ -84,6 +87,10 @@ lauf test_sonnenstand -I display-esp-next/include
 lauf test_appassword -I display-esp-next/include
 lauf test_historyparse -I display-esp-next/include
 lauf test_ota_transfer -I display-esp-next/include
+lauf test_verbrauch -I display-esp-next/include
+lauf test_otabundle -I display-esp-next/include
+lauf test_phoneproto -I display-esp-next/include
+lauf test_bmsdiag -I sensor-esp/include -I display-esp-next/include display-esp-next/src/I18n.cpp -I display-esp-next/src
 lauf test_i18n -I display-esp-next/include display-esp-next/src/I18n.cpp -I display-esp-next/src
 lauf test_a07 -fsanitize=address -g
 lauf test_pos -fsanitize=address -g

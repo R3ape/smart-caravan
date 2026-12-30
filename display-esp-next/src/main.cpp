@@ -28,6 +28,7 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 #include "Config.h"
 #include "DeviceApi.h"
 #include "I18n.h"
+#include "SolarPhase.h"
 #include "WebI18n.h"
 #include "KnausUi.h"
 #include "SensorLink.h"
@@ -39,12 +40,16 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 #include "InnenSensor.h"
 #include "GasProfil.h"
 #include "GasLeser.h"
+#include "PhoneBle.h"
 #include "Version.h"
 #include "LevelWebPage.h"
 #include "ConfigWebPage.h"
 #include "OtaFormat.h"
+#include "OtaBundle.h"
 #include "HistoryParse.h"
 #include "Wetter.h"
+#include "Sonnenstand.h"
+#include "Verbrauch.h"
 #include "VanArt.h"
 #include <sys/time.h>
 
@@ -61,6 +66,17 @@ SensorLink sensorLink;
 GasLeser gasLeser;                  // liest Mopeka/Senso4s mit, wenn das Display Lesegeraet ist
 volatile bool g_gasLokal = false;   // true: Gaswerte stammen vom Display selbst, nicht vom Sensor-ESP
 constexpr const char* kOtaStage = "/update.scu";
+// Sammelpaket: nach der Pruefung wird es in zwei Dateien zerlegt, das Sensor-Paket und das
+// Display-Paket, damit die bewaehrten Einzelwege unveraendert bleiben.
+constexpr const char* kOtaStageSensor = "/update-s.scu";
+constexpr const char* kOtaStageDisplay = "/update-d.scu";
+const char* otaSensorPath = kOtaStage;
+const char* otaDisplayPath = kOtaStage;
+volatile bool otaThenDisplay = false;      // nach dem Sensor folgt das Display (Sammelpaket)
+uint32_t otaDisplayImageSize = 0;
+constexpr uint32_t kOtaSensorMax = 0x1E0000, kOtaDisplayMax = 0x300000;
+// groesster zulaessiger Upload: ein Sammelpaket mit zwei vollen Teilpaketen
+constexpr uint32_t kOtaUploadMax = sizeof(OtaBundleHeader) + 2 * sizeof(OtaHeader) + kOtaSensorMax + kOtaDisplayMax;
 bool otaFsReady = false;
 File otaUploadFile;
 bool otaUploadAllowed = false;
@@ -580,6 +596,8 @@ void mergeBleTelemetry(const BleTelemetry& t) {
   next.levelLearnState = t.levelLearnState;
   next.levelMotionDeg = t.levelMotionDeg;
   next.levelRequiredDeg = t.levelRequiredDeg;
+  next.bmsDiag = t.bmsDiag;
+  next.solarDiag = t.solarDiag;
   next.fill2Known = (t.flags & BLE_FLAG_FILL2_KNOWN) != 0;
   next.fill2Percent = t.fill2Percent;
   next.doorKnown = (t.flags & BLE_FLAG_DOOR_KNOWN) != 0;
@@ -812,6 +830,74 @@ static void gasLeserTick() {
   }
 }
 
+// ---- Urlaubsmodus: Wasser- und Gasverbrauch ----
+// Laeuft im Sensortask. Alle 15 s kommt ein Fuellstand ins Fenster, alle 10 min zaehlt dessen
+// Median in den Zaehler (Verbrauch.h). Summe und Bezugshoehe liegen im Flash, ein Neustart
+// verliert also nichts. Zuruecksetzen und Stoppen gehen ueber deviceResetTrip()/deviceStopTrip().
+static verbrauch::Fenster g_vWasserFenster, g_vGasFenster;
+static verbrauch::Zaehler g_vWasser, g_vGas;
+static uint32_t g_vProbeAt = 0, g_vFensterAt = 0;
+static bool g_vGeladen = false;
+static volatile bool g_vNeuBeginnen = false;
+constexpr uint32_t kVerbrauchProbeMs = 15000, kVerbrauchFensterMs = 600000;
+constexpr int kVerbrauchMinProben = 8;
+
+static void tripVerbrauchSpeichern() {
+  displayPrefs.putFloat("tripWL", g_vWasser.summe()); displayPrefs.putFloat("tripWB", g_vWasser.basis());
+  displayPrefs.putFloat("tripGK", g_vGas.summe());    displayPrefs.putFloat("tripGB", g_vGas.basis());
+}
+static void tripVerbrauchVeroeffentlichen() {
+  Telemetry t = snapshotTelemetry();
+  t.tripWaterL = g_vWasser.summe(); t.tripWaterKnown = g_vWasser.bekannt();
+  t.tripGasKg = g_vGas.summe();     t.tripGasKnown = g_vGas.bekannt();
+  publishTelemetry(t);
+}
+static bool wasserBrauchbar(const Telemetry& t) {
+  return t.sensorOnline && std::isfinite(t.waterLiters) && t.waterLiters >= 0 &&
+         std::isfinite(t.waterPercent) && t.waterPercent >= 0 && t.waterPercent <= 100;
+}
+static bool gasBrauchbar(const Telemetry& t) { return t.gasKgKnown && std::isfinite(t.gasKg) && t.gasKg >= 0; }
+
+static void tripVerbrauchTick() {
+  if (!g_vGeladen) {
+    g_vGeladen = true;
+    g_vWasser.laden(prefFloat("tripWL", 0.0F), prefFloat("tripWB", NAN));
+    g_vGas.laden(prefFloat("tripGK", 0.0F), prefFloat("tripGB", NAN));
+    tripVerbrauchVeroeffentlichen();
+  }
+  const uint32_t jetzt = millis();
+  if (g_vNeuBeginnen) {   // neuer Urlaub: bei null anfangen, die aktuelle Hoehe ist der Bezug
+    g_vNeuBeginnen = false;
+    g_vWasser.neuBeginnen(); g_vGas.neuBeginnen();
+    g_vWasserFenster.leeren(); g_vGasFenster.leeren();
+    g_vFensterAt = jetzt;
+    const Telemetry t = snapshotTelemetry();
+    if (wasserBrauchbar(t)) g_vWasser.neuerWert(t.waterLiters, verbrauch::kWasserSchritt, verbrauch::kWasserGrenze);
+    if (gasBrauchbar(t)) g_vGas.neuerWert(t.gasKg, verbrauch::kGasSchritt, verbrauch::kGasGrenze);
+    tripVerbrauchSpeichern();
+    tripVerbrauchVeroeffentlichen();
+  }
+  if (jetzt - g_vProbeAt < kVerbrauchProbeMs) return;
+  g_vProbeAt = jetzt;
+  const Telemetry t = snapshotTelemetry();
+  if (!t.tripActive) {   // kein laufender Urlaub: nichts sammeln, der Stand bleibt stehen
+    g_vWasserFenster.leeren(); g_vGasFenster.leeren(); g_vFensterAt = jetzt;
+    return;
+  }
+  if (wasserBrauchbar(t)) g_vWasserFenster.add(t.waterLiters);
+  if (gasBrauchbar(t))    g_vGasFenster.add(t.gasKg);
+  if (jetzt - g_vFensterAt < kVerbrauchFensterMs) return;
+  g_vFensterAt = jetzt;
+  bool geaendert = false;
+  float m = 0;
+  if (g_vWasserFenster.anzahl() >= kVerbrauchMinProben && g_vWasserFenster.median(m))
+    geaendert |= g_vWasser.neuerWert(m, verbrauch::kWasserSchritt, verbrauch::kWasserGrenze);
+  if (g_vGasFenster.anzahl() >= kVerbrauchMinProben && g_vGasFenster.median(m))
+    geaendert |= g_vGas.neuerWert(m, verbrauch::kGasSchritt, verbrauch::kGasGrenze);
+  g_vWasserFenster.leeren(); g_vGasFenster.leeren();
+  if (geaendert) { tripVerbrauchSpeichern(); tripVerbrauchVeroeffentlichen(); }
+}
+
 void sensorTask(void*) {
   uint32_t lastCalibration = 0, lastShelly = 0, shellyInterval = 5000, lastShellyDetect = 0;
   uint32_t letzteAbbrueche = 0;
@@ -819,18 +905,33 @@ void sensorTask(void*) {
   for (;;) {
     sensorLink.tick();  // verbindet/reconnectet (blockierender Scan intern)
     gasLeserTick();     // Mopeka/Senso4s mithoeren, wenn das Display Lesegeraet ist
+    tripVerbrauchTick();   // Wasser und Gas seit Reisebeginn
     if (otaSensorPending) {
       otaSensorPending = false;
       otaPhase = 3;
       otaMessage = "Sensor wird ueber BLE aktualisiert";
-      File package = LittleFS.open(kOtaStage, FILE_READ);
+      File package = LittleFS.open(otaSensorPath, FILE_READ);
       const bool packageReady = static_cast<bool>(package);
       const bool ok = packageReady && sensorLink.updateSensor(package, otaProgressSensor);
       package.close();
-      LittleFS.remove(kOtaStage);
-      otaMessage = ok ? "Sensor startet neu"
-                   : packageReady ? sensorLink.otaFailure() : "Update-Datei nicht lesbar";
-      otaPhase = ok ? 4 : 5;
+      LittleFS.remove(otaSensorPath);
+      if (ok && otaThenDisplay) {
+        // Sammelpaket: der Sensor ist fertig und startet neu, jetzt kommt das Display dran.
+        // Die kurze Pause laesst die Anzeige den ersten Schritt zeigen und den Sensor neu starten.
+        otaThenDisplay = false;
+        otaTargetSensor = false;
+        otaProgress = 0;
+        otaTotal = otaDisplayImageSize;
+        otaMessage = "Sensor fertig, Display folgt";
+        otaPhase = 2;
+        otaDisplayPending = true;
+        otaDisplayStartAt = millis() + 8000;
+      } else {
+        if (otaThenDisplay) { otaThenDisplay = false; LittleFS.remove(otaDisplayPath); }   // Sensor gescheitert: Display bleibt unberuehrt
+        otaMessage = ok ? "Sensor startet neu"
+                     : packageReady ? sensorLink.otaFailure() : "Update-Datei nicht lesbar";
+        otaPhase = ok ? 4 : 5;
+      }
       if (!ok)
         sysLog(LogLevel::Error, "OTA", "%s: BLE %lu Byte, Sensor %lu Byte, Fehler %u",
                otaMessage, (unsigned long)sensorLink.otaSent(),
@@ -917,7 +1018,7 @@ void sensorTask(void*) {
 
 String combinedTelemetryJson() {
   const Telemetry t = snapshotTelemetry();
-  StaticJsonDocument<3584> doc; doc["simulation"] = t.simulation; doc["sensor_online"] = t.sensorOnline;
+  StaticJsonDocument<4096> doc; doc["simulation"] = t.simulation; doc["sensor_online"] = t.sensorOnline;
   doc["level"]["pitch_mm"] = t.pitchMm; doc["level"]["roll_mm"] = t.rollMm; doc["level"]["raw_pitch_deg"] = t.rawPitchDeg; doc["level"]["raw_roll_deg"] = t.rawRollDeg;
   doc["climate"]["inside"] = t.insideC; doc["climate"]["outside"] = t.outsideC; doc["climate"]["awning"] = t.awningC;
   doc["water"]["fresh_liters"] = t.waterLiters; doc["water"]["fresh_percent"] = t.waterPercent; doc["water"]["distance_mm"] = t.waterDistanceMm;
@@ -929,6 +1030,8 @@ String combinedTelemetryJson() {
   doc["trip"]["active"] = t.tripActive;
   doc["trip"]["start_epoch"] = t.tripStartEpoch;
   doc["trip"]["stop_epoch"] = t.tripStopEpoch;
+  if (t.tripWaterKnown) doc["trip"]["water_l"] = t.tripWaterL; else doc["trip"]["water_l"] = nullptr;
+  if (t.tripGasKnown) doc["trip"]["gas_kg"] = t.tripGasKg; else doc["trip"]["gas_kg"] = nullptr;
   doc["shore"]["day_known"] = t.shoreDayKnown;
   doc["shore"]["generation"] = t.shoreGeneration; doc["shore"]["cost_today"] = t.shoreCostToday;
   doc["shore"]["online"] = t.shoreOnline; doc["shore"]["configured"] = t.shoreConfigured;
@@ -941,8 +1044,8 @@ String combinedTelemetryJson() {
   doc["battery"]["cycles"] = t.batteryCycles; doc["battery"]["cell_count"] = t.cellCount;
   doc["battery"]["charging"] = t.batteryCharging; doc["battery"]["discharging"] = t.batteryDischarging;
   doc["solar"]["current"] = t.solarA; doc["solar"]["pv_voltage"] = t.solarPvV; doc["solar"]["battery_voltage"] = t.solarBattV;
-  static const char* solarStates[] = {"Offline", "Bulk", "Absorption", "Float", "Aktiv"};
-  doc["solar"]["state"] = solarStates[t.solarState < 5 ? t.solarState : 4];
+  doc["solar"]["state"] = solarphase::json(t.solarState);
+  doc["solar"]["state_id"] = t.solarState;
   doc["climate"]["humidity"] = t.humidity; doc["climate"]["pressure"] = t.pressure;
   doc["climate"]["inside_mode"] = t.innenModus;
   { const WetterInfo w = deviceWetter();
@@ -1042,6 +1145,10 @@ String combinedTelemetryJson() {
       default: break;
     }
   }
+  if (doc.overflowed()) {   // Felder am Ende fehlten sonst stillschweigend in der Antwort
+    static bool gemeldet = false;
+    if (!gemeldet) { gemeldet = true; sysLog(LogLevel::Warn, "API", "Telemetrie-JSON zu gross, Felder fehlen"); }
+  }
   String output; serializeJson(doc, output); return output;
 }
 
@@ -1133,6 +1240,15 @@ bool deviceSetVictron(const char* keyHex) {
   return sensorLink.sendCommand(cmd, sizeof(cmd));
 }
 
+bool deviceSetBmsPassword(const char* password) {
+  const size_t n = password ? strlen(password) : 0;
+  if (n != 0 && n != 6) return false;
+  uint8_t cmd[7];
+  cmd[0] = BLE_CMD_SET_BMS_PASSWORD;
+  if (n) memcpy(cmd + 1, password, n);
+  return sensorLink.sendCommand(cmd, 1 + n);
+}
+
 bool deviceWifiConnect(const char* ssid, const char* password) {
   if (!ssid || !strlen(ssid)) return false;
   displayPrefs.putString("extSsid", ssid);
@@ -1178,6 +1294,7 @@ bool deviceSetDemo(bool enabled) {
 // --- BLE-Sensor-Kopplung (7d) ---------------------------------------------
 // Scan/Select laufen ueber den sensorTask (NimBLEScan-Singleton), diese
 // Bruecke setzt nur Anfragen ab bzw. persistiert die gewaehlte MAC.
+size_t deviceBmsReport(char* out, size_t cap) { return sensorLink.copyBmsReport(out, cap); }
 void deviceBleScan() { sensorLink.requestScan(5); }
 bool deviceBleScanBusy() { return sensorLink.scanBusy(); }
 
@@ -1471,6 +1588,10 @@ void deviceSaveAutoDim(bool on, int startMin, int endMin, int nightPct) {
 bool deviceLoadDimSun() { return prefBool("dimSun", false); }
 int deviceLoadDimOrt() { return prefInt("dimOrt", 1); }
 int deviceLoadDimOffset() { return prefInt("dimOff", 30); }
+static volatile uint32_t g_dimGeneration = 0;
+uint32_t deviceDimGeneration() { return g_dimGeneration; }
+void deviceDimChanged() { g_dimGeneration = g_dimGeneration + 1; }
+
 void deviceSaveDimSun(bool sun, int ortIndex, int offsetMin) {
   displayPrefs.putBool("dimSun", sun);
   displayPrefs.putInt("dimOrt", ortIndex);
@@ -1530,6 +1651,8 @@ void deviceResetTrip() {
   displayPrefs.putUInt("tripStopAt", 0);
   t.shoreKwhTrip = 0;
   t.tripActive = true; t.tripStartEpoch = at; t.tripStopEpoch = 0;
+  t.tripWaterL = 0; t.tripGasKg = 0; t.tripWaterKnown = false; t.tripGasKnown = false;
+  g_vNeuBeginnen = true;   // der Sensortask setzt die Zaehler zurueck und merkt sich die Hoehe als Bezug
   publishTelemetry(t);
 }
 void deviceStopTrip() {
@@ -1873,6 +1996,73 @@ void otaServiceUi() {
   board.service();
 }
 
+// Prueft ein Teilpaket innerhalb der Datei: Kopf, Signatur, Laenge und Pruefsumme des Images.
+static bool otaCheckRegion(File& file, uint32_t offset, uint32_t length, const char target[4],
+                           uint32_t maxImage, OtaHeader& header) {
+  if (length < sizeof(header) || !file.seek(offset) ||
+      file.readBytes(reinterpret_cast<char*>(&header), sizeof(header)) != sizeof(header) ||
+      !otaHeaderValid(header, target, maxImage) || length != sizeof(header) + header.imageSize)
+    return false;
+  OtaDigest digest;
+  if (!digest.begin()) return false;
+  uint8_t buffer[1024];
+  uint32_t remaining = header.imageSize;
+  while (remaining) {
+    const size_t wanted = std::min<size_t>(sizeof(buffer), remaining);
+    if (file.read(buffer, wanted) != wanted || !digest.add(buffer, wanted)) return false;
+    remaining -= wanted;
+    otaServiceUi();
+    delay(1);
+  }
+  return digest.matches(header.imageSha256);
+}
+
+// Kopiert einen Abschnitt der Datei in eine neue Datei.
+static bool otaCopyRegion(File& from, uint32_t offset, uint32_t length, const char* path) {
+  LittleFS.remove(path);
+  File to = LittleFS.open(path, FILE_WRITE);
+  if (!to || !from.seek(offset)) { if (to) to.close(); return false; }
+  uint8_t buffer[2048];
+  uint32_t remaining = length;
+  while (remaining) {
+    const size_t wanted = std::min<size_t>(sizeof(buffer), remaining);
+    if (from.read(buffer, wanted) != wanted || to.write(buffer, wanted) != wanted) { to.close(); LittleFS.remove(path); return false; }
+    remaining -= wanted;
+    otaServiceUi();
+    delay(1);
+  }
+  to.close();
+  return true;
+}
+
+// Prueft ein Sammelpaket (beide Teilpakete) und zerlegt es. Bei Erfolg liegen das Sensor- und das
+// Display-Paket als eigene Dateien bereit und das Sammelpaket ist geloescht. `sensorHeader` ist
+// der Kopf des Sensor-Pakets (der erste Schritt).
+static bool otaPrepareBundle(File& file, OtaHeader& sensorHeader, const char*& fehler) {
+  OtaBundleHeader bundle;
+  fehler = "Sammelpaket ungueltig";
+  if (!file.seek(0) || file.readBytes(reinterpret_cast<char*>(&bundle), sizeof(bundle)) != sizeof(bundle) ||
+      !otaBundleSizesValid(bundle, file.size(), sizeof(OtaHeader), kOtaSensorMax, kOtaDisplayMax))
+    return false;
+  OtaHeader displayHeader;
+  const uint32_t sensorAt = sizeof(bundle), displayAt = sizeof(bundle) + bundle.sensorBytes;
+  fehler = "Signatur oder Pruefsumme ungueltig";
+  if (!otaCheckRegion(file, sensorAt, bundle.sensorBytes, "SENS", kOtaSensorMax, sensorHeader) ||
+      !otaCheckRegion(file, displayAt, bundle.displayBytes, "DISP", kOtaDisplayMax, displayHeader))
+    return false;
+  const uint64_t frei = LittleFS.totalBytes() - LittleFS.usedBytes();
+  fehler = "Zu wenig Speicher fuer das Sammelpaket";
+  if (frei < static_cast<uint64_t>(bundle.sensorBytes) + bundle.displayBytes + 65536) return false;
+  fehler = "Sammelpaket konnte nicht zerlegt werden";
+  if (!otaCopyRegion(file, sensorAt, bundle.sensorBytes, kOtaStageSensor) ||
+      !otaCopyRegion(file, displayAt, bundle.displayBytes, kOtaStageDisplay)) {
+    LittleFS.remove(kOtaStageSensor); LittleFS.remove(kOtaStageDisplay);
+    return false;
+  }
+  otaDisplayImageSize = displayHeader.imageSize;
+  return true;
+}
+
 bool otaCheckStaged(OtaHeader& header) {
   if (!otaFsReady) return false;
   File file = LittleFS.open(kOtaStage, FILE_READ);
@@ -1920,7 +2110,8 @@ void otaUploadHandler() {
     // WebServer ruft den Upload-Callback VOR der allgemeinen Middleware auf.
     if (!otaRefuseReason && !webAuthOk())          otaRefuseReason = "Anmeldung fehlgeschlagen";
     if (!otaRefuseReason) {
-      LittleFS.remove(kOtaStage);
+      LittleFS.remove(kOtaStage); LittleFS.remove(kOtaStageSensor); LittleFS.remove(kOtaStageDisplay);
+      otaSensorPath = kOtaStage; otaDisplayPath = kOtaStage; otaThenDisplay = false;
       otaUploadFile = LittleFS.open(kOtaStage, FILE_WRITE);
       if (!otaUploadFile)                          otaRefuseReason = "Speicher nicht beschreibbar";
     }
@@ -1933,7 +2124,7 @@ void otaUploadHandler() {
     otaMessage = "Datei wird empfangen";
   } else if (upload.status == UPLOAD_FILE_WRITE) {
     if (!otaUploadAllowed) return;
-    if (otaUploadBytes + upload.currentSize > 0x300000 + sizeof(OtaHeader) ||
+    if (otaUploadBytes + upload.currentSize > kOtaUploadMax ||
         otaUploadFile.write(upload.buf, upload.currentSize) != upload.currentSize) {
       otaUploadAllowed = false;
       otaUploadFile.close();
@@ -1968,9 +2159,9 @@ void otaApplyDisplay() {
   otaPhase = 3;
   otaMessage = "Display wird geschrieben";
   OtaHeader header;
-  File file = LittleFS.open(kOtaStage, FILE_READ);
+  File file = LittleFS.open(otaDisplayPath, FILE_READ);
   if (!file || file.readBytes(reinterpret_cast<char*>(&header), sizeof(header)) != sizeof(header) ||
-      !otaHeaderValid(header, "DISP", 0x300000) ||
+      !otaHeaderValid(header, "DISP", kOtaDisplayMax) ||
       file.size() != sizeof(header) + header.imageSize) {
     otaPhase = 5; otaMessage = "Paket ungueltig"; file.close(); return;
   }
@@ -1999,13 +2190,13 @@ void otaApplyDisplay() {
   if (!Update.end()) { otaPhase = 5; otaMessage = "Image abgelehnt"; return; }
   otaPhase = 4;
   otaMessage = "Display startet neu";
-  LittleFS.remove(kOtaStage);
+  LittleFS.remove(otaDisplayPath);
   delay(1500);
   ESP.restart();
 }
 
 // Diese Header muss der WebServer mitschneiden, sonst sind sie im Handler leer.
-static const char* kCollectedHeaders[] = {"Authorization", "Origin", "Cookie"};
+static const char* kCollectedHeaders[] = {"Authorization", "Origin", "Cookie", "X-Phone", "X-Phone-Auth"};
 
 void beginWeb() {
   // Zugriffsschutz zentral als Middleware: sie laeuft VOR dem Routing und damit
@@ -2016,12 +2207,18 @@ void beginWeb() {
   server.addMiddleware([](WebServer& srv, Middleware::Callback next) -> bool {
     // Nur Clients am eigenen AP erhalten Webdaten. Die STA-Verbindung dient
     // ausgehenden Abrufen (NTP/Shelly), nicht als zweiter Webzugang.
-    if (!clientIsOnAp()) {
+    // Ausnahme: das Handy ueber Bluetooth. Der BLE-Tunnel ruft den Server von 127.0.0.1 aus auf und
+    // weist sich mit einem Laufzeitschluessel aus, den nur das Display kennt (siehe PhoneBle.cpp).
+    const bool vomHandy = phoneble::isInternal(srv);
+    if (!vomHandy && !clientIsOnAp()) {
       srv.send(403, "application/json",
                "{\"error\":\"Webzugriff nur ueber den Caravan-WLAN-Zugang\"}");
       return true;
     }
     if (!needsAuth(srv.uri())) return next();        // Anzeige + Captive-Portal
+    // Ein am Display gekoppeltes und angemeldetes Handy braucht kein Webpasswort: die Kopplung
+    // selbst verlangt den Code am Display, also koerperlichen Zugriff.
+    if (vomHandy && phoneble::isInternalAuthed(srv)) return next();
 
     // Der AP ist immer erreichbar. Ohne lokal gesetztes Passwort bleiben die
     // Einstellungen gesperrt; nur bei ausgefallener Anzeige ist der bisherige
@@ -2109,15 +2306,34 @@ void beginWeb() {
       return;
     }
     OtaHeader header;
-    if (!otaCheckStaged(header)) {
+    // Sammelpaket (SCB1) oder Einzelpaket (SCU1)? Die ersten vier Byte entscheiden.
+    char kennung[4] = {};
+    { File f = LittleFS.open(kOtaStage, FILE_READ);
+      if (f) { f.readBytes(kennung, 4); f.close(); } }
+    const bool bundle = otaIsBundle(kennung);
+    if (bundle) {
+      const char* fehler = nullptr;
+      File f = LittleFS.open(kOtaStage, FILE_READ);
+      const bool ok = f && otaPrepareBundle(f, header, fehler);
+      if (f) f.close();
+      LittleFS.remove(kOtaStage);   // das Sammelpaket wird nicht mehr gebraucht (Teile liegen bereit)
+      if (!ok) {
+        otaPhase = 5; otaMessage = fehler ? fehler : "Sammelpaket ungueltig";
+        String antwort = "{\"error\":\""; antwort += otaMessage; antwort += "\"}";
+        server.send(422, "application/json", antwort);
+        return;
+      }
+      otaSensorPath = kOtaStageSensor; otaDisplayPath = kOtaStageDisplay;
+    } else if (!otaCheckStaged(header)) {
       LittleFS.remove(kOtaStage);
       otaPhase = 5; otaMessage = "Signatur oder Pruefsumme ungueltig";
       server.send(422, "application/json", "{\"error\":\"Signatur oder Pruefsumme ungueltig\"}");
       return;
     }
-    const bool sensor = memcmp(header.target, "SENS", 4) == 0;
+    const bool sensor = bundle || memcmp(header.target, "SENS", 4) == 0;
     if (sensor && (!sensorLink.connected() || !sensorLink.encrypted() || safeMode)) {
-      LittleFS.remove(kOtaStage);
+      LittleFS.remove(kOtaStage); LittleFS.remove(kOtaStageSensor); LittleFS.remove(kOtaStageDisplay);
+      otaSensorPath = kOtaStage; otaDisplayPath = kOtaStage;
       otaPhase = 5; otaMessage = "Sensor nicht sicher verbunden";
       server.send(503, "application/json", "{\"error\":\"Sensor nicht sicher verbunden\"}");
       return;
@@ -2126,11 +2342,13 @@ void beginWeb() {
     otaArmedUntil = 0;  // eine lokale Freigabe erlaubt genau ein Update
     otaProgress = 0;
     otaTotal = header.imageSize;
-    otaMessage = sensor ? "Sensor-Update wartet auf BLE" : "Display-Update vorbereitet";
+    otaMessage = bundle ? "Sensor-Update wartet auf BLE, danach das Display"
+               : sensor ? "Sensor-Update wartet auf BLE" : "Display-Update vorbereitet";
     otaTargetSensor = sensor;
+    otaThenDisplay = bundle;
     if (sensor) otaSensorPending = true;
     else { otaDisplayPending = true; otaDisplayStartAt = millis() + 1200; }
-    server.send(202, "application/json", sensor ? "{\"target\":\"sensor\"}" : "{\"target\":\"display\"}");
+    server.send(202, "application/json", bundle ? "{\"target\":\"both\"}" : sensor ? "{\"target\":\"sensor\"}" : "{\"target\":\"display\"}");
   }, otaUploadHandler);
   server.on("/", HTTP_GET, serveLevel);
   server.on("/waage", HTTP_GET, serveLevel);
@@ -2148,7 +2366,7 @@ void beginWeb() {
   });
   // Display-Uhr per Handy stellen (falls kein WLAN/NTP). Body: {"epoch":<UTC-Sekunden>}.
   server.on("/api/time", HTTP_PUT, [] {
-    if (!clientIsOnAp()) {
+    if (!clientIsOnAp() && !phoneble::isInternal(server)) {   // Caravan-WLAN oder gekoppeltes Handy ueber Bluetooth
       server.send(403, "application/json", "{\"error\":\"Uhrzeit nur ueber Caravan-WLAN setzen\"}");
       return;
     }
@@ -2229,7 +2447,60 @@ void beginWeb() {
     StaticJsonDocument<64> doc;
     if (deserializeJson(doc, server.arg("plain")) || !doc.containsKey("value")) { server.send(400, "application/json", "{\"error\":\"value required\"}"); return; }
     int v = doc["value"].as<int>(); if (v < 6) v = 6; if (v > 100) v = 100;
-    deviceSetBacklight(v); deviceSaveDisplay(v, deviceLoadNight()); server.send(200, "application/json", "{\"ok\":true}");
+    deviceSetBacklight(v); deviceSaveDisplay(v, deviceLoadNight()); deviceDimChanged(); server.send(200, "application/json", "{\"ok\":true}");
+  });
+  // Hoehe ueber dem Meer fuer die Wetteranzeige: {"meters":420} oder {"meters":null} zum Loeschen.
+  server.on("/api/config/altitude", HTTP_GET, [] {
+    StaticJsonDocument<64> doc;
+    const int h = deviceHoeheM();
+    if (h == wetter::kHoeheUnbekannt) doc["meters"] = nullptr; else doc["meters"] = h;
+    String out; serializeJson(doc, out); server.send(200, "application/json", out);
+  });
+  server.on("/api/config/altitude", HTTP_PUT, [] {
+    StaticJsonDocument<64> doc;
+    if (deserializeJson(doc, server.arg("plain")) || !doc.containsKey("meters")) { server.send(400, "application/json", "{\"error\":\"meters required\"}"); return; }
+    int m = wetter::kHoeheUnbekannt;
+    if (!doc["meters"].isNull()) {
+      if (!doc["meters"].is<int>()) { server.send(422, "application/json", "{\"error\":\"meters must be a whole number or null\"}"); return; }
+      m = doc["meters"].as<int>();
+    }
+    if (!deviceSetHoeheM(m)) { server.send(422, "application/json", "{\"error\":\"meters out of range\"}"); return; }
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
+  // Helligkeit und automatisches Abdunkeln (feste Zeiten oder Sonnenstand). Alle Felder einzeln moeglich.
+  server.on("/api/config/dimming", HTTP_GET, [] {
+    StaticJsonDocument<256> doc;
+    doc["brightness"] = deviceLoadBrightness();
+    doc["auto"] = deviceLoadAutoDimOn();
+    doc["start_min"] = deviceLoadAutoDimStart();
+    doc["end_min"] = deviceLoadAutoDimEnd();
+    doc["night_pct"] = deviceLoadAutoDimNightPct();
+    doc["sun"] = deviceLoadDimSun();
+    doc["place"] = deviceLoadDimOrt();
+    doc["offset_min"] = deviceLoadDimOffset();
+    String out; serializeJson(doc, out); server.send(200, "application/json", out);
+  });
+  server.on("/api/config/dimming", HTTP_PUT, [] {
+    StaticJsonDocument<256> doc;
+    if (deserializeJson(doc, server.arg("plain"))) { server.send(400, "application/json", "{\"error\":\"bad json\"}"); return; }
+    bool on = deviceLoadAutoDimOn(); int start = deviceLoadAutoDimStart(), end = deviceLoadAutoDimEnd(), pct = deviceLoadAutoDimNightPct();
+    bool sun = deviceLoadDimSun(); int place = deviceLoadDimOrt(), off = deviceLoadDimOffset();
+    auto bad = [](const char* msg) { server.send(422, "application/json", String("{\"error\":\"") + msg + "\"}"); };
+    if (doc.containsKey("auto")) on = doc["auto"].as<bool>();
+    if (doc.containsKey("start_min")) { start = doc["start_min"].as<int>(); if (start < 0 || start > 1439) { bad("start_min 0-1439"); return; } start = start / 30 * 30; }
+    if (doc.containsKey("end_min")) { end = doc["end_min"].as<int>(); if (end < 0 || end > 1439) { bad("end_min 0-1439"); return; } end = end / 30 * 30; }
+    if (doc.containsKey("night_pct")) { pct = doc["night_pct"].as<int>(); if (pct < 10 || pct > 60) { bad("night_pct 10-60"); return; } pct = pct / 10 * 10; }
+    if (doc.containsKey("sun")) sun = doc["sun"].as<bool>();
+    if (doc.containsKey("place")) { place = doc["place"].as<int>(); if (place < 0 || place >= sonnenstand::kOrtAnzahl) { bad("place unknown"); return; } }
+    if (doc.containsKey("offset_min")) { off = doc["offset_min"].as<int>(); if (off < 0 || off > 60) { bad("offset_min 0-60"); return; } off = off / 15 * 15; }
+    if (doc.containsKey("brightness")) {
+      int v = doc["brightness"].as<int>(); if (v < 6) v = 6; if (v > 100) v = 100;
+      deviceSetBacklight(v); deviceSaveDisplay(v, deviceLoadNight());
+    }
+    deviceSaveAutoDim(on, start, end, pct);
+    deviceSaveDimSun(sun, place, off);
+    deviceDimChanged();
+    server.send(200, "application/json", "{\"ok\":true}");
   });
   server.on("/api/config/language", HTTP_PUT, [] {
     StaticJsonDocument<64> doc;
@@ -2526,7 +2797,7 @@ void beginWeb() {
       out += "]";
     };
     arr("inside", h.inside); arr("awning", h.awning); arr("outside", h.outside);
-    arr("battery", h.battery); arr("solar", h.solar); arr("shore", h.shore); arr("water", h.water);
+    arr("battery", h.battery); arr("solar", h.solar); arr("shore", h.shore); arr("water", h.water); arr("pressure", h.pressure);
     // Die Min/Max-Startwerte (+-1e9) duerfen nie als Messwert erscheinen:
     // ohne einen einzigen gueltigen Wert kam vorher 1000000000.0 in der Antwort.
     auto agg = [&](const char* key, float v, int nk) { out += ",\""; out += key; out += "\":"; num(v, nk); };
@@ -2536,6 +2807,8 @@ void beginWeb() {
     agg("battery_min", h.batteryMin, 1); agg("battery_max", h.batteryMax, 1);
     agg("solar_kwh", h.solarKwh, 2); agg("shore_kwh", h.shoreKwh, 2);
     agg("water_delta", h.waterDelta, 0);
+    agg("pressure_min", h.pressureMin, 1); agg("pressure_max", h.pressureMax, 1);
+    out += ",\"pressure_sealevel\":"; out += h.pressureSeaLevel ? "true" : "false";
     // Zeitfenster ausweisen: die Kennzahlen decken den ganzen gelesenen
     // Ausschnitt ab, das Diagramm nur dessen Ende. Ohne diese Angabe war der
     // Unterschied nicht erkennbar.
@@ -3101,8 +3374,11 @@ bool historyBerechne(HistoryData& out, uint8_t days, uint32_t& zeilen) {
   const long long span = static_cast<long long>(days) * 86400;
   const long long start = static_cast<long long>(now) - span;
   constexpr int N = HISTORY_POINTS;
-  float sums[7][N] = {};
-  uint16_t counts[7][N] = {};
+  float sums[8][N] = {};
+  uint16_t counts[8][N] = {};
+  const int hoehe = deviceHoeheM();
+  const bool aufMeer = hoehe != wetter::kHoeheUnbekannt;
+  float pMin = INFINITY, pMax = -INFINITY;
   float waterFirst = NAN, waterLast = NAN;
   long long waterFirstAt = LLONG_MAX, waterLastAt = 0;
   float inMin = INFINITY, inMax = -INFINITY, awMin = INFINITY, awMax = -INFINITY;
@@ -3132,8 +3408,12 @@ bool historyBerechne(HistoryData& out, uint8_t days, uint32_t& zeilen) {
       int bucket = static_cast<int>(((z.epoch - start) * N) / span);
       if (bucket >= N) bucket = N - 1;
       if (bucket < 0) continue;
-      const float values[7] = {inside, awning, outside, batterySoc, z.water, z.solar, z.shore};
-      for (int k = 0; k < 7; ++k) {
+      float druck = z.pressure;
+      if (!isfinite(druck) || druck < 300.0F || druck > 1100.0F) druck = NAN;
+      else if (aufMeer) druck = wetter::meereshoehe(druck, hoehe);
+      if (isfinite(druck)) { pMin = fminf(pMin, druck); pMax = fmaxf(pMax, druck); }
+      const float values[8] = {inside, awning, outside, batterySoc, z.water, z.solar, z.shore, druck};
+      for (int k = 0; k < 8; ++k) {
         if (!isfinite(values[k])) continue;
         sums[k][bucket] += values[k];
         if (counts[k][bucket] < UINT16_MAX) ++counts[k][bucket];
@@ -3198,8 +3478,10 @@ bool historyBerechne(HistoryData& out, uint8_t days, uint32_t& zeilen) {
     auto mean = [&](int k) { return counts[k][i] ? sums[k][i] / counts[k][i] : NAN; };
     out.inside[i] = mean(0); out.awning[i] = mean(1); out.outside[i] = mean(2);
     out.battery[i] = mean(3); out.water[i] = mean(4);
-    out.solar[i] = mean(5); out.shore[i] = mean(6);
+    out.solar[i] = mean(5); out.shore[i] = mean(6); out.pressure[i] = mean(7);
   }
+  out.pressureMin = isfinite(pMin) ? pMin : NAN; out.pressureMax = isfinite(pMax) ? pMax : NAN;
+  out.pressureSeaLevel = aufMeer;
   out.insideMin = isfinite(inMin) ? inMin : NAN; out.insideMax = isfinite(inMax) ? inMax : NAN;
   out.awningMin = isfinite(awMin) ? awMin : NAN; out.awningMax = isfinite(awMax) ? awMax : NAN;
   out.outsideMin = isfinite(outMin) ? outMin : NAN; out.outsideMax = isfinite(outMax) ? outMax : NAN;
@@ -3334,6 +3616,7 @@ void setup() {
     const String sensorMac = prefStr("sensorMac", "");
     bootSplashStatus("Sensorverbindung wird gestartet ...");
     sensorLink.begin(sensorMac);
+    phoneble::begin();   // Handy-Zugang ueber Bluetooth, siehe docs/HANDY-PROTOKOLL.md
     Serial.printf("BLE central started before Wi-Fi (target: %s)\n", sensorMac.length() ? sensorMac.c_str() : "erstes gefundenes");
     Serial.flush(); delay(80);
   }
@@ -3475,6 +3758,7 @@ void loop() {
   }
   if (dnsRunning) dnsServer.processNextRequest();
   server.handleClient();
+  phoneble::pump();
   if (otaDisplayPending && static_cast<int32_t>(millis() - otaDisplayStartAt) >= 0)
     otaApplyDisplay();
   recordMaxDuration(maxWebUs, startedAtUs);

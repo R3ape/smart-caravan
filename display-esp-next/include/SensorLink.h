@@ -36,6 +36,8 @@ class SensorLink : public NimBLEClientCallbacks {
   bool copyCalibration(BleCalibration& out);   // true, wenn gelesen
   // Gas-Bericht (seit Fassung 9). true NUR bei einem neu eingetroffenen Bericht.
   bool copyGas(BleGasReport& out);
+  size_t copyBmsReport(char* out, size_t cap);   // letzter BMS-Bericht (Fehlersuche), 0 = keiner
+  void onBmsReportNotify(const uint8_t* data, size_t length);
   void onGasNotify(const uint8_t* data, size_t length);
   bool writeCalibration(const BleCalibration& calibration);
   bool sendCommand(const uint8_t* data, size_t length);
@@ -93,6 +95,10 @@ class SensorLink : public NimBLEClientCallbacks {
   NimBLERemoteCharacteristic* otaStatusChar_ = nullptr;
   NimBLERemoteCharacteristic* gasChar_ = nullptr;
   BleGasReport gasReport_{};
+  NimBLERemoteCharacteristic* bmsReportChar_ = nullptr;
+  char bmsReport_[512] = "";
+  size_t bmsReportLen_ = 0;               // schuetzt mux_
+  volatile bool bmsReportReadPending_ = false;   // Benachrichtigung kommt gekuerzt (MTU): ganzen Bericht nachlesen
   bool haveGas_ = false;                 // neuer, noch nicht abgeholter Bericht; schuetzt mux_
   bool readOtaStatus(OtaBleStatus& out);
   const char* otaFailure_ = "";  // Stringliteral, bis zum naechsten Versuch gueltig

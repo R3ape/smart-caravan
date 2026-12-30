@@ -21,7 +21,7 @@ when you set it up. No cloud, no internet, no account.
 - **Gas, selectable:** in the settings you choose how the level is measured: with a **gas bottle scale** (HX711
   with load cell), a **Mopeka Pro sensor** or a **Senso4s** (both by radio). It shows percent, remaining amount
   in kilograms and the expected range.
-- **Power and battery:** battery (JBD battery management), Victron solar charger (by Bluetooth or cable) and
+- **Power and battery:** battery (JBD battery management), Victron solar charger (by Bluetooth or cable; the panel voltage is only available over the cable) and
   mains power through a Shelly plug.
 - **Water and climate:** fresh-water level, two temperature probes (for example inside and awning), humidity
   and air pressure. From the air pressure the display shows a **weather trend** in words ("The weather is likely
@@ -86,7 +86,8 @@ Most of it runs on the real device. Some parts have not been tried yet or have k
 | Second climate sensor on the display, weather trend and altitude | **Not tested yet** (the screens work, but no sensor is connected to the display yet; the trend needs hours of readings) |
 | Gas with Mopeka sensor | **Tested on the device** (works). The measurement is accurate only to a few percent |
 | Gas with Senso4s sensor | **Not tested yet** (the sensor is still missing). The evaluation is checked on a computer, the radio connection not on the device |
-| Victron solar charger over Bluetooth | **Not tested yet** |
+| Battery (JBD) with login | **Tried on the device** with a BMS with new firmware (DGJBD 4.4): the display logs in like the JBD app, factory password 123123; a password of your own is entered in the BMS dialog |
+| Victron solar charger over Bluetooth | **Tried on the device** (power, current and battery voltage). The charger does not send the panel voltage over Bluetooth, it only comes over the cable |
 | Victron solar charger over cable (VE.Direct) | **Not tested yet** |
 | Door contact | **Prepared only**, no function |
 
@@ -124,7 +125,7 @@ Power both devices. The display shows the boot image and then the **setup wizard
 ### 4. New versions
 
 New versions are on the [releases](https://github.com/R3ape/smart-caravan/releases) page. The easiest way is to install
-them again with the web flasher. Without a cable use the **wireless update** (Setup → System → "Release wireless update"); the
+them again with the web flasher. Without a cable use the **wireless update** (Setup → Maintenance → "Release wireless update"); the
 display accepts only packages signed by the project's author.
 
 ## Phone app
@@ -139,6 +140,8 @@ the same interface, including settings and wireless update. The app's own screen
 
 The Android app is available in the [releases](https://github.com/R3ape/smart-caravan/releases) under "Handy-App". It reports new versions of the app and the firmware. [Instructions (German)](app/README.md).
 
+**Without Wi-Fi, over Bluetooth:** the display can also talk to the phone directly. The protocol is described ([HANDY-PROTOKOLL.md](docs/HANDY-PROTOKOLL.md), German) so an app can use it. There is no finished app for it yet; the path has been tried on the display with a self-built app. Over Bluetooth everything the web interface can do is adjustable (except the wireless update and the password). Pairing is done on the display under Settings → Wi-Fi and phone or in the setup wizard.
+
 ## Something does not work?
 
 | Problem | Solution |
@@ -146,7 +149,7 @@ The Android app is available in the [releases](https://github.com/R3ape/smart-ca
 | The web flasher shows no port | Try another **data cable**, hold **BOOT** while plugging in, use Chrome or Edge. A **new display** only shows up on the computer when **BOOT** is held while plugging in; use the connector marked "USB", not the one for power |
 | Sensor: "Failed to initialize" in the web flasher | Hold **BOOT**, tap **EN** briefly and release it, keep holding **BOOT**, then click "Connect", pick the port and confirm "Install". Release **BOOT** only when the progress bar is running |
 | The display does not find the sensor box | Does it have power? Not further than about 10 metres away? If it is already paired with another display, press the **BOOT** button on the sensor box (opens pairing for 5 minutes) |
-| Forgot the Wi-Fi password | Look it up on the display under Setup → Wi-Fi, or install again with "Erase" |
+| Forgot the Wi-Fi password | Look it up on the display under Setup → Wi-Fi and phone, or install again with "Erase" |
 | The page does not load in the browser | Connected to the Wi-Fi `CaravanCockpit`? Type the address with `http://` (not `https://`) |
 
 More help is in the [manual](docs/HANDBUCH.en.md#troubleshooting).

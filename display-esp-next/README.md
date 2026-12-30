@@ -186,13 +186,13 @@ python3 tools/make_bootlogo.py
 pio run -e waveshare_7 -t uploadfs
 ```
 
-Für Funkupdates am Display unter **Setup → System** ein Update für 15 Minuten freigeben und das signierte
+Für Funkupdates am Display unter **Setup → Wartung** ein Update für 15 Minuten freigeben und das signierte
 Paket (privater Schlüssel unter `.ota-private/`, nicht im Repository) unter `/konfig`
 hochladen. Weder Display- noch Sensor-Firmware wird durch das Bauen automatisch aufgespielt.
 
 ## Prüfumfang
 
-Die Version **2.0.2** baut für `waveshare_7` und `waveshare_7_knaus`; auch Sensor 1.20.1 baut. Alle Hosttests laufen
+Die Version **2.2.4** baut für `waveshare_7` und `waveshare_7_knaus`; auch Sensor 1.20.8 baut. Alle Hosttests laufen
 (`./tests/run.sh`).
 
 **Am Gerät bestätigt:** alle Seiten, Dialoge und der Assistent in Hochkant, Gasflasche und Reichweite im Demo-Modus,
@@ -201,6 +201,6 @@ Einfrieren, **Funkupdate von Display und Sensor** (Protokoll 10), die Sensorverb
 English und Nederlands**.
 
 **Gebaut und am Rechner getestet, am Gerät nicht ausdrücklich bestätigt:** die Kopplung ohne Passkey (Protokoll 11, Regel
-in `test_pairing`: nur beim ersten Koppeln oder nach BOOT-Taste am Sensor) und das erneute Koppeln nach Display-Tausch.
+in `test_pairing`: nur beim ersten Koppeln oder nach BOOT-Taste am Sensor), das erneute Koppeln nach Display-Tausch und, neu in 2.1.0, der Druck-Reiter im Verlauf, der Wasser- und Gasverbrauch im Urlaubsmodus (`test_verbrauch`) sowie das Sammelpaket für das Funkupdate (`test_otabundle`, Aufbau in `OtaBundle.h`).
 
 **Nicht geprüft:** der Senso4s mit einem echten Sensor und die Gasreichweite über mehrere Tage am Wohnwagen.

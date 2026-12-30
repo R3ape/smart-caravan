@@ -12,12 +12,16 @@ const NimBLEUUID kScanUuid(CARAVAN_CHR_SCAN);
 const NimBLEUUID kOtaDataUuid(CARAVAN_CHR_OTA_DATA);
 const NimBLEUUID kOtaStatusUuid(CARAVAN_CHR_OTA_STATUS);
 const NimBLEUUID kGasUuid(CARAVAN_CHR_GAS);
+const NimBLEUUID kBmsReportUuid(CARAVAN_CHR_BMSREPORT);
 
 void telemetryNotifyCb(NimBLERemoteCharacteristic*, uint8_t* data, size_t length, bool) {
   if (activeLink) activeLink->onTelemetryNotify(data, length);
 }
 void gasNotifyCb(NimBLERemoteCharacteristic*, uint8_t* data, size_t length, bool) {
   if (activeLink) activeLink->onGasNotify(data, length);
+}
+void bmsReportNotifyCb(NimBLERemoteCharacteristic*, uint8_t* data, size_t length, bool) {
+  if (activeLink) activeLink->onBmsReportNotify(data, length);
 }
 }  // namespace
 
@@ -74,6 +78,7 @@ void SensorLink::onDisconnect(NimBLEClient*, int) {
   calibrationChar_ = nullptr;
   commandChar_ = nullptr;
   scanChar_ = nullptr;
+  bmsReportChar_ = nullptr;
   otaDataChar_ = nullptr;
   otaStatusChar_ = nullptr;
   // Getrennt = der zwischengespeicherte Stand gehoert zu einer beendeten
@@ -96,6 +101,24 @@ void SensorLink::onGasNotify(const uint8_t* data, size_t length) {
   memcpy(&gasReport_, data, sizeof(gasReport_));
   haveGas_ = true;
   portEXIT_CRITICAL(&mux_);
+}
+
+void SensorLink::onBmsReportNotify(const uint8_t* data, size_t length) {
+  if (!data || length == 0) return;
+  bmsReportReadPending_ = true;   // eine Benachrichtigung traegt nur MTU-3 Byte, der Bericht ist laenger
+  const size_t n = length < sizeof(bmsReport_) - 1 ? length : sizeof(bmsReport_) - 1;
+  portENTER_CRITICAL(&mux_);
+  memcpy(bmsReport_, data, n); bmsReport_[n] = '\0'; bmsReportLen_ = n;
+  portEXIT_CRITICAL(&mux_);
+}
+
+size_t SensorLink::copyBmsReport(char* out, size_t cap) {
+  if (!out || cap == 0) return 0;
+  portENTER_CRITICAL(&mux_);
+  const size_t n = bmsReportLen_ < cap - 1 ? bmsReportLen_ : cap - 1;
+  memcpy(out, bmsReport_, n); out[n] = '\0';
+  portEXIT_CRITICAL(&mux_);
+  return n;
 }
 
 bool SensorLink::copyGas(BleGasReport& out) {
@@ -297,9 +320,14 @@ bool SensorLink::connectTo(const NimBLEAdvertisedDevice* device) {
   otaDataChar_ = service->getCharacteristic(kOtaDataUuid);
   otaStatusChar_ = service->getCharacteristic(kOtaStatusUuid);
   gasChar_ = service->getCharacteristic(kGasUuid);   // fehlt bei aelterem Sensor: kein Fehler
+  bmsReportChar_ = service->getCharacteristic(kBmsReportUuid);   // ebenso
   if (!telemetry) { client_->disconnect(); return false; }
   telemetry->subscribe(true, telemetryNotifyCb);
   if (gasChar_ && gasChar_->canNotify()) gasChar_->subscribe(true, gasNotifyCb);
+  if (bmsReportChar_) {
+    if (bmsReportChar_->canRead()) { const std::string v = bmsReportChar_->readValue(); onBmsReportNotify(reinterpret_cast<const uint8_t*>(v.data()), v.size()); }
+    if (bmsReportChar_->canNotify()) bmsReportChar_->subscribe(true, bmsReportNotifyCb);
+  }
   connected_ = true;
   Serial.printf("Sensor connected via BLE: %s\n", device->getAddress().toString().c_str());
   return true;
@@ -460,6 +488,16 @@ void SensorLink::processDeviceScan() {
     const float kg = gasCalKg_;
     memcpy(befehl + 1, &kg, sizeof(float));
     commandChar_->writeValue(befehl, sizeof(befehl), true);
+  }
+  if (bmsReportChar_ && bmsReportReadPending_) {   // ganzen BMS-Bericht per Lesezugriff holen
+    bmsReportReadPending_ = false;
+    NimBLEAttValue voll = bmsReportChar_->readValue();
+    if (voll.length() > 0) {
+      const size_t n = voll.length() < sizeof(bmsReport_) - 1 ? voll.length() : sizeof(bmsReport_) - 1;
+      portENTER_CRITICAL(&mux_);
+      memcpy(bmsReport_, voll.data(), n); bmsReport_[n] = '\0'; bmsReportLen_ = n;
+      portEXIT_CRITICAL(&mux_);
+    }
   }
   // Scan-Report vom Sensor pollen, solange ein Dialog "beobachtet".
   if (scanChar_ && static_cast<int32_t>(millis() - devScanWatchUntil_) < 0 && millis() - lastDevScanReadAt_ > 700) {
