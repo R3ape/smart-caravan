@@ -9,7 +9,6 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 #include <esp_ota_ops.h>
 #include <esp_random.h>
 #include <mbedtls/sha256.h>
-#include <DNSServer.h>
 #include <HTTPClient.h>
 #include <LittleFS.h>
 #include <Preferences.h>
@@ -50,14 +49,17 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 #include "Wetter.h"
 #include "Sonnenstand.h"
 #include "Verbrauch.h"
+#include "Warnzentrale.h"
+#include "ChecklisteSpeicher.h"
+#include "IrSteuerung.h"
+#include "Testmodus.h"
+#include <new>
 #include "VanArt.h"
 #include <sys/time.h>
 
 BoardDisplay board;
 KnausUi ui;
 WebServer server(80);
-DNSServer dnsServer;
-bool dnsRunning = false;   // Captive-Portal-DNS laeuft nur bei AP-Clients (siehe loop)
 Telemetry telemetry;
 portMUX_TYPE telemetryMux = portMUX_INITIALIZER_UNLOCKED;
 SPIClass sdSpi(FSPI);
@@ -197,7 +199,7 @@ uint32_t prefUInt(const char* key, uint32_t def) {
 // eigenen AP erreichbar bleiben. Bei ausgefallener Anzeige bleibt der
 // bisherige Rettungsweg ueber das WPA2-Passwort des AP bestehen.
 //
-// IMMER offen bleiben: die Anzeige-Seiten (/ , /waage), das Captive-Portal,
+// IMMER offen bleiben: die Anzeige-Seiten (/ , /waage),
 // /api/telemetry (die Wasserwaage pollt es) und /api/time (Uhr-Knopf ebendort)
 // sowie die reine Lese-Diagnose. Alles, was Einstellungen liest oder aendert,
 // und die Messwert-Exporte liegen hinter der Anmeldung.
@@ -317,9 +319,8 @@ bool clientIsOnAp() {
 }
 
 // --- Anmeldung per Formular und Cookie ----------------------------------------
-// Der HTTP-Basic-Dialog erscheint im Browser-Fenster, das Handys beim Verbinden mit einem
-// Captive-Portal oeffnen, nicht - dort kam man nie zur Passworteingabe. Deshalb jetzt
-// zusaetzlich eine normale Anmeldeseite: richtiges Passwort -> zufaelliger Sitzungs-
+// Statt nur des HTTP-Basic-Dialogs gibt es
+// eine normale Anmeldeseite: richtiges Passwort -> zufaelliger Sitzungs-
 // schluessel als Cookie (30 Minuten ohne Nutzung gueltig, nur im RAM, hoechstens 4
 // gleichzeitig). Basic-Anmeldung funktioniert weiter (Skripte, curl).
 struct WebSession { char token[33]; uint32_t lastUse; };
@@ -395,10 +396,7 @@ bool webAuthOk() {
 }
 
 // CSRF-Pruefung fuer schreibende Anfragen und die Anmeldung: der Origin-Kopf muss zu uns gehoeren.
-// Das Captive-Portal-Fenster des Handys/Macs laedt die Seite unter dem Namen der Erreichbarkeits-
-// Pruefung des Betriebssystems (z. B. captive.apple.com, DNS leitet alles auf den AP) - sein Origin
-// ist dann "http://captive.apple.com", nicht die IP. Deshalb gelten ausser der AP-Adresse genau
-// diese festen Probe-Namen; ein beliebiger fremder Name (DNS-Rebinding) bleibt ausgeschlossen.
+// Nur die AP-Adresse selbst zaehlt; ein fremder Name (DNS-Rebinding) bleibt ausgeschlossen.
 // Leerer Origin (kein Browser-Formular, z. B. curl) ist erlaubt; er stammt nicht aus einer fremden Seite.
 bool originAllowed(const char* origin, const char* apIp) {
   if (!origin || !origin[0]) return true;
@@ -412,13 +410,6 @@ bool originAllowed(const char* origin, const char* apIp) {
   for (size_t i = 0; i < n; ++i) host[i] = (char)((h[i] >= 'A' && h[i] <= 'Z') ? h[i] + 32 : h[i]);
   host[n] = 0;
   if (apIp && apIp[0] && strcmp(host, apIp) == 0) return true;
-  static const char* const kProbe[] = {
-    "captive.apple.com", "www.apple.com", "hotspot-detect.apple.com", "www.appleiphonecell.com",
-    "connectivitycheck.gstatic.com", "clients3.google.com", "www.google.com", "android.clients.google.com",
-    "connectivitycheck.android.com", "www.msftconnecttest.com", "www.msftncsi.com", "detectportal.firefox.com",
-    "nmcheck.gnome.org", "network-test.debian.org",
-  };
-  for (const char* k : kProbe) if (strcmp(host, k) == 0) return true;
   return false;
 }
 
@@ -426,14 +417,15 @@ bool originAllowed(const char* origin, const char* apIp) {
 // kurzen Liste": eine spaeter ergaenzte API-Route ist damit automatisch
 // geschuetzt, statt versehentlich offen zu stehen. Umgekehrt darf der
 // statische Rest NICHT pauschal geschuetzt werden - die Middleware laeuft vor
-// dem Routing, und onNotFound() liefert das Captive-Portal aus.
+// dem Routing, und unbekannte Pfade liefern nur 404.
 bool needsAuth(const String& uri) {
   if (uri == "/full" || uri == "/konfig") return true;   // Konfigurationsseite
-  if (!uri.startsWith("/api/")) return false;            // Anzeige + Captive-Portal
+  if (!uri.startsWith("/api/")) return false;            // Anzeige
   static const char* kOpenApi[] = {
     "/api/telemetry",      // die Wasserwaage-Seite pollt es im Sekundentakt
     "/api/time",           // "Uhrzeit vom Handy uebernehmen" ebendort
     "/api/status", "/api/system", "/api/network", "/api/sensor/status",
+    "/api/warnings",       // nur Lesen; Quittieren liegt unter /api/warnings/ack und ist geschuetzt
     "/api/login",          // Anmeldung selbst (prueft das Passwort und den Origin)
   };
   for (const char* p : kOpenApi) if (uri == p) return false;
@@ -442,6 +434,14 @@ bool needsAuth(const String& uri) {
 
 Telemetry snapshotTelemetry() {
   portENTER_CRITICAL(&telemetryMux); Telemetry copy = telemetry; portEXIT_CRITICAL(&telemetryMux); return copy;
+}
+
+// Fuer Anzeige, Warnungen und Schnittstelle: im Testmodus mit simulierten Werten. Verlauf,
+// Kosten und alles, was zurueckschreibt, nimmt weiter snapshotTelemetry().
+Telemetry anzeigeTelemetry() {
+  Telemetry t = snapshotTelemetry();
+  testmodus::stand().anwenden(t, millis());
+  return t;
 }
 
 void publishTelemetry(const Telemetry& value) {
@@ -537,6 +537,16 @@ static void fuelleGasFelder(Telemetry& next, const BleGasReport& g) {
   next.gasEmptyMm = isfinite(g.emptyMm) ? g.emptyMm : 0;
   next.gasFullMm = isfinite(g.fullMm) ? g.fullMm : 0;
   next.gasFillKg = isfinite(g.fillKg) ? g.fillKg : 0;
+}
+
+static void mergeBleCo2(const BleCo2& c) {
+  Telemetry next = snapshotTelemetry();
+  next.co2Known = true;
+  next.co2State = c.state; next.co2Ppm = c.ppm; next.co2AgeS = c.ageS; next.co2RunS = c.runS;
+  next.co2Mode = c.mode; next.co2Asc = c.asc;
+  next.co2LastCmd = c.lastCmd; next.co2Result = c.result; next.co2Seq = c.seq;
+  next.co2Level = c.state == CO2_STATE_READY ? warnregel::co2Farbe(c.ppm, next.co2Level) : 0;
+  publishTelemetry(next);
 }
 
 void mergeBleGas(const BleGasReport& g) {
@@ -971,7 +981,7 @@ void sensorTask(void*) {
         const uint8_t c4[2] = {BLE_CMD_GAS_READER, deviceGasReader()};
         sensorLink.sendCommand(c4, sizeof(c4));
       } else {
-        Telemetry next = snapshotTelemetry(); next.sensorOnline = false; next.gasReportKnown = false; publishTelemetry(next);
+        Telemetry next = snapshotTelemetry(); next.sensorOnline = false; next.gasReportKnown = false; next.co2Known = false; publishTelemetry(next);
       }
     }
     if (connected) {
@@ -979,6 +989,8 @@ void sensorTask(void*) {
       if (sensorLink.copyTelemetry(telemetryPacket)) mergeBleTelemetry(telemetryPacket);
       BleGasReport gasPacket;
       if (sensorLink.copyGas(gasPacket) && !g_gasLokal) mergeBleGas(gasPacket);
+      BleCo2 co2Packet;
+      if (sensorLink.copyCo2(co2Packet)) mergeBleCo2(co2Packet);
       if (millis() - lastCalibration > 10000) {
         BleCalibration calibration;
         if (sensorLink.copyCalibration(calibration)) mergeBleCalibration(calibration);
@@ -1007,9 +1019,9 @@ void sensorTask(void*) {
     }
     if (millis() - lastShelly > shellyInterval) {
       const bool ok = pollShelly();
-      // Backoff: bei Erfolg 5 s, sonst verdoppeln bis max. 60 s (offline Shelly
+      // Backoff: bei Erfolg 4 s (die Lastwarnung braucht hoechstens 5 s alte Werte), sonst verdoppeln bis max. 60 s (offline Shelly
       // nicht dauernd anfragen -> spart HTTP-Timeouts im Gateway-Task).
-      shellyInterval = ok ? 5000 : (shellyInterval < 30000 ? shellyInterval * 2 : 60000);
+      shellyInterval = ok ? 4000 : (shellyInterval < 30000 ? shellyInterval * 2 : 60000);
       lastShelly = millis();
     }
     vTaskDelay(pdMS_TO_TICKS(500));
@@ -1017,8 +1029,8 @@ void sensorTask(void*) {
 }
 
 String combinedTelemetryJson() {
-  const Telemetry t = snapshotTelemetry();
-  StaticJsonDocument<4096> doc; doc["simulation"] = t.simulation; doc["sensor_online"] = t.sensorOnline;
+  const Telemetry t = anzeigeTelemetry();
+  StaticJsonDocument<4608> doc; doc["simulation"] = t.simulation; doc["sensor_online"] = t.sensorOnline;
   doc["level"]["pitch_mm"] = t.pitchMm; doc["level"]["roll_mm"] = t.rollMm; doc["level"]["raw_pitch_deg"] = t.rawPitchDeg; doc["level"]["raw_roll_deg"] = t.rawRollDeg;
   doc["climate"]["inside"] = t.insideC; doc["climate"]["outside"] = t.outsideC; doc["climate"]["awning"] = t.awningC;
   doc["water"]["fresh_liters"] = t.waterLiters; doc["water"]["fresh_percent"] = t.waterPercent; doc["water"]["distance_mm"] = t.waterDistanceMm;
@@ -1035,6 +1047,10 @@ String combinedTelemetryJson() {
   doc["shore"]["day_known"] = t.shoreDayKnown;
   doc["shore"]["generation"] = t.shoreGeneration; doc["shore"]["cost_today"] = t.shoreCostToday;
   doc["shore"]["online"] = t.shoreOnline; doc["shore"]["configured"] = t.shoreConfigured;
+  doc["shore"]["fuse_a"] = warnz::einstellungen().absicherungA;
+  { const float a = warnz::landstromStromA(t), frei = warnz::landstromFreiW(t);
+    if (isfinite(a)) doc["shore"]["load_a"] = a; else doc["shore"]["load_a"] = nullptr;
+    if (isfinite(frei)) doc["shore"]["free_w"] = frei; else doc["shore"]["free_w"] = nullptr; }
   doc["shore"]["voltage"] = t.shoreVoltage;
   if (t.shoreCurrentKnown) doc["shore"]["current"] = t.shoreCurrent;
   else doc["shore"]["current"] = nullptr;
@@ -1061,7 +1077,26 @@ String combinedTelemetryJson() {
     if (isfinite(t.dispPressure)) doc["climate"]["display_pressure"] = t.dispPressure;
   }
   doc["level"]["pitch_deg"] = t.pitchDeg; doc["level"]["roll_deg"] = t.rollDeg;
-  doc["gas"]["known"] = t.gasKnown; doc["gas"]["percent"] = t.gasPercent;
+  if (t.co2Known) {
+    static const char* kZustand[] = {"missing", "starting", "ready", "error", "off"};
+    static const char* kFarbe[] = {"green", "orange", "red"};
+    static const char* kErgebnis[] = {"none", "ok", "failed", "too_early", "no_sensor", "busy"};
+    JsonObject c = doc.createNestedObject("co2");
+    c["state"] = kZustand[t.co2State <= CO2_STATE_OFF ? t.co2State : 0];
+    if (co2Gueltig(t)) { c["ppm"] = t.co2Ppm; c["level"] = kFarbe[t.co2Level <= 2 ? t.co2Level : 0]; c["age_s"] = t.co2AgeS; }
+    else { c["ppm"] = nullptr; c["level"] = nullptr; c["age_s"] = nullptr; }
+    c["mode"] = t.co2Mode ? "off" : "auto";
+    c["asc"] = t.co2Asc != 0;
+    c["run_s"] = t.co2RunS;
+    JsonObject r = c.createNestedObject("result");
+    r["command"] = t.co2LastCmd == BLE_CMD_CO2_CALIBRATE ? "calibrate" : t.co2LastCmd == BLE_CMD_CO2_CONFIG ? "config" : "none";
+    r["code"] = kErgebnis[t.co2Result <= CO2_RESULT_BUSY ? t.co2Result : 0];
+    r["seq"] = t.co2Seq;
+  }
+  doc["gas"]["known"] = t.gasKnown;
+  doc["api_level"] = 2;   // 2 = Warnungen, Checkliste, CO2, Landstrom-Last
+  if (testmodus::stand().aktiv(millis())) doc["test_mode"] = true;
+  doc["gas"]["percent"] = t.gasPercent;
   doc["gas"]["kg_known"] = t.gasKgKnown; doc["gas"]["kg"] = t.gasKg;
   {
     // Quelle und Mopeka-Details. "source" gilt auch ohne Bericht vom Sensor
@@ -1193,6 +1228,14 @@ bool deviceSaveLevel(float lengthMm, float widthMm) {
   Telemetry desired=snapshotTelemetry(); desired.vehicleLengthMm=lengthMm; desired.vehicleWidthMm=widthMm; return putCalibration(desired);
 }
 
+bool deviceCo2Config(bool aus, bool asc) {
+  const uint8_t cmd[3] = {BLE_CMD_CO2_CONFIG, static_cast<uint8_t>(aus ? 1 : 0), static_cast<uint8_t>(asc ? 1 : 0)};
+  return snapshotTelemetry().co2Known && sensorLink.sendCommand(cmd, sizeof(cmd));
+}
+bool deviceCo2Calibrate(uint16_t ppm) {
+  const uint8_t cmd[3] = {BLE_CMD_CO2_CALIBRATE, static_cast<uint8_t>(ppm & 0xFF), static_cast<uint8_t>(ppm >> 8)};
+  return snapshotTelemetry().co2Known && sensorLink.sendCommand(cmd, sizeof(cmd));
+}
 bool deviceZeroLevel() { const uint8_t cmd[1] = {BLE_CMD_ZERO_LEVEL}; return sensorLink.sendCommand(cmd, sizeof(cmd)); }
 bool deviceLearnLevel(uint8_t schritt) {
   const uint8_t cmd[2] = {BLE_CMD_LEVEL_LEARN, schritt};
@@ -1685,6 +1728,9 @@ void deviceFactoryReset() {
   sysLogDrain(sdOnline);   // die beiden Meldungen noch wegschreiben
   displayPrefs.clear();
   displayPrefs.end();
+  warnz::loeschen();
+  checkliste::loeschen();
+  ir::loeschen();
   NimBLEDevice::deleteAllBonds();
   Serial.println("Werkseinstellungen hergestellt - Neustart");
   Serial.flush();
@@ -1938,8 +1984,7 @@ void deviceGetDiag(DeviceDiag& d) {
 #endif
 }
 
-// Die eigenstaendige Wasserwaage-Seite ist die Startseite und dient auch als
-// Captive-Portal-Ziel. Die Konfigurationsseite ist unter /full erreichbar.
+// Die eigenstaendige Wasserwaage-Seite ist die Startseite. Die Konfigurationsseite ist unter /full erreichbar.
 void serveLevel() {
   server.sendHeader("Cache-Control", "no-store");
   server.send_P(200, "text/html; charset=utf-8", LEVEL_WEB_PAGE);
@@ -2198,6 +2243,17 @@ void otaApplyDisplay() {
 // Diese Header muss der WebServer mitschneiden, sonst sind sie im Handler leer.
 static const char* kCollectedHeaders[] = {"Authorization", "Origin", "Cookie", "X-Phone", "X-Phone-Auth"};
 
+String warnSettingsJson() {
+  const warnz::Einstellungen& e = warnz::einstellungen();
+  StaticJsonDocument<256> doc;
+  doc["tank_outside"] = e.tankAussen;
+  doc["frost_hint_c"] = e.frostHinweisC;
+  doc["frost_warn_c"] = e.frostWarnungC;
+  doc["frost_alarm_c"] = e.frostAlarmC;
+  doc["shore_fuse_a"] = e.absicherungA;
+  String out; serializeJson(doc, out); return out;
+}
+
 void beginWeb() {
   // Zugriffsschutz zentral als Middleware: sie laeuft VOR dem Routing und damit
   // fuer jede Anfrage, auch fuer Pfade ohne eigenen Handler. Eine einzige Stelle
@@ -2215,7 +2271,7 @@ void beginWeb() {
                "{\"error\":\"Webzugriff nur ueber den Caravan-WLAN-Zugang\"}");
       return true;
     }
-    if (!needsAuth(srv.uri())) return next();        // Anzeige + Captive-Portal
+    if (!needsAuth(srv.uri())) return next();        // Anzeige
     // Ein am Display gekoppeltes und angemeldetes Handy braucht kein Webpasswort: die Kopplung
     // selbst verlangt den Code am Display, also koerperlichen Zugriff.
     if (vomHandy && phoneble::isInternalAuthed(srv)) return next();
@@ -2244,7 +2300,7 @@ void beginWeb() {
 
     // 3) Anmeldung
     if (webAuthOk()) return next();
-    // Kein "WWW-Authenticate": das loeste den Browser-Dialog aus, der im Captive-Portal-
+    // Kein "WWW-Authenticate": das loeste den Browser-Dialog aus, der im Portal-
     // Fenster fehlt. Die Seite bekommt stattdessen die Anmeldeseite, die API ein 401.
     if (static_cast<int32_t>(millis() - g_authBlockedUntil) < 0) {
       srv.send(429, "application/json", "{\"error\":\"Zu viele Fehlversuche, bitte kurz warten\"}");
@@ -2629,9 +2685,10 @@ void beginWeb() {
       fb["late_writes"] = fbSpaet; }
     String out;serializeJson(doc,out);server.send(200,"application/json",out); });
   server.on("/api/status", HTTP_GET, [] {
-    const Telemetry t = snapshotTelemetry();
+    const Telemetry t = anzeigeTelemetry();
     const SystemStatusReport r = computeSystemStatus(t, deviceModulesMask(), millis());
     StaticJsonDocument<1280> doc;
+    doc["api_level"] = 2;
     doc["overall"] = severityName(r.overall);
     doc["link"] = linkStateName(r.link);
     doc["sensor_age_ms"] = (r.sensorAgeMs == UINT32_MAX) ? -1 : (long)r.sensorAgeMs;
@@ -2647,6 +2704,87 @@ void beginWeb() {
       o["enabled"] = moduleEnabled(deviceModulesMask(), r.modules[i].id);
     }
     String out; serializeJson(doc, out); server.send(200, "application/json", out); });
+  server.on("/api/warnings", HTTP_GET, [] { server.send(200, "application/json", warnz::json(anzeigeTelemetry())); });
+  server.on("/api/warnings/ack", HTTP_POST, [] {
+    StaticJsonDocument<128> doc;
+    if (deserializeJson(doc, server.arg("plain")) || !doc["id"].is<const char*>()) { server.send(400, "application/json", "{\"error\":\"id required\"}"); return; }
+    if (!warnz::quittiere(warn::idAus(doc["id"].as<const char*>()))) { server.send(404, "application/json", "{\"error\":\"warning not active\"}"); return; }
+    server.send(200, "application/json", warnz::json(anzeigeTelemetry()));
+  });
+  server.on("/api/config/warnings", HTTP_GET, [] { server.send(200, "application/json", warnSettingsJson()); });
+  server.on("/api/config/warnings", HTTP_PUT, [] {
+    StaticJsonDocument<256> doc;
+    if (deserializeJson(doc, server.arg("plain"))) { server.send(400, "application/json", "{\"error\":\"bad json\"}"); return; }
+    warnz::Einstellungen e = warnz::einstellungen();   // nicht genannte Werte bleiben
+    e.tankAussen = doc["tank_outside"] | e.tankAussen;
+    e.frostHinweisC = doc["frost_hint_c"] | e.frostHinweisC;
+    e.frostWarnungC = doc["frost_warn_c"] | e.frostWarnungC;
+    e.frostAlarmC = doc["frost_alarm_c"] | e.frostAlarmC;
+    e.absicherungA = doc["shore_fuse_a"] | e.absicherungA;
+    if (!warnz::setzeEinstellungen(e)) { server.send(422, "application/json", "{\"error\":\"value out of range\"}"); return; }
+    server.send(200, "application/json", warnSettingsJson());
+  });
+  // Abfahrts-Checkliste: alles geschuetzt (nicht in der Liste offener Pfade).
+  server.on("/api/checklist", HTTP_GET, [] { server.send(200, "application/json", checkliste::json()); });
+  server.on("/api/checklist/item", HTTP_POST, [] {
+    StaticJsonDocument<192> doc;
+    if (deserializeJson(doc, server.arg("plain")) || !doc["id"].is<const char*>() ||
+        (!doc["checked"].is<bool>() && !doc["hidden"].is<bool>())) {
+      server.send(400, "application/json", "{\"error\":\"id and checked or hidden required\"}"); return;
+    }
+    const char* id = doc["id"].as<const char*>();
+    bool bekannt = false;
+    check::Punkt p;
+    for (int i = 0; i < checkliste::liste().anzahl(); ++i)
+      if (checkliste::liste().punkt(i, p) && !strcmp(p.id, id)) { bekannt = true; break; }
+    if (!bekannt) { server.send(404, "application/json", "{\"error\":\"unknown item\"}"); return; }
+    if (doc["hidden"].is<bool>()) checkliste::blende(id, doc["hidden"].as<bool>());
+    if (doc["checked"].is<bool>() && !checkliste::hake(id, doc["checked"].as<bool>())) {
+      server.send(409, "application/json", "{\"error\":\"shore power still connected\"}"); return;
+    }
+    server.send(200, "application/json", checkliste::json());
+  });
+  server.on("/api/checklist/add", HTTP_POST, [] {
+    StaticJsonDocument<192> doc;
+    if (deserializeJson(doc, server.arg("plain")) || !doc["title"].is<const char*>()) { server.send(400, "application/json", "{\"error\":\"title required\"}"); return; }
+    if (!checkliste::neu(doc["title"].as<const char*>())) { server.send(422, "application/json", "{\"error\":\"title invalid or list full\"}"); return; }
+    server.send(200, "application/json", checkliste::json());
+  });
+  server.on("/api/checklist/remove", HTTP_POST, [] {
+    StaticJsonDocument<128> doc;
+    if (deserializeJson(doc, server.arg("plain")) || !doc["id"].is<const char*>()) { server.send(400, "application/json", "{\"error\":\"id required\"}"); return; }
+    if (!checkliste::loesche(doc["id"].as<const char*>())) { server.send(404, "application/json", "{\"error\":\"unknown custom item\"}"); return; }
+    server.send(200, "application/json", checkliste::json());
+  });
+  server.on("/api/checklist/reset", HTTP_POST, [] { checkliste::zuruecksetzen(); server.send(200, "application/json", checkliste::json()); });
+  // CO2-Sensor: 202 = an die Sensor-Box gesendet; das Ergebnis steht danach unter co2.result.
+  server.on("/api/config/co2", HTTP_PUT, [] {
+    StaticJsonDocument<128> doc;
+    const Telemetry t = snapshotTelemetry();
+    if (deserializeJson(doc, server.arg("plain")) || (!doc["mode"].is<const char*>() && !doc["asc"].is<bool>())) {
+      server.send(400, "application/json", "{\"error\":\"mode or asc required\"}"); return;
+    }
+    bool aus = t.co2Mode != 0, asc = t.co2Asc != 0;
+    if (doc["mode"].is<const char*>()) {
+      const char* mode = doc["mode"].as<const char*>();
+      if (!strcmp(mode, "off")) aus = true;
+      else if (!strcmp(mode, "auto")) aus = false;
+      else { server.send(422, "application/json", "{\"error\":\"mode must be auto or off\"}"); return; }
+    }
+    if (doc["asc"].is<bool>()) asc = doc["asc"].as<bool>();
+    if (!t.co2Known) { server.send(409, "application/json", "{\"error\":\"sensor box without co2 support or not connected\"}"); return; }
+    if (!deviceCo2Config(aus, asc)) { server.send(503, "application/json", "{\"error\":\"sensor offline\"}"); return; }
+    server.send(202, "application/json", "{\"ok\":true}");
+  });
+  server.on("/api/co2/calibrate", HTTP_POST, [] {
+    StaticJsonDocument<96> doc;
+    int ppm = 425;
+    if (server.arg("plain").length() && !deserializeJson(doc, server.arg("plain"))) ppm = doc["ref_ppm"] | 425;
+    if (ppm < 400 || ppm > 2000) { server.send(422, "application/json", "{\"error\":\"ref_ppm 400-2000\"}"); return; }
+    if (!snapshotTelemetry().co2Known) { server.send(409, "application/json", "{\"error\":\"sensor box without co2 support or not connected\"}"); return; }
+    if (!deviceCo2Calibrate(static_cast<uint16_t>(ppm))) { server.send(503, "application/json", "{\"error\":\"sensor offline\"}"); return; }
+    server.send(202, "application/json", "{\"ok\":true}");
+  });
   server.on("/api/config/energy", HTTP_GET, [] { const Telemetry t=snapshotTelemetry(); StaticJsonDocument<96> doc; doc["price"]=t.energyPricePerKwh; String out;serializeJson(doc,out);server.send(200,"application/json",out); });
   server.on("/api/config/energy", HTTP_PUT, [] { StaticJsonDocument<96> doc; if(deserializeJson(doc,server.arg("plain"))||!doc["price"].is<float>()){server.send(422,"application/json","{\"error\":\"price must be a number\"}");return;} float price=doc["price"].as<float>(); if(price<0||price>10){server.send(422,"application/json","{\"error\":\"price out of range\"}");return;} displayPrefs.putFloat("energyPrice",price); Telemetry next=snapshotTelemetry(); next.energyPricePerKwh=price; next.shoreCostToday=next.shoreKwhToday*price; publishTelemetry(next); StaticJsonDocument<96> res; res["price"]=price; String out;serializeJson(res,out);server.send(200,"application/json",out); });
   server.on("/api/trip/start", HTTP_POST, [] { deviceResetTrip(); server.send(200,"application/json","{\"ok\":true}"); });
@@ -2797,7 +2935,7 @@ void beginWeb() {
       out += "]";
     };
     arr("inside", h.inside); arr("awning", h.awning); arr("outside", h.outside);
-    arr("battery", h.battery); arr("solar", h.solar); arr("shore", h.shore); arr("water", h.water); arr("pressure", h.pressure);
+    arr("battery", h.battery); arr("solar", h.solar); arr("shore", h.shore); arr("water", h.water); arr("pressure", h.pressure); arr("co2", h.co2);
     // Die Min/Max-Startwerte (+-1e9) duerfen nie als Messwert erscheinen:
     // ohne einen einzigen gueltigen Wert kam vorher 1000000000.0 in der Antwort.
     auto agg = [&](const char* key, float v, int nk) { out += ",\""; out += key; out += "\":"; num(v, nk); };
@@ -2809,6 +2947,7 @@ void beginWeb() {
     agg("water_delta", h.waterDelta, 0);
     agg("pressure_min", h.pressureMin, 1); agg("pressure_max", h.pressureMax, 1);
     out += ",\"pressure_sealevel\":"; out += h.pressureSeaLevel ? "true" : "false";
+    agg("co2_min", h.co2Min, 0); agg("co2_max", h.co2Max, 0);
     // Zeitfenster ausweisen: die Kennzahlen decken den ganzen gelesenen
     // Ausschnitt ab, das Diagramm nur dessen Ende. Ohne diese Angabe war der
     // Unterschied nicht erkennbar.
@@ -2855,17 +2994,8 @@ void beginWeb() {
     server.sendHeader("Content-Disposition", "attachment; filename=caravan-einstellungen.json");
     String out;serializeJson(doc,out);server.send(200,"application/json",out);
   });
-  // Captive-Portal: die ueblichen Erreichbarkeits-Checks der Betriebssysteme auf
-  // die Wasserwaage-Seite lenken -> beim Verbinden mit dem AP oeffnet sich das
-  // "Anmelden"-Fenster direkt mit der Seite. (DNS leitet ohnehin alles auf .4.1.)
-  server.on("/generate_204", HTTP_GET, serveLevel);       // Android
-  server.on("/gen_204", HTTP_GET, serveLevel);            // Android (alt)
-  server.on("/hotspot-detect.html", HTTP_GET, serveLevel);// iOS/macOS
-  server.on("/library/test/success.html", HTTP_GET, serveLevel);
-  server.on("/ncsi.txt", HTTP_GET, serveLevel);           // Windows
-  server.on("/connecttest.txt", HTTP_GET, serveLevel);    // Windows
-  server.on("/fwlink", HTTP_GET, serveLevel);
-  server.onNotFound(serveLevel);
+  // Kein Captive Portal: unbekannte Pfade werden nicht umgeleitet.
+  server.onNotFound([]() { server.send(404, "text/plain", "404"); });
   server.begin();
 }
 
@@ -3081,7 +3211,7 @@ void logTelemetry() {
   if (!file) { noteSdFailure("Datei nicht zu oeffnen"); return; }
   rotateCsvIfNeeded(file.size());
   if (file.size() == 0)
-    file.println("uptime_ms;epoch_s;valid;inside_c;outside_c;awning_c;pitch_mm;roll_mm;water_l;water_pct;battery_v;solar_w;shore_w;humidity_pct;dewpoint_c;battery_soc;pressure_hpa");
+    file.println("uptime_ms;epoch_s;valid;inside_c;outside_c;awning_c;pitch_mm;roll_mm;water_l;water_pct;battery_v;solar_w;shore_w;humidity_pct;dewpoint_c;battery_soc;pressure_hpa;co2_ppm");
   // Reale Zeit mitschreiben, sobald NTP sie liefert (0 = nur Uptime bekannt),
   // dazu ein Gueltigkeitsfeld: sonst ist beim Auswerten nicht unterscheidbar,
   // ob ein Wert gemessen oder nur ein Vorgabewert war.
@@ -3106,6 +3236,9 @@ void logTelemetry() {
   if (isfinite(t.pressure) && t.pressure > 300.0F && t.pressure < 1100.0F && (t.sensorOnline || t.dispInsideOk))
     snprintf(druckSp, sizeof(druckSp), "%.1f", t.pressure);
   else druckSp[0] = '\0';
+  char co2Sp[8];
+  if (co2Gueltig(t)) snprintf(co2Sp, sizeof(co2Sp), "%u", static_cast<unsigned>(t.co2Ppm));
+  else co2Sp[0] = '\0';
   // ANGEHAENGT, nicht eingeschoben: deviceLoadHistory() liest die Zeile mit einem
   // festen sscanf-Format ueber 13 Felder. Neue Spalten in der MITTE wuerden alles
   // dahinter verschieben - die Feuchte stuende dann als Nickwinkel im Diagramm,
@@ -3116,10 +3249,10 @@ void logTelemetry() {
   // folgenden Float als %s-Zeiger lesen und loeste nach 30 s einen Absturz aus.
   char csvLine[320];
   const int lineLen = snprintf(csvLine, sizeof(csvLine),
-      "%lu;%lld;%d;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%s;%s;%s;%s\n",
+      "%lu;%lld;%d;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%s;%s;%s;%s;%s\n",
       millis(), epoch, gueltig, t.insideC, t.outsideC, t.awningC,
       t.pitchMm, t.rollMm, t.waterLiters, t.waterPercent, t.batteryV, t.solarW, t.shoreW,
-      feuchteSp, taupunktSp, batterySp, druckSp);
+      feuchteSp, taupunktSp, batterySp, druckSp, co2Sp);
   const size_t geschrieben = lineLen > 0 && static_cast<size_t>(lineLen) < sizeof(csvLine)
       ? file.write(reinterpret_cast<const uint8_t*>(csvLine), static_cast<size_t>(lineLen))
       : 0;
@@ -3366,7 +3499,7 @@ class ZeilenLeser {
 
 // Rechnet den Verlauf aus. Laeuft im Verlaufs-Task, nie im loop()-Task.
 bool historyBerechne(HistoryData& out, uint8_t days, uint32_t& zeilen) {
-  out = HistoryData{};
+  out.~HistoryData(); new (&out) HistoryData();   // am Ort, ohne 1,6-KB-Zwischenobjekt auf dem Stapel
   zeilen = 0;
   if (days != 1 && days != 7) return false;
   const time_t now = time(nullptr);
@@ -3374,11 +3507,15 @@ bool historyBerechne(HistoryData& out, uint8_t days, uint32_t& zeilen) {
   const long long span = static_cast<long long>(days) * 86400;
   const long long start = static_cast<long long>(now) - span;
   constexpr int N = HISTORY_POINTS;
-  float sums[8][N] = {};
-  uint16_t counts[8][N] = {};
+  // static: nur der eine Verlaufs-Task rechnet; auf dem Stapel fuehrte das zum Ueberlauf.
+  static float sums[9][N];
+  static uint16_t counts[9][N];
+  memset(sums, 0, sizeof(sums));
+  memset(counts, 0, sizeof(counts));
   const int hoehe = deviceHoeheM();
   const bool aufMeer = hoehe != wetter::kHoeheUnbekannt;
   float pMin = INFINITY, pMax = -INFINITY;
+  float cMin = INFINITY, cMax = -INFINITY;
   float waterFirst = NAN, waterLast = NAN;
   long long waterFirstAt = LLONG_MAX, waterLastAt = 0;
   float inMin = INFINITY, inMax = -INFINITY, awMin = INFINITY, awMax = -INFINITY;
@@ -3412,8 +3549,10 @@ bool historyBerechne(HistoryData& out, uint8_t days, uint32_t& zeilen) {
       if (!isfinite(druck) || druck < 300.0F || druck > 1100.0F) druck = NAN;
       else if (aufMeer) druck = wetter::meereshoehe(druck, hoehe);
       if (isfinite(druck)) { pMin = fminf(pMin, druck); pMax = fmaxf(pMax, druck); }
-      const float values[8] = {inside, awning, outside, batterySoc, z.water, z.solar, z.shore, druck};
-      for (int k = 0; k < 8; ++k) {
+      const float co2 = isfinite(z.co2) && z.co2 >= 300.0F && z.co2 <= 40000.0F ? z.co2 : NAN;
+      if (isfinite(co2)) { cMin = fminf(cMin, co2); cMax = fmaxf(cMax, co2); }
+      const float values[9] = {inside, awning, outside, batterySoc, z.water, z.solar, z.shore, druck, co2};
+      for (int k = 0; k < 9; ++k) {
         if (!isfinite(values[k])) continue;
         sums[k][bucket] += values[k];
         if (counts[k][bucket] < UINT16_MAX) ++counts[k][bucket];
@@ -3478,10 +3617,11 @@ bool historyBerechne(HistoryData& out, uint8_t days, uint32_t& zeilen) {
     auto mean = [&](int k) { return counts[k][i] ? sums[k][i] / counts[k][i] : NAN; };
     out.inside[i] = mean(0); out.awning[i] = mean(1); out.outside[i] = mean(2);
     out.battery[i] = mean(3); out.water[i] = mean(4);
-    out.solar[i] = mean(5); out.shore[i] = mean(6); out.pressure[i] = mean(7);
+    out.solar[i] = mean(5); out.shore[i] = mean(6); out.pressure[i] = mean(7); out.co2[i] = mean(8);
   }
   out.pressureMin = isfinite(pMin) ? pMin : NAN; out.pressureMax = isfinite(pMax) ? pMax : NAN;
   out.pressureSeaLevel = aufMeer;
+  out.co2Min = isfinite(cMin) ? cMin : NAN; out.co2Max = isfinite(cMax) ? cMax : NAN;
   out.insideMin = isfinite(inMin) ? inMin : NAN; out.insideMax = isfinite(inMax) ? inMax : NAN;
   out.awningMin = isfinite(awMin) ? awMin : NAN; out.awningMax = isfinite(awMax) ? awMax : NAN;
   out.outsideMin = isfinite(outMin) ? outMin : NAN; out.outsideMax = isfinite(outMax) ? outMax : NAN;
@@ -3502,7 +3642,7 @@ void historyTask(void*) {
     g_histWunsch = wunsch & ~(1u << i);
     xSemaphoreGive(g_histMutex);
 
-    HistoryData h;
+    static HistoryData h;   // 1,6 KB; es laeuft immer nur ein Verlaufs-Task
     uint32_t zeilen = 0;
     const uint32_t t0 = millis();
     const bool ok = historyBerechne(h, i ? 7 : 1, zeilen);
@@ -3525,7 +3665,7 @@ void historyAnfordern(uint8_t bit) {
   g_histWunsch |= bit;
   if (!g_histLaeuft) {
     g_histLaeuft = true;
-    if (xTaskCreatePinnedToCore(historyTask, "history", 8192, nullptr, 1, nullptr, 0) != pdPASS) {
+    if (xTaskCreatePinnedToCore(historyTask, "history", 12288, nullptr, 1, nullptr, 0) != pdPASS) {
       g_histLaeuft = false;
       g_histWunsch = 0;
     }
@@ -3659,8 +3799,9 @@ void setup() {
   // Echte Uhrzeit per NTP (sobald das externe WLAN verbunden ist). Zeitzone
   // Deutschland inkl. Sommerzeit. Ermoeglicht spaeter die Auto-Abdunkelung.
   configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.google.com");
-  // dnsServer wird NICHT hier gestartet: loop() schaltet ihn ein, sobald ein
-  // Client am eigenen AP haengt (siehe Begruendung dort).
+  warnz::begin();
+  checkliste::begin();
+  ir::begin();
   beginWeb();
   // Sensor-Gateway (BLE) im Safe-Mode NICHT starten -> isoliert die haeufigste
   // Absturzursache; Display/AP/Web/Diagnose bleiben erreichbar.
@@ -3702,6 +3843,9 @@ void loop() {
   recordMaxDuration(maxLvglUs, startedAtUs);
   if (displayOnline) innenSensorTick();   // Innen-Sensor am Display (nur wenn gewaehlt)
   wetterTick();                           // Druckverlauf fuer die Wettertendenz
+  { static uint32_t warnTakt = 0;         // Warnliste, auch ohne Anzeige (Schnittstelle)
+    if (millis() - warnTakt >= 1000) { warnTakt = millis(); warnz::tick(anzeigeTelemetry()); checkliste::tick(snapshotTelemetry()); } }
+  { static uint32_t irTakt = 0; if (millis() - irTakt >= 50) { irTakt = millis(); ir::tick(anzeigeTelemetry()); } }
 
   // Karte wieder anfahren, wenn der Sensortask es angefordert hat.
   // beginStorage() schaltet ueber den I2C-Portexpander, an dem auch der
@@ -3743,20 +3887,6 @@ void loop() {
   }
 
   startedAtUs = micros();
-  // Captive-Portal-DNS nur laufen lassen, solange tatsaechlich jemand am
-  // eigenen AP haengt. Die Arduino-DNSServer-Bibliothek laesst sich weder an
-  // ein Interface binden noch nach Quelladresse filtern - sie beantwortet JEDE
-  // Anfrage auf UDP 53 mit 192.168.4.1. Bei WIFI_AP_STA heisst das: solange sie
-  // laeuft, ist das Geraet auch im Heim-/Campingplatz-WLAN ein DNS-Server, der
-  // alles falsch aufloest. Ohne AP-Client braucht niemand das Portal, also aus.
-  const bool portalNoetig = WiFi.softAPgetStationNum() > 0;
-  if (portalNoetig != dnsRunning) {
-    if (portalNoetig) { dnsServer.start(53, "*", WiFi.softAPIP()); }
-    else              { dnsServer.stop(); }
-    dnsRunning = portalNoetig;
-    sysLog(LogLevel::Info, "DNS", "Captive-Portal-DNS %s", portalNoetig ? "an (AP-Client verbunden)" : "aus (kein AP-Client)");
-  }
-  if (dnsRunning) dnsServer.processNextRequest();
   server.handleClient();
   phoneble::pump();
   if (otaDisplayPending && static_cast<int32_t>(millis() - otaDisplayStartAt) >= 0)
@@ -3789,7 +3919,7 @@ void loop() {
   // Komplettarbeit mit identischen Messwerten und halbiert die periodische Last.
   if (displayOnline && millis()-lastUiAt>1000) {
     startedAtUs = micros();
-    ui.update(snapshotTelemetry());
+    ui.update(anzeigeTelemetry());
     recordMaxDuration(maxUiUs, startedAtUs);
     lastUiAt=millis();
   }

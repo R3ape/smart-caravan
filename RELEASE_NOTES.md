@@ -1,7 +1,21 @@
+> **Vorabversion (Pre-Release) zum Ausprobieren.** CO2-Sensor (SCD41) und Infrarot-Steuerung sind noch **nicht** an echter Hardware geprüft. Wer auf Nummer sicher gehen will, bleibt bei 2.2.5.
+
+### Neu
+- **Warnungen:** Warnliste mit Quittieren, unter anderem für Gas, Wasser, Batterie, Frost und Landstrom-Auslastung; Schwellen am Display einstellbar.
+- **Checkliste zur Abfahrt und Ankunft** mit Vollbild-Ansicht.
+- **CO2 in der Sensorbox (SCD41, optional):** Anzeige, Warnstufen und Verlauf. *Ungetestet mit echtem Sensor.*
+- **Infrarot-Fernbedienung (optional, GPIO 6 am Display):** Befehle anlernen und senden. *Ungetestet mit echter Hardware.*
+- **Testmodus:** Werte simulieren, um Warnungen ohne Hardware zu prüfen (siebenmal auf das Symbol neben „Gerät und Diagnose“ tippen).
+- Für Apps: `api_level` 2 und `/api/warnings`, beschrieben in `APP-INTEGRATION.md`.
+
+### Geändert
+- **Kein Captive Portal mehr.** Beim Verbinden mit dem Caravan-WLAN öffnet sich kein „Anmelden“-Fenster mehr; die Oberfläche erreichst du unter `http://192.168.4.1`. Meldet das Handy „kein Internet“, die Verbindung beibehalten.
+- Der Systemstatus oben rechts steckt jetzt im Warnsymbol; der Dialog ist über die Warnliste erreichbar.
+
 ### Behoben
-- **Ein einzelner Temperaturfühler (DS18B20) wurde erkannt, aber sofort wieder vergessen.** Der Sensor las „Außen“ und „Vorzelt“ immer beide. Bei nur einem Fühler gab der leere zweite Platz −127 °C, das galt als Kabelbruch: Der Sensor vergaß den Fühler und suchte den Bus alle 10 Sekunden neu. Im Zuordnungsdialog blitzte der Fühler nur kurz auf. Jetzt gilt ein einzelner Fühler als „Außen“ und bleibt erhalten, „Vorzelt“ bleibt leer. Eine Zuordnung am Display wird nur noch bei mehreren Fühlern verlangt. Ein zugeordneter Fühler, der am Bus fehlt, bleibt ein Fehler.
+- Das Display startete in den Testständen dieser Version beim Öffnen des Verlaufs neu.
 
 ### Hinweis
-- Cockpit 2.2.5 und Sensor 1.20.9. Geändert ist nur der **Sensor**; das Display ist unverändert, seine Versionsnummer zählt nur mit. Zum Aktualisieren genügt `CaravanSensor-1.20.9.scu`. `CaravanUpdate-2.2.5.scu` spielt Sensor und Display zusammen ein.
-- Wer nur einen Fühler und kein Vorzelt hat, schaltet das Modul „Vorzelt“ unter Setup → Module aus, sonst meldet die Statusliste dort „kein Messwert“.
-- Am Gerät bestätigt an einem Sensor am Rechner: Der Fühler bleibt dauerhaft in der Liste. Die Rückmeldung eines Kunden steht noch aus.
+- Cockpit 2.3.2 und Sensor 1.21.0. Zum Aktualisieren genügt `CaravanUpdate-2.3.2.scu` (Sensor und Display zusammen).
+- Anschluss der neuen Teile: `ANSCHLUSS.md`. Testliste: `docs/PHASE-1-ABSCHLUSS.md`.
+- Am Gerät bestätigt (Stand 2.3.1): Display läuft stabil, Verlauf, Warnliste, Testmodus, bisherige App. Noch offen: CO2-Sensor, Infrarot und der Wegfall des Captive Portals.

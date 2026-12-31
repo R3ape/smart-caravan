@@ -68,6 +68,10 @@ lauf test_shore
 lauf test_hist
 lauf test_scan
 lauf test_feuchte
+lauf test_warnungen
+lauf test_checkliste
+lauf test_ir
+lauf test_testmodus
 lauf test_innen
 lauf test_wetter
 lauf test_level_learning -I sensor-esp/include
@@ -75,6 +79,7 @@ lauf test_mopeka -I sensor-esp/include
 lauf test_jbdauth -I sensor-esp/include
 lauf test_solarstate -I sensor-esp/include
 lauf test_ds18slots -I sensor-esp/include
+lauf test_co2 -I sensor-esp/include
 lauf test_solarphase -I display-esp-next/include
 lauf test_senso4s -I sensor-esp/include
 lauf test_wasserpaket -I sensor-esp/include

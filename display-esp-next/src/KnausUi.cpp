@@ -1,4 +1,9 @@
 #include "KnausUi.h"
+#include "GasBatterie.h"
+#include "Warnzentrale.h"
+#include "ChecklisteSpeicher.h"
+#include "IrSteuerung.h"
+#include "Testmodus.h"
 #include "Drehung.h"
 #include "GasVerbrauch.h"
 #include "Sonnenstand.h"
@@ -274,6 +279,9 @@ void setNum2(lv_obj_t* a, lv_obj_t* b, const char* fmt, float v, const char* naT
 }
 }  // namespace
 
+static lv_obj_t* mkAction(lv_obj_t* parent, const char* text, int32_t x, int32_t y, int32_t w, int32_t h,
+                          const char* toastMsg, lv_event_cb_t cb = nullptr, void* ud = nullptr);
+
 // ============================ Aufbau ============================
 void KnausUi::begin() {
   uiFont14 = lv_font_montserrat_14; uiFont14.fallback = &umlaut_font_14;
@@ -343,6 +351,8 @@ void KnausUi::begin() {
     pages_[WATER] = neueSeite(pages_[WATER]);     buildViewWater(pages_[WATER], false);
     pages_[ENERGY] = neueSeite(pages_[ENERGY]);   buildViewEnergy(pages_[ENERGY], false);
     pages_[HISTORY] = neueSeite(pages_[HISTORY]); buildViewHistory(pages_[HISTORY], false);
+    // Links neben der Navigationsleiste, auf jeder Seite erreichbar.
+    mkAction(root, "Abfahrt", 14, 533, 184, 52, nullptr, onChecklistOpen, this);
   }
   buildSettings(pages_[SETTINGS]);
   if (!portrait_) {   // Einstellungen: niedrigere Seite, senkrecht wischbar
@@ -418,25 +428,19 @@ void KnausUi::buildTopbar(lv_obj_t* screen) {
   pageTitle_ = mkLabel(bar, "Alles im Blick", 24, 12, TXT, &lv_font_montserrat_32);
   pageSubtitle_ = mkLabel(bar, "", 25, 40, MUTED, &uiFont14);
   // Zustandspunkte (Sensor, AP, SD, WLAN) in einer Reihe
-  dotBle_ = mkBox(bar, 440, 28, 8, 8, PRESSED, 5, PRESSED);
-  mkLabel(bar, "Sensor", 454, 22, MUTED, &uiFont14);
-  dotAp_ = mkBox(bar, 520, 28, 8, 8, PRESSED, 5, PRESSED);
-  mkLabel(bar, "AP", 534, 22, MUTED, &uiFont14);
-  dotSd_ = mkBox(bar, 568, 28, 8, 8, PRESSED, 5, PRESSED);
-  mkLabel(bar, "SD", 582, 22, MUTED, &uiFont14);
-  dotWlan_ = mkBox(bar, 616, 28, 8, 8, PRESSED, 5, PRESSED);
-  mkLabel(bar, "WLAN", 630, 22, MUTED, &uiFont14);
-  date_ = mkLabel(bar, "--.--.----", 700, 24, MUTED, &uiFont14);
-  mkBox(bar, 806, 16, 1, 30, LINE, 0, LINE);
-  clock_ = mkLabel(bar, "--:--", 820, 14, TXT, &uiFont24);
-  mkBox(bar, 897, 16, 1, 30, LINE, 0, LINE);
-  lv_obj_t* statusHit = mkBox(bar, 902, 0, 122, 62, BG, 0, BG);
-  lv_obj_set_style_bg_opa(statusHit, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_border_width(statusHit, 0, 0);
-  lv_obj_add_flag(statusHit, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(statusHit, onStatusOpen, LV_EVENT_CLICKED, this);
-  dotSys_ = mkBox(statusHit, 5, 26, 11, 11, GREEN, 6, GREEN);
-  systemText_ = mkLabel(statusHit, "System --", 25, 22, MUTED, &uiFont14);
+  dotBle_ = mkBox(bar, 376, 28, 8, 8, PRESSED, 5, PRESSED);
+  mkLabel(bar, "Sensor", 390, 22, MUTED, &uiFont14);
+  dotAp_ = mkBox(bar, 456, 28, 8, 8, PRESSED, 5, PRESSED);
+  mkLabel(bar, "AP", 470, 22, MUTED, &uiFont14);
+  dotSd_ = mkBox(bar, 504, 28, 8, 8, PRESSED, 5, PRESSED);
+  mkLabel(bar, "SD", 518, 22, MUTED, &uiFont14);
+  dotWlan_ = mkBox(bar, 552, 28, 8, 8, PRESSED, 5, PRESSED);
+  mkLabel(bar, "WLAN", 566, 22, MUTED, &uiFont14);
+  date_ = mkLabel(bar, "--.--.----", 680, 24, MUTED, &uiFont14);
+  mkBox(bar, 818, 16, 1, 30, LINE, 0, LINE);
+  clock_ = mkLabel(bar, "--:--", 832, 14, TXT, &uiFont24);
+  // Ein Symbol fuer alles: Warnungen und Systemzustand; der Systemstatus liegt im Dialog.
+  buildWarnBadge(bar, 912, 7, 100);
 
   // Leiste unten: eine Pille, die aktive Seite hat eine helle Flaeche.
   lv_obj_t* nav = mkBox(screen, 212, 526, 600, 66, RAIL, 33, LINE);
@@ -468,9 +472,6 @@ void KnausUi::buildTopbar(lv_obj_t* screen) {
     navBtns_[i] = b;
   }
 }
-
-static lv_obj_t* mkAction(lv_obj_t* parent, const char* text, int32_t x, int32_t y, int32_t w, int32_t h,
-                          const char* toastMsg, lv_event_cb_t cb = nullptr, void* ud = nullptr);
 
 // ---- Hochkant-Hilfen ----
 
@@ -716,15 +717,9 @@ void KnausUi::buildPortrait(lv_obj_t* screen) {
   lv_obj_set_style_border_width(bar, 0, 0);
   pageTitle_ = mkLabel(bar, "Alles im Blick", 20, 12, TXT, &lv_font_montserrat_32);
   pageSubtitle_ = mkLabel(bar, "", 21, 43, MUTED, &uiFont14);
+  buildWarnBadge(bar, 228, 11, 76);
   date_ = mkLabel(bar, "--.--.----", 312, 20, MUTED, &uiFont14);
   clock_ = mkLabel(bar, "--:--", 490, 12, TXT, &uiFont24);
-  lv_obj_t* statusHit = mkBox(bar, 470, 38, 128, 30, BG, 0, BG);
-  lv_obj_set_style_bg_opa(statusHit, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_border_width(statusHit, 0, 0);
-  lv_obj_add_flag(statusHit, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(statusHit, onStatusOpen, LV_EVENT_CLICKED, this);
-  dotSys_ = mkBox(statusHit, 8, 10, 11, 11, GREEN, 6, GREEN);
-  systemText_ = mkLabel(statusHit, "System --", 26, 6, MUTED, &uiFont14);
 
   // Navigation unten
   lv_obj_t* nav = mkBox(screen, 0, 1024 - NAV, W, NAV, RAIL, 0, LINE);
@@ -855,7 +850,7 @@ void KnausUi::portraitHistory(lv_obj_t* page) {
   lv_obj_t* left = lv_obj_get_child(src, 0);
   lv_obj_t* right = lv_obj_get_child(src, 1);
   lv_obj_set_parent(left, page); setBox(left, 16, 8, 568, 470);
-  for (int i = 0; i < 6; ++i) setBox(histTab_[i], 16 + i * 90, 44, 86, 40);
+  for (int i = 0; i < 7; ++i) setBox(histTab_[i], 16 + i * 77, 44, 74, 40);
   setBox(histChart_, 16, 96, 536, 350);
   setBox(histEmptyLbl_, 40, 230);
   lv_obj_set_parent(right, page); setBox(right, 16, 486, 568, 356);
@@ -1410,9 +1405,9 @@ void KnausUi::buildEnergy(lv_obj_t* page) {
 
 void KnausUi::buildHistory(lv_obj_t* page) {
   lv_obj_t* left = panelT(page, 12, 8, 548, 503, "Verlauf / SD-Protokoll");
-  static const char* tabs[6] = {"Temperatur", "Wasser", "Solar", "Landstrom", "Batterie", "Druck"};
-  for (int i = 0; i < 6; ++i) {
-    histTab_[i] = mkAction(left, tabs[i], 16 + i * 86, 42, 82, 48, nullptr, onHistTab, this);
+  static const char* tabs[7] = {"Temperatur", "Wasser", "Solar", "Landstrom", "Batterie", "Druck", "CO2"};
+  for (int i = 0; i < 7; ++i) {
+    histTab_[i] = mkAction(left, tabs[i], 16 + i * 74, 42, 71, 48, nullptr, onHistTab, this);
     lv_obj_set_style_text_font(lv_obj_get_child(histTab_[i], 0), &uiFont14, 0);   // sechs Reiter: kleinere Schrift
     lv_obj_set_user_data(histTab_[i], (void*)(intptr_t)i);
     if (g_neuerLook) lv_obj_set_style_radius(histTab_[i], 24, 0);
@@ -1597,9 +1592,9 @@ void KnausUi::buildEnergyWide(lv_obj_t* page) {
 
 void KnausUi::buildHistoryWide(lv_obj_t* page) {
   lv_obj_t* left = panelT(page, 0, 0, 700, 458, "Verlauf / SD-Protokoll");
-  static const char* tabs[6] = {"Temperatur", "Wasser", "Solar", "Landstrom", "Batterie", "Druck"};
-  for (int i = 0; i < 6; ++i) {
-    histTab_[i] = mkAction(left, tabs[i], 16 + i * 112, 42, 106, 44, nullptr, onHistTab, this);
+  static const char* tabs[7] = {"Temperatur", "Wasser", "Solar", "Landstrom", "Batterie", "Druck", "CO2"};
+  for (int i = 0; i < 7; ++i) {
+    histTab_[i] = mkAction(left, tabs[i], 16 + i * 96, 42, 92, 44, nullptr, onHistTab, this);
     lv_obj_set_user_data(histTab_[i], (void*)(intptr_t)i);
     if (g_neuerLook) lv_obj_set_style_radius(histTab_[i], 24, 0);
   }
@@ -1733,7 +1728,7 @@ void KnausUi::buildViewHome(lv_obj_t* page, bool pt) {
   layoutHero();
 
   // Wohnklima als Tabelle
-  const int32_t kx = pt ? 16 : 656, ky = pt ? 384 : 0, kw = pt ? 568 : 328, kh = pt ? 372 : 368;
+  const int32_t kx = pt ? 16 : 656, ky = pt ? 384 : 0, kw = pt ? 568 : 328, kh = pt ? 312 : 368;
   lv_obj_t* kl = vKarte(page, kx, ky, kw, kh);
   pressFeedback(kl);
   lv_obj_add_flag(kl, LV_OBJ_FLAG_CLICKABLE);
@@ -1742,7 +1737,7 @@ void KnausUi::buildViewHome(lv_obj_t* page, bool pt) {
   mkIcon(kl, &icon_thermo, 19, 17, BLUE, 288);
   mkLabel(kl, "Wohnklima", 76, 18, TXT, &uiFont24);
   mkIcon(kl, &icon_chevron, kw - 44, 23, MUTED, 192);
-  climBaseY_ = 64; climStep_ = pt ? 70 : 62;
+  climBaseY_ = 64; climStep_ = pt ? 56 : 62;
   const char* namen[4] = {"Innen", deviceAwningLabel() ? "Vorzelt" : "Innen 2", "Au\xC3\x9F" "en", "Wetter"};
   lv_obj_t* werte[4] = {coInside_, coAwning_, coOutside_, nullptr};
   for (int i = 0; i < 4; ++i) {
@@ -1763,10 +1758,16 @@ void KnausUi::buildViewHome(lv_obj_t* page, bool pt) {
     lv_obj_set_parent(coHoehe_, kl); setBox(coHoehe_, 24, kh - 32, kw - 48);
     lv_obj_set_style_text_align(coHoehe_, LV_TEXT_ALIGN_LEFT, 0);
   }
+  homeAc_ = mkAction(kl, "Klima", kw - 120, 10, 108, 44, nullptr, onAcOpen, this);
+  lv_obj_add_flag(homeAc_, LV_OBJ_FLAG_HIDDEN);   // erst bei "Senden" und angelerntem Befehl
+  homeCo2_ = mkLabel(kl, "", kw - 24 - 150, kh - 32, MUTED, &uiFont16);
+  lv_obj_set_width(homeCo2_, 150);
+  lv_obj_set_style_text_align(homeCo2_, LV_TEXT_ALIGN_RIGHT, 0);
   layoutClimate();
 
   // Energie als Streifen
-  const int32_t ey = pt ? 768 : 380, eh = pt ? 84 : 78;
+  const int32_t ey = pt ? 708 : 380, eh = pt ? 84 : 78;
+  if (pt) mkAction(page, "Abfahrt", x0, 804, pw, 56, nullptr, onChecklistOpen, this);
   lv_obj_t* en = vKarte(page, x0, ey, pw, eh);
   pressFeedback(en);
   lv_obj_add_flag(en, LV_OBJ_FLAG_CLICKABLE);
@@ -1911,6 +1912,8 @@ void KnausUi::buildViewEnergy(lv_obj_t* page, bool pt) {
   kreis(cxb, cy, 124, GREEN, "Batterie", eBmsSoc_, &lv_font_montserrat_32);
   kreis(cxv, cy, 112, LINE2, "Verbrauch", flowCons_, &uiFont20);
   eNodeShore_ = kreis(cxb, cy + 140, 100, BLUE, "Landstrom", eShoreW_, &uiFont18);
+  lv_obj_add_flag(eNodeShore_, LV_OBJ_FLAG_CLICKABLE);   // Antippen: Auslastung und Absicherung
+  lv_obj_add_event_cb(eNodeShore_, onShoreOpen, LV_EVENT_CLICKED, this);
   if (eBmsRuntime_) { lv_obj_set_parent(eBmsRuntime_, flow); setBox(eBmsRuntime_, fw - 24 - 284, 20); }
 
   // Werte
@@ -1953,9 +1956,9 @@ void KnausUi::buildViewEnergy(lv_obj_t* page, bool pt) {
 
 void KnausUi::buildViewHistory(lv_obj_t* page, bool pt) {
   const int32_t pw = pt ? 568 : 984, x0 = pt ? 16 : 0;
-  for (int i = 0; i < 6; ++i) {
+  for (int i = 0; i < 7; ++i) {
     lv_obj_set_parent(histTab_[i], page);
-    if (pt) setBox(histTab_[i], x0 + i * 94, 0, 90, 44); else setBox(histTab_[i], i * 122, 0, 116, 44);
+    if (pt) setBox(histTab_[i], x0 + i * 81, 0, 78, 44); else setBox(histTab_[i], i * 104, 0, 100, 44);
     if (pt) lv_obj_set_style_text_font(lv_obj_get_child(histTab_[i], 0), &uiFont14, 0);   // sechs Reiter auf 568 px
   }
   for (int k = 0; k < 2; ++k) {
@@ -2113,6 +2116,10 @@ void KnausUi::buildSettings(lv_obj_t* page) {
     lv_obj_t* tile = mkBox(c, BH + 14, 0, BH, BH, PANEL, 18, LINE);
     lv_obj_remove_flag(tile, LV_OBJ_FLAG_CLICKABLE);
     mkIcon(tile, usym[i], 12, 12, ufb[i], 288);
+    if (i == kSetGeraet) {   // versteckt: siebenmal auf das Symbol tippen oeffnet den Testmodus
+      lv_obj_add_flag(tile, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_add_event_cb(tile, onTestTipp, LV_EVENT_CLICKED, this);
+    }
     mkLabel(c, titles[i], 2 * BH + 28, 13, TXT, &uiFont24);
   }
   const int32_t ky = pt ? 0 : 7;     // in den niedrigen Querformat-Karten sitzt der Kopf etwas tiefer
@@ -2271,6 +2278,12 @@ void KnausUi::buildSettings(lv_obj_t* page) {
     if (pt) mkAction(k, "Einstellen", IN, 84, knopfB(1), BH, nullptr, onInnenOpen, this);
     else mkAction(k, "Einstellen", W - IN - 240, 16, 240, BH, nullptr, onInnenOpen, this);
     refreshInnenSub();
+    k = karte(2, RH);
+    kopf(k, "CO2-Sensor", "SCD41 an der Sensor-Box");
+    knopf(k, "Einstellen", 0, 1, onCo2Open);
+    k = karte(2, RH);
+    kopf(k, "Klimaanlage (Infrarot)", "Anlernen und Senden \xC3\xBC" "ber den Anschluss GPIO");
+    knopf(k, "Einstellen", 0, 1, onAcSettings);
   }
 
   // ---------- Unterseite 3: Zubehoer und Zuordnung ----------
@@ -2288,6 +2301,9 @@ void KnausUi::buildSettings(lv_obj_t* page) {
     kopf(k, "F\xC3\xBChler und Waage", "DS18B20 zuordnen, Gas einrichten");
     knopf(k, "Temperatur", 0, 2, onRomOpen);
     knopf(k, "Gas", 1, 2, onGasOpen);
+    k = karte(3, RH);
+    kopf(k, "Abfahrts-Checkliste", "Punkte ausblenden und eigene erg\xC3\xA4nzen");
+    knopf(k, "Bearbeiten", 0, 1, onChecklistSettings);
   }
 
   // ---------- Unterseite 4: WLAN und Handy ----------
@@ -2330,6 +2346,9 @@ void KnausUi::buildSettings(lv_obj_t* page) {
     priceCurLbl_ = mkLabel(k, "-- EUR/kWh", pt ? W - IN - 220 : W - IN - 280 - 12 - 200, pt ? 16 : 32, TXT, &uiFont20);
     lv_obj_set_width(priceCurLbl_, pt ? 220 : 200); lv_obj_set_style_text_align(priceCurLbl_, LV_TEXT_ALIGN_RIGHT, 0);
     knopf(k, "Strompreis \xC3\xA4ndern", 0, 1, onPriceOpen);
+    k = karte(5, RH);
+    kopf(k, "Warnungen", "Frost und Absicherung am Stellplatz");
+    knopf(k, "Einstellen", 0, 1, onWarnSettings);
   }
 
   // ---------- Unterseite 6: Geraet und Diagnose (nur Anzeige) ----------
@@ -2652,6 +2671,17 @@ void KnausUi::closeModal() {
   waterCalOpen_ = false; wCalCapTA_ = nullptr; wCalMeasLbl_ = nullptr;
   wCalEmptyLbl_ = nullptr; wCalFullLbl_ = nullptr;
   climateOpen_ = false; climSrc_ = nullptr;
+  warnOpen_ = false; warnList_ = nullptr; warnFoot_ = nullptr;
+  for (auto& o : wsTank_) o = nullptr;
+  for (auto& o : wsFrost_) o = nullptr;
+  for (auto& o : wsFuse_) o = nullptr;
+  shoreOpen_ = false; shA_ = shLimit_ = shFree_ = shBar_ = shNote_ = nullptr;
+  ckList_ = ckProgress_ = ckBar_ = ckNameTA_ = nullptr;
+  climCo2Name_ = climCo2_ = co2Status_ = nullptr;
+  if (acDialog_ == 3) ir::lernAbbruch();
+  acDialog_ = 0; acInfo_ = nullptr; acNameTA_ = nullptr;
+  for (auto& o : co2ModeBtn_) o = nullptr;
+  for (auto& o : co2AscBtn_) o = nullptr;
   for (auto& l : climVal_) l = nullptr;
   climBox_ = climDispName_ = climDisp_ = climBoxRh_ = climDispRh_ = nullptr;
   climPressName_ = climWetter_ = climWetterInfo_ = hoeheTA_ = nullptr;
@@ -3449,21 +3479,6 @@ void KnausUi::openGasModal() {
 // Bericht schickt; sonst (aelterer Sensor, Verbindung weg) gilt die Wahl am Display.
 static uint8_t gasQuelleVon(const Telemetry& t) {
   return t.gasReportKnown ? t.gasSource : deviceGasSource();
-}
-
-// Sensorbatterie in Prozent, wie ESPHome: CR2032, 2,2 V leer, 2,85 V voll.
-static int mopekaBatteriePct(uint16_t milliV) {
-  const float p = (milliV / 1000.0F - 2.2F) / 0.65F * 100.0F;
-  return p < 0 ? 0 : p > 100 ? 100 : static_cast<int>(p);
-}
-
-// Sensorbatterie in Prozent: Mopeka liefert mV (umgerechnet), der Senso4s gleich Prozent
-// (0xFFFF = unbekannt). -1 = keine Angabe.
-static int gasBatteriePct(const Telemetry& t, uint8_t quelle) {
-  if (!t.gasReportKnown || !(t.gasFlags & GAS_FLAG_SEEN)) return -1;
-  if (quelle == GAS_SRC_MOPEKA) return t.gasSensorMilliV > 0 ? mopekaBatteriePct(t.gasSensorMilliV) : -1;
-  if (quelle == GAS_SRC_SENSO4S) return t.gasSensorMilliV <= 100 ? static_cast<int>(t.gasSensorMilliV) : -1;
-  return -1;
 }
 
 // Zustand, den der Senso4s selbst meldet (BleLink.h: quality). nullptr = in Ordnung.
@@ -4663,6 +4678,8 @@ void KnausUi::openClimateModal() {
   climDisp_ = mkLabel(p, "--", 280, 332, TXT, &uiFont24);
   climBoxRh_ = mkLabel(p, "", 24, 366, MUTED, &uiFont14);
   climDispRh_ = mkLabel(p, "", 280, 366, MUTED, &uiFont14);
+  climCo2Name_ = mkLabel(p, "CO2", 536, 300, MUTED, &uiFont16);
+  climCo2_ = mkLabel(p, "", 536, 332, TXT, &uiFont24);
   climVal_[6] = mkLabel(p, "", 24, 394, TXT, &uiFont16);
   // Wettertendenz aus dem Luftdruck, in Worten. Eine Tendenz, keine Vorhersage.
   climWetter_ = mkLabel(p, "", 24, 424, TXT, &uiFont16);
@@ -4736,6 +4753,11 @@ void KnausUi::refreshClimateModal(const Telemetry& t) {
     case feuchte::Stufe::Warnung: hinweis = tr("Kondensationsgefahr: wenig Reserve zum Taupunkt"); farbe = AMBER; break;
     case feuchte::Stufe::Ok:      hinweis = tr("Kein Kondensationsrisiko"); farbe = GREEN; break;
     default:                      hinweis = tr("Keine Luftfeuchte vorhanden, daher keine Kondensationsbewertung"); farbe = MUTED; break;
+  }
+  // Hohes CO2 fuehrt auch ohne Feuchteproblem zu "Lueften".
+  if (l.stufe != feuchte::Stufe::Akut && co2Gueltig(t) && t.co2Level) {
+    hinweis = t.co2Level >= 2 ? tr("Jetzt l\xC3\xBC" "ften: CO2 sehr hoch") : tr("L\xC3\xBC" "ften empfohlen: CO2 erh\xC3\xB6ht");
+    farbe = t.co2Level >= 2 ? REDC : AMBER;
   }
   const char* cur = lv_label_get_text(climVal_[6]);
   if (!cur || strcmp(cur, hinweis) != 0) lv_label_set_text(climVal_[6], hinweis);
@@ -5188,7 +5210,9 @@ void KnausUi::feuchteWarnung(const Telemetry& t) {
   // Kurz genug fuer EINE Zeile. Die hochgestellte 3 fehlt im Zeichensatz und
   // erschien als Kaestchen - deshalb "g/m3" ausgeschrieben.
   char tat[176];
-  if (l.lueftenHilft)
+  if (!l.lueftenHilft && co2Gueltig(t) && t.co2Level)
+    snprintf(tat, sizeof(tat), "%s", tr("L\xC3\x9C" "FTEN wegen CO2 - gegen die Feuchte zus\xC3\xA4tzlich heizen oder entfeuchten"));
+  else if (l.lueftenHilft)
     snprintf(tat, sizeof(tat),
              tr("JETZT QUERL\xC3\x9C" "FTEN - drau\xC3\x9F" "en h\xC3\xB6" "chstens %s g/m3 Wasser, drinnen %s g/m3"),
              zahl(z1, sizeof(z1), "%.1f", l.aussenHoechstensGm3),
@@ -5446,6 +5470,13 @@ void KnausUi::update(const Telemetry& t) {
   // Waehrend der Wizard laeuft nur die Live-Status-Schritte auffrischen; die
   // (verdeckten) Hauptseiten muessen nicht neu gezeichnet werden.
   feuchteWarnung(t);   // vor dem Wizard-Ausstieg: die Warnung gilt immer
+  refreshWarnBadge();
+  if (modal_ && shoreOpen_) refreshShoreModal(t);
+  refreshCo2(t);
+  refreshAc();
+  refreshTest();
+  if (modal_ && ckList_ && checkliste::liste().version() != ckVersion_) fillChecklist();
+  if (modal_ && warnOpen_ && warnz::liste().version() != warnVersion_) fillWarnList();
   if (wiz_ && !lv_obj_has_flag(wiz_, LV_OBJ_FLAG_HIDDEN)) { wizRefreshLive(); return; }
   char b[48];
 
@@ -5486,18 +5517,7 @@ void KnausUi::update(const Telemetry& t) {
     return (st == ModState::Ok || st == ModState::Stale) ? v : NAN;
   };
 
-  // SYS-Ampel oben rechts (gruen = OK/Info, gelb = Warnung, rot = Fehler).
-  if (dotSys_) {
-    const uint32_t sc = rep.overall == Severity::Warning ? AMBER
-                      : rep.overall >= Severity::Error ? REDC : GREEN;
-    lv_obj_set_style_bg_color(dotSys_, lv_color_hex(sc), 0);
-    lv_obj_set_style_border_color(dotSys_, lv_color_hex(sc), 0);
-  }
-  if (systemText_) {
-    const char* sys = rep.overall >= Severity::Error ? "Fehler"
-                    : rep.overall == Severity::Warning ? "Warnung" : "System OK";
-    textWennAnders(systemText_, sys);
-  }
+  sysSchwere_ = static_cast<uint8_t>(rep.overall);   // faerbt das Warnsymbol, siehe refreshWarnBadge()
   if (homeStatusFirst_) {
     const bool connected = t.sensorOnline;
     const bool healthy = connected && rep.overall <= Severity::Info;
@@ -5835,9 +5855,9 @@ void KnausUi::onHistPeriod(lv_event_t* e) {
 
 // Chart und Kennzahlen verwenden dasselbe Zeitfenster. Luecken bleiben leer.
 void KnausUi::showHistory(int tab) {
-  if (tab < 0 || tab > 5 || !histChart_ || !histSeries_ || !histSeries2_) return;
+  if (tab < 0 || tab > 6 || !histChart_ || !histSeries_ || !histSeries2_) return;
   histActive_ = tab;
-  for (int k = 0; k < 6; ++k)
+  for (int k = 0; k < 7; ++k)
     if (histTab_[k]) lv_obj_set_style_bg_color(histTab_[k], lv_color_hex(k == tab ? SELECTED : (g_neuerLook ? WELL : PANEL2)), 0);
   for (int k = 0; k < 2; ++k)
     if (histPeriodBtn_[k]) lv_obj_set_style_bg_color(histPeriodBtn_[k], lv_color_hex(histPeriod_ == (k ? 7 : 1) ? SELECTED : (g_neuerLook ? WELL : PANEL2)), 0);
@@ -5875,6 +5895,7 @@ void KnausUi::showHistory(int tab) {
     case 3: src = ok ? h.shore : nullptr; col = GREEN; break;
     case 4: src = ok ? h.battery : nullptr; col = GREEN; break;
     case 5: src = ok ? h.pressure : nullptr; col = CYAN;  break;
+    case 6: src = ok ? h.co2 : nullptr; col = GREEN; break;
     default: src = ok ? h.inside : nullptr; secondary = ok ? h.awning : nullptr; col = AMBER; break;
   }
   lv_chart_set_series_color(histChart_, histSeries_, lv_color_hex(col));
@@ -5890,7 +5911,7 @@ void KnausUi::showHistory(int tab) {
     // Wird noch im Hintergrund gerechnet (nach dem Start oder beim ersten Aufruf), steht
     // das da, statt "keine Daten"; update() zeichnet neu, sobald das Ergebnis fertig ist.
     if (histEmptyLbl_) lv_label_set_text(histEmptyLbl_, deviceHistoryLoading() ? "Verlauf wird geladen ..."
-        : tab == 4 ? "Noch keine Batteriedaten im Protokoll" : tab == 5 ? "Noch keine Luftdruckdaten im Protokoll" : "Noch keine Verlaufsdaten im Zeitraum");
+        : tab == 4 ? "Noch keine Batteriedaten im Protokoll" : tab == 5 ? "Noch keine Luftdruckdaten im Protokoll" : tab == 6 ? "Noch keine CO2-Daten im Protokoll" : "Noch keine Verlaufsdaten im Zeitraum");
     if (histEmptyLbl_) lv_obj_remove_flag(histEmptyLbl_, LV_OBJ_FLAG_HIDDEN);
     lv_chart_set_point_count(histChart_, 1);
     lv_chart_set_axis_range(histChart_, LV_CHART_AXIS_PRIMARY_Y, 0, 1);
@@ -6609,4 +6630,869 @@ void KnausUi::refreshStatusModal() {
     const char* cur = lv_label_get_text(statusDiagLbl_);
     if (!cur || strcmp(cur, b) != 0) lv_label_set_text(statusDiagLbl_, b);
   }
+}
+
+
+// ---- Warnliste --------------------------------------------------------------
+static uint32_t warnFarbe(warn::Stufe s) {
+  return s == warn::Stufe::Alarm ? REDC : s == warn::Stufe::Warnung ? AMBER
+       : s == warn::Stufe::Hinweis ? CYAN : MUTED;
+}
+
+void KnausUi::buildWarnBadge(lv_obj_t* bar, int32_t x, int32_t y, int32_t w) {
+  warnBtn_ = mkBox(bar, x, y, w, 48, PANEL, 14, LINE);
+  pressFeedback(warnBtn_);
+  lv_obj_add_flag(warnBtn_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(warnBtn_, onWarnOpen, LV_EVENT_CLICKED, this);
+  warnBtnLbl_ = mkLabel(warnBtn_, LV_SYMBOL_WARNING, 0, 0, MUTED, &uiFont20);
+  lv_obj_align(warnBtnLbl_, LV_ALIGN_CENTER, 0, 0);
+}
+
+void KnausUi::refreshWarnBadge() {
+  if (!warnBtn_) return;
+  const warn::Liste& l = warnz::liste();
+  const uint8_t n = l.offen();
+  char b[24];
+  if (n) snprintf(b, sizeof(b), LV_SYMBOL_WARNING "  %u", (unsigned)n);
+  else snprintf(b, sizeof(b), LV_SYMBOL_WARNING);
+  textWennAnders(warnBtnLbl_, b);
+  // Systemzustand mit anzeigen: ein Fehler ist immer rot, eine Stoerung mindestens orange.
+  const Severity sys = static_cast<Severity>(sysSchwere_);
+  uint32_t c = n ? warnFarbe(l.hoechsteOffen()) : DIM;
+  if (sys >= Severity::Error) c = REDC;
+  else if (sys == Severity::Warning && c != REDC) c = AMBER;
+  const bool auffaellig = n || sys >= Severity::Warning;
+  lv_obj_set_style_text_color(warnBtnLbl_, lv_color_hex(c), 0);
+  lv_obj_set_style_border_color(warnBtn_, lv_color_hex(auffaellig ? c : LINE), 0);
+}
+
+void KnausUi::onWarnOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openWarnModal(); }
+
+void KnausUi::onWarnAck(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  lv_obj_t* knopf = static_cast<lv_obj_t*>(lv_event_get_target(e));
+  warnz::quittiere(static_cast<warn::Id>((intptr_t)lv_obj_get_user_data(knopf)));
+  // Die Liste wird beim naechsten Takt neu gezeichnet: hier darf der ausloesende Knopf
+  // nicht geloescht werden, waehrend sein Ereignis noch laeuft.
+  lv_obj_add_flag(knopf, LV_OBJ_FLAG_HIDDEN);
+  self->refreshWarnBadge();
+}
+
+void KnausUi::openWarnModal() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  // Breite selbst passend waehlen: die Liste wird spaeter neu gefuellt, eine nachtraegliche
+  // Stauchung fuer Hochkant wuerde die neuen Zeilen nicht erreichen.
+  const int32_t W = g_hochkant ? 560 : 800, H = g_hochkant ? 760 : 540;
+  lv_obj_t* p = mkBox(modal_, g_hochkant ? 20 : 112, g_hochkant ? 130 : 30, W, H, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Warnungen", 24, 16, TXT, &uiFont24);
+  mkAction(p, "X", W - 64, 7, 48, 48, nullptr, onCloseModal, this);
+  const int32_t bw = g_hochkant ? 150 : 180;
+  mkAction(p, "Einstellungen", W - 64 - 8 - bw, 7, bw, 48, nullptr, onWarnSettings, this);
+  mkAction(p, "Systemstatus", W - 64 - 16 - 2 * bw, 7, bw, 48, nullptr, onStatusOpen, this);
+  warnList_ = mkBox(p, 16, 64, W - 32, H - 64 - 56, WELL, 14, LINE);
+  lv_obj_add_flag(warnList_, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(warnList_, LV_DIR_VER);
+  warnFoot_ = mkLabel(p, "", 24, H - 42, MUTED, &uiFont14);
+  lv_obj_set_width(warnFoot_, W - 48);
+  lv_label_set_long_mode(warnFoot_, LV_LABEL_LONG_MODE_DOTS);
+  warnOpen_ = true;
+  fillWarnList();
+}
+
+void KnausUi::fillWarnList() {
+  if (!warnList_) return;
+  const warn::Liste& l = warnz::liste();
+  warnVersion_ = l.version();
+  lv_obj_clean(warnList_);
+  const int32_t W = g_hochkant ? 560 : 800, ZW = W - 32 - 16, ZH = 132, KW = 150;
+  warn::Id r[warn::kAnzahl];
+  const uint8_t n = l.sortiert(r);
+  for (uint8_t i = 0; i < n; ++i) {
+    const warn::Zustand& z = l.zustand(r[i]);
+    warnz::Text x;
+    warnz::text(r[i], last_, x);
+    lv_obj_t* row = mkBox(warnList_, 7, 8 + i * (ZH + 8), ZW, ZH, PANEL2, 14, LINE);
+    const uint32_t farbe = warnFarbe(z.stufe);
+    mkBox(row, 8, 12, 6, ZH - 24, farbe, 3, farbe);
+    auto zeile = [&](const char* text, int32_t y, uint32_t col, const lv_font_t* f) {
+      lv_obj_t* o = mkLabel(row, text, 24, y, col, f);
+      lv_obj_set_size(o, ZW - 24 - KW - 24, lv_font_get_line_height(f));
+      lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
+    };
+    zeile(x.titel, 10, z.quittiert ? MUTED : TXT, &uiFont18);
+    zeile(x.tat, 36, z.quittiert ? MUTED : TXT, &uiFont16);
+    zeile(x.detail, 62, MUTED, &uiFont14);
+    lv_obj_set_height(lv_obj_get_child(row, -1), 2 * lv_font_get_line_height(&uiFont14));   // Zusatz darf umbrechen
+    char info[64] = "";
+    if (z.startEpoch) {
+      const time_t s = z.startEpoch;
+      struct tm tmv; localtime_r(&s, &tmv);
+      snprintf(info, sizeof(info), tr("seit %02d:%02d"), tmv.tm_hour, tmv.tm_min);
+    }
+    if (z.keineDaten) snprintf(info + strlen(info), sizeof(info) - strlen(info), "%s%s", info[0] ? "  " : "", tr("keine Daten"));
+    zeile(info, 104, z.keineDaten ? AMBER : MUTED, &uiFont14);
+    if (z.quittiert) {
+      mkLabel(row, "quittiert", ZW - KW, 46, MUTED, &uiFont16);
+    } else {
+      lv_obj_t* k = mkAction(row, "Quittieren", ZW - KW - 12, 28, KW, 56, nullptr, onWarnAck, this);
+      lv_obj_set_user_data(k, (void*)(intptr_t)r[i]);
+    }
+  }
+  if (!n) mkLabel(warnList_, "Keine Warnungen", 24, 24, MUTED, &uiFont18);
+  // Pruefungen ohne aktuelle Messwerte nennen: sie sind nicht "alles gut".
+  char fuss[256] = "";
+  for (uint8_t i = 0; i < warn::kAnzahl; ++i) {
+    const warn::Id id = static_cast<warn::Id>(i);
+    const warn::Zustand& z = l.zustand(id);
+    if (!z.vorhanden || !z.keineDaten || z.aktiv()) continue;
+    const size_t len = strlen(fuss);
+    snprintf(fuss + len, sizeof(fuss) - len, "%s%s", len ? ", " : "", tr(warnz::kurzname(id)));
+  }
+  char b[300] = "";
+  if (fuss[0]) snprintf(b, sizeof(b), tr("Keine Daten: %s"), fuss);
+  textWennAnders(warnFoot_, b);
+}
+
+// ---- Einstellungen der Warnungen --------------------------------------------
+void KnausUi::onWarnSettings(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openWarnSettings(); }
+void KnausUi::onShoreOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openShoreModal(); }
+
+void KnausUi::addFuseRow(lv_obj_t* p, int32_t y, int32_t breite) {
+  const int32_t bw = (breite - 4 * 10) / 5;
+  for (int i = 0; i < 5; ++i) {
+    char t[8]; snprintf(t, sizeof(t), "%d A", warnregel::kAbsicherungen[i]);
+    wsFuse_[i] = mkAction(p, t, 24 + i * (bw + 10), y, bw, 56, nullptr, onFuse, this);
+    lv_obj_set_user_data(wsFuse_[i], (void*)(intptr_t)warnregel::kAbsicherungen[i]);
+  }
+}
+
+// Markiert die gewaehlten Knoepfe und schreibt die Schwellen.
+void KnausUi::showWarnSettings() {
+  const warnz::Einstellungen& e = warnz::einstellungen();
+  for (int i = 0; i < 2; ++i)
+    if (wsTank_[i]) lv_obj_set_style_bg_color(wsTank_[i], lv_color_hex((i == 1) == e.tankAussen ? SELECTED : PANEL2), 0);
+  for (int i = 0; i < 5; ++i)
+    if (wsFuse_[i]) lv_obj_set_style_bg_color(wsFuse_[i],
+        lv_color_hex(warnregel::kAbsicherungen[i] == e.absicherungA ? SELECTED : PANEL2), 0);
+  const float v[3] = {e.frostHinweisC, e.frostWarnungC, e.frostAlarmC};
+  for (int i = 0; i < 3; ++i) {
+    if (!wsFrost_[i]) continue;
+    char b[16]; snprintf(b, sizeof(b), "%.0f \xC2\xB0""C", (double)v[i]);
+    textWennAnders(wsFrost_[i], b);
+  }
+}
+
+void KnausUi::onTankPlace(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  warnz::Einstellungen w = warnz::einstellungen();
+  w.tankAussen = lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e))) != nullptr;
+  warnz::setzeEinstellungen(w);
+  self->showWarnSettings();
+}
+
+// user_data: 2*Zeile + Richtung (0 = tiefer, 1 = hoeher)
+void KnausUi::onFrostStep(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const int code = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e)));
+  const float d = (code & 1) ? 1.0F : -1.0F;
+  warnz::Einstellungen w = warnz::einstellungen();
+  if (code / 2 == 0) w.frostHinweisC += d;
+  else if (code / 2 == 1) w.frostWarnungC += d;
+  else w.frostAlarmC += d;
+  if (!warnz::setzeEinstellungen(w)) showToast("Alarm darf nicht \xC3\xBC" "ber der Warnung liegen (-10 bis 10 \xC2\xB0""C)");
+  self->showWarnSettings();
+}
+
+void KnausUi::onFuse(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  warnz::Einstellungen w = warnz::einstellungen();
+  w.absicherungA = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e)));
+  warnz::setzeEinstellungen(w);
+  self->showWarnSettings();
+  if (self->shoreOpen_) self->refreshShoreModal(self->last_);
+}
+
+void KnausUi::openWarnSettings() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  const int32_t W = g_hochkant ? 560 : 800, H = 440;
+  lv_obj_t* p = mkBox(modal_, g_hochkant ? 20 : 112, g_hochkant ? 240 : 80, W, H, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Warnungen einstellen", 24, 16, TXT, &uiFont24);
+  mkAction(p, "X", W - 64, 7, 48, 48, nullptr, onCloseModal, this);
+  mkLabel(p, "Tank liegt", 24, 84, TXT, &uiFont18);
+  for (int i = 0; i < 2; ++i) {
+    wsTank_[i] = mkAction(p, i ? "Au\xC3\x9F" "en" : "Innen", W - 24 - 2 * 130 - 10 + i * 140, 68, 130, 52, nullptr, onTankPlace, this);
+    lv_obj_set_user_data(wsTank_[i], (void*)(intptr_t)i);
+  }
+  static const char* name[3] = {"Hinweis ab (Au\xC3\x9F" "en)", "Warnung ab", "Alarm ab"};
+  for (int i = 0; i < 3; ++i) {
+    const int32_t y = 130 + i * 60;
+    mkLabel(p, name[i], 24, y + 16, TXT, &uiFont18);
+    lv_obj_t* m = mkAction(p, "-", W - 24 - 56 - 110 - 56, y, 56, 52, nullptr, onFrostStep, this);
+    lv_obj_set_user_data(m, (void*)(intptr_t)(2 * i));
+    wsFrost_[i] = mkLabel(p, "", W - 24 - 56 - 105, y + 14, TXT, &uiFont20);
+    lv_obj_set_width(wsFrost_[i], 100);
+    lv_obj_set_style_text_align(wsFrost_[i], LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_t* pl = mkAction(p, "+", W - 24 - 56, y, 56, 52, nullptr, onFrostStep, this);
+    lv_obj_set_user_data(pl, (void*)(intptr_t)(2 * i + 1));
+  }
+  mkLabel(p, "Absicherung Stellplatz", 24, 326, TXT, &uiFont18);
+  addFuseRow(p, 360, W - 48);
+  showWarnSettings();
+}
+
+// ---- Landstrom: Auslastung --------------------------------------------------
+void KnausUi::openShoreModal() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  const int32_t W = g_hochkant ? 560 : 800, H = 420;
+  lv_obj_t* p = mkBox(modal_, g_hochkant ? 20 : 112, g_hochkant ? 260 : 90, W, H, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Landstrom", 24, 16, TXT, &uiFont24);
+  mkAction(p, "X", W - 64, 7, 48, 48, nullptr, onCloseModal, this);
+  const int32_t sp = (W - 48) / 3;
+  static const char* kopf[3] = {"Aktueller Strom", "Grenze", "Freie Leistung"};
+  lv_obj_t** wert[3] = {&shA_, &shLimit_, &shFree_};
+  for (int i = 0; i < 3; ++i) {
+    mkLabel(p, kopf[i], 24 + i * sp, 72, MUTED, &uiFont16);
+    *wert[i] = mkLabel(p, "--", 24 + i * sp, 100, TXT, &uiFont24);
+  }
+  shBarW_ = W - 48;
+  shBar_ = mkBar(p, 24, 156, shBarW_, 20, GREEN);
+  shNote_ = mkLabel(p, "", 24, 192, MUTED, &uiFont16);
+  mkLabel(p, "Absicherung Stellplatz", 24, 236, TXT, &uiFont18);
+  addFuseRow(p, 268, W - 48);
+  lv_obj_t* h = mkLabel(p, "Nur eine Warnung: der Shelly wird nicht geschaltet und ersetzt keine Sicherung.", 24, 346, MUTED, &uiFont14);
+  lv_obj_set_width(h, W - 48);
+  lv_label_set_long_mode(h, LV_LABEL_LONG_MODE_WRAP);
+  shoreOpen_ = true;
+  showWarnSettings();
+  refreshShoreModal(last_);
+}
+
+void KnausUi::refreshShoreModal(const Telemetry& t) {
+  if (!shA_) return;
+  const int grenze = warnz::einstellungen().absicherungA;
+  const float a = warnz::landstromStromA(t), frei = warnz::landstromFreiW(t);
+  char b[48];
+  if (std::isfinite(a)) snprintf(b, sizeof(b), "%.1f A", (double)a); else snprintf(b, sizeof(b), "-- A");
+  comma(b); textWennAnders(shA_, b);
+  snprintf(b, sizeof(b), "%d A", grenze); textWennAnders(shLimit_, b);
+  if (std::isfinite(frei)) snprintf(b, sizeof(b), "%.0f W", (double)frei); else snprintf(b, sizeof(b), "-- W");
+  textWennAnders(shFree_, b);
+  const float pct = std::isfinite(a) ? a * 100.0F / grenze : 0.0F;
+  setBarPct(shBar_, shBarW_, pct);
+  lv_obj_set_style_bg_color(shBar_, lv_color_hex(pct >= 95 ? REDC : pct >= 80 ? AMBER : GREEN), 0);
+  if (std::isfinite(a)) snprintf(b, sizeof(b), tr("Auslastung %.0f %%"), (double)pct);
+  else snprintf(b, sizeof(b), "%s", tr("keine Daten"));
+  textWennAnders(shNote_, b);
+}
+
+// ---- Abfahrts-Checkliste ----------------------------------------------------
+void KnausUi::onChecklistSettings(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  self->ckEdit_ = true;
+  self->openChecklist();
+}
+
+void KnausUi::onChecklistOpen(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  self->ckEdit_ = false;
+  self->openChecklist();
+}
+
+void KnausUi::openChecklist() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_color(modal_, lv_color_hex(BG), 0);
+  const int32_t W = g_hochkant ? 568 : 1000, H = g_hochkant ? 992 : 576;
+  lv_obj_t* p = mkBox(modal_, g_hochkant ? 16 : 12, g_hochkant ? 16 : 12, W, H, PANEL, 22, LINE);
+  mkLabel(p, "Abfahrts-Checkliste", 24, 14, TXT, &uiFont24);
+  mkAction(p, "X", W - 64, 8, 52, 52, nullptr, onCloseModal, this);
+  const int32_t by = g_hochkant ? 72 : 8, rechts = g_hochkant ? W - 16 : W - 76;
+  mkAction(p, "Zur\xC3\xBC" "cksetzen", rechts - 190, by, 190, 52, nullptr, onChecklistReset, this);
+  mkAction(p, ckEdit_ ? "Fertig" : "Bearbeiten", rechts - 190 - 12 - 170, by, 170, 52, nullptr, onChecklistEdit, this);
+  if (ckEdit_) mkAction(p, "Eigener Punkt", rechts - 190 - 12 - 170 - 12 - 170, by, 170, 52, nullptr, onChecklistAdd, this);
+  const int32_t py = g_hochkant ? 140 : 56;
+  ckProgress_ = mkLabel(p, "", 24, py - (g_hochkant ? 0 : 8), MUTED, &uiFont16);
+  ckBarW_ = W - 48;
+  ckBar_ = mkBar(p, 24, py + 24, ckBarW_, 10, GREEN);
+  const int32_t ly = py + 46;
+  ckList_ = mkBox(p, 12, ly, W - 24, H - ly - 12, WELL, 14, LINE);
+  lv_obj_add_flag(ckList_, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(ckList_, LV_DIR_VER);
+  fillChecklist();
+}
+
+void KnausUi::fillChecklist() {
+  if (!ckList_) return;
+  const check::Liste& l = checkliste::liste();
+  ckVersion_ = l.version();
+  const int32_t scroll = lv_obj_get_scroll_y(ckList_);
+  lv_obj_clean(ckList_);
+  const int spalten = g_hochkant ? 1 : 2;
+  const int32_t LW = (g_hochkant ? 568 : 1000) - 24, RW = (LW - 8 - (spalten - 1) * 8 - 8) / spalten, RH = 62;
+  check::Punkt p;
+  int k = 0;
+  for (int i = 0; i < l.anzahl(); ++i) {
+    if (!l.punkt(i, p) || (p.aus && !ckEdit_)) continue;
+    lv_obj_t* row = mkBox(ckList_, 6 + (k % spalten) * (RW + 8), 8 + (k / spalten) * (RH + 8), RW, RH, PANEL2, 14, LINE);
+    ++k;
+    pressFeedback(row);
+    lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_user_data(row, (void*)(intptr_t)i);
+    lv_obj_add_event_cb(row, onChecklistRow, LV_EVENT_CLICKED, this);
+    const uint32_t kreis = p.an ? GREEN : WELL;
+    lv_obj_t* c = mkBox(row, 14, 14, 34, 34, kreis, 17, p.an ? GREEN : DIM);
+    lv_obj_remove_flag(c, LV_OBJ_FLAG_CLICKABLE);
+    if (p.an) lv_obj_align(mkLabel(c, LV_SYMBOL_OK, 0, 0, TXT, &uiFont18), LV_ALIGN_CENTER, 0, 0);
+    const char* hinweis = checkliste::stromHinweis(p);
+    const int32_t platz = RW - 62 - (ckEdit_ ? (p.eigen ? 232 : 130) : 12);
+    lv_obj_t* n = mkLabel(row, p.name, 62, hinweis[0] ? 10 : 20, p.aus ? DIM : (p.an ? MUTED : TXT), &uiFont18);
+    lv_obj_set_size(n, platz, lv_font_get_line_height(&uiFont18));
+    lv_label_set_long_mode(n, LV_LABEL_LONG_MODE_DOTS);
+    if (hinweis[0]) mkLabel(row, hinweis, 62, 36, p.gesperrt ? AMBER : MUTED, &uiFont14);
+    if (ckEdit_) {
+      mkLabel(row, p.aus ? "ausgeblendet" : "sichtbar", RW - (p.eigen ? 230 : 120), 22, p.aus ? AMBER : MUTED, &uiFont14);
+      if (p.eigen) {
+        lv_obj_t* weg = mkAction(row, "L\xC3\xB6schen", RW - 112, 6, 104, 50, nullptr, onChecklistDelete, this);
+        lv_obj_set_user_data(weg, (void*)(intptr_t)i);
+      }
+    }
+  }
+  lv_obj_update_layout(ckList_);
+  lv_obj_scroll_to_y(ckList_, scroll, LV_ANIM_OFF);
+  int fertig = 0, gesamt = 0;
+  l.fortschritt(fertig, gesamt);
+  char b[40];
+  snprintf(b, sizeof(b), tr("%d von %d erledigt"), fertig, gesamt);
+  textWennAnders(ckProgress_, b);
+  setBarPct(ckBar_, ckBarW_, gesamt ? fertig * 100.0F / gesamt : 0.0F);
+}
+
+// Erst nach dem Ereignis neu aufbauen: die angetippte Zeile gehoert zur Liste.
+void KnausUi::checklistRefreshCb(void* self) { static_cast<KnausUi*>(self)->fillChecklist(); }
+
+void KnausUi::onChecklistRow(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const int i = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+  check::Punkt p;
+  if (!checkliste::liste().punkt(i, p)) return;
+  if (self->ckEdit_) checkliste::blende(p.id, !p.aus);
+  else if (!checkliste::hake(p.id, !p.an)) showToast("Landstrom noch verbunden");
+  lv_async_call(checklistRefreshCb, self);
+}
+
+void KnausUi::onChecklistDelete(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const int i = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+  check::Punkt p;
+  if (checkliste::liste().punkt(i, p) && p.eigen) checkliste::loesche(p.id);
+  lv_async_call(checklistRefreshCb, self);
+}
+
+void KnausUi::onChecklistEdit(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  self->ckEdit_ = !self->ckEdit_;
+  self->openChecklist();
+}
+
+void KnausUi::onChecklistReset(lv_event_t* e) {
+  static KnausUi* ziel = nullptr;
+  ziel = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  zeigeFrage("Checkliste zur\xC3\xBC" "cksetzen", "Alle Haken werden entfernt. Die Punkte selbst bleiben.",
+             "Zur\xC3\xBC" "cksetzen", [](lv_event_t*) {
+               checkliste::zuruecksetzen();
+               frageSchliessen(nullptr);
+               lv_async_call(checklistRefreshCb, ziel);
+             });
+}
+
+void KnausUi::onChecklistAdd(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openChecklistName(); }
+
+void KnausUi::openChecklistName() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_t* p = mkBox(modal_, g_hochkant ? 16 : 40, 16, g_hochkant ? 568 : 944, 180, PANEL, 22, LINE);
+  const int32_t W = g_hochkant ? 568 : 944;
+  mkLabel(p, "Eigener Punkt", 24, 14, TXT, &uiFont20);
+  mkAction(p, "X", W - 64, 7, 48, 48, nullptr, onCloseModal, this);
+  ckNameTA_ = lv_textarea_create(p);
+  lv_textarea_set_one_line(ckNameTA_, true);
+  lv_textarea_set_max_length(ckNameTA_, 30);
+  lv_obj_set_pos(ckNameTA_, 24, 80); lv_obj_set_size(ckNameTA_, W - 48 - 172, 56);
+  lv_obj_set_style_text_font(ckNameTA_, &uiFont20, 0);
+  mkAction(p, "Speichern", W - 24 - 160, 80, 160, 56, nullptr, onChecklistSave, this);
+  kb_ = lv_keyboard_create(modal_);
+  lv_keyboard_set_mode(kb_, LV_KEYBOARD_MODE_TEXT_LOWER);
+  lv_obj_set_size(kb_, g_hochkant ? 584 : 944, 348); lv_obj_align(kb_, LV_ALIGN_BOTTOM_MID, 0, -8);
+  lv_keyboard_set_textarea(kb_, ckNameTA_);
+}
+
+void KnausUi::onChecklistSave(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  if (!self->ckNameTA_) return;
+  if (!checkliste::neu(lv_textarea_get_text(self->ckNameTA_))) { showToast("Name fehlt oder Liste ist voll"); return; }
+  self->ckEdit_ = true;
+  self->openChecklist();
+}
+
+// ---- CO2 ---------------------------------------------------------------------
+static uint32_t co2Farbton(uint8_t level) { return level >= 2 ? REDC : level == 1 ? AMBER : GREEN; }
+
+void KnausUi::refreshCo2(const Telemetry& t) {
+  char b[64] = "";
+  const bool ok = co2Gueltig(t);
+  if (ok) snprintf(b, sizeof(b), "CO2 %u ppm", static_cast<unsigned>(t.co2Ppm));
+  if (homeCo2_) {   // ohne Sensor wird nichts angezeigt
+    textWennAnders(homeCo2_, b);
+    lv_obj_set_style_text_color(homeCo2_, lv_color_hex(co2Farbton(t.co2Level)), 0);
+  }
+  if (climCo2_ && climCo2Name_) {
+    if (ok) {
+      snprintf(b, sizeof(b), "%u ppm", static_cast<unsigned>(t.co2Ppm));
+      lv_obj_remove_flag(climCo2Name_, LV_OBJ_FLAG_HIDDEN);
+    } else { b[0] = '\0'; lv_obj_add_flag(climCo2Name_, LV_OBJ_FLAG_HIDDEN); }
+    textWennAnders(climCo2_, b);
+    lv_obj_set_style_text_color(climCo2_, lv_color_hex(co2Farbton(t.co2Level)), 0);
+  }
+  // Rueckmeldung der Sensor-Box zu einem Befehl
+  if (t.co2Known && t.co2Seq != co2SeqSeen_) {
+    co2SeqSeen_ = t.co2Seq;
+    if (t.co2LastCmd == BLE_CMD_CO2_CALIBRATE) {
+      showToast(t.co2Result == CO2_RESULT_OK ? "CO2-Kalibrierung ausgef\xC3\xBChrt"
+                : t.co2Result == CO2_RESULT_TOO_EARLY ? "Erst 3 Minuten an Frischluft messen lassen"
+                : t.co2Result == CO2_RESULT_NO_SENSOR ? "Kein CO2-Sensor gefunden"
+                : "CO2-Kalibrierung fehlgeschlagen");
+    }
+  }
+  if (!co2Status_) return;
+  const char* z = !t.sensorOnline || !t.co2Known ? "Sensor-Box nicht verbunden oder ohne CO2-Unterst\xC3\xBCtzung"
+                : t.co2State == CO2_STATE_OFF ? "Abgeschaltet"
+                : t.co2State == CO2_STATE_MISSING ? "Kein Sensor gefunden"
+                : t.co2State == CO2_STATE_STARTING ? "Sensor startet ..."
+                : t.co2State == CO2_STATE_ERROR ? "Sensorfehler" : "Sensor bereit";
+  if (ok) snprintf(b, sizeof(b), "%s: %u ppm", tr(z), static_cast<unsigned>(t.co2Ppm));
+  else snprintf(b, sizeof(b), "%s", tr(z));
+  textWennAnders(co2Status_, b);
+  for (int i = 0; i < 2; ++i) {
+    if (co2ModeBtn_[i]) lv_obj_set_style_bg_color(co2ModeBtn_[i], lv_color_hex(t.co2Known && (t.co2Mode != 0) == (i == 1) ? SELECTED : PANEL2), 0);
+    if (co2AscBtn_[i]) lv_obj_set_style_bg_color(co2AscBtn_[i], lv_color_hex(t.co2Known && (t.co2Asc != 0) == (i == 0) ? SELECTED : PANEL2), 0);
+  }
+}
+
+void KnausUi::onCo2Open(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openCo2Modal(); }
+
+void KnausUi::openCo2Modal() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  const int32_t W = g_hochkant ? 560 : 800, H = 460;
+  lv_obj_t* p = mkBox(modal_, g_hochkant ? 20 : 112, g_hochkant ? 220 : 70, W, H, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "CO2-Sensor", 24, 16, TXT, &uiFont24);
+  mkAction(p, "X", W - 64, 7, 48, 48, nullptr, onCloseModal, this);
+  co2Status_ = mkLabel(p, "", 24, 70, TXT, &uiFont18);
+  lv_obj_set_width(co2Status_, W - 48);
+  lv_label_set_long_mode(co2Status_, LV_LABEL_LONG_MODE_DOTS);
+  mkLabel(p, "Betrieb", 24, 130, TXT, &uiFont18);
+  mkLabel(p, "Selbstkalibrierung", 24, 196, TXT, &uiFont18);
+  static const char* modus[2] = {"Automatisch", "Aus"};
+  static const char* asc[2] = {"An", "Aus"};
+  for (int i = 0; i < 2; ++i) {
+    co2ModeBtn_[i] = mkAction(p, modus[i], W - 24 - 2 * 140 - 10 + i * 150, 114, 140, 52, nullptr, onCo2Mode, this);
+    lv_obj_set_user_data(co2ModeBtn_[i], (void*)(intptr_t)i);
+    co2AscBtn_[i] = mkAction(p, asc[i], W - 24 - 2 * 140 - 10 + i * 150, 180, 140, 52, nullptr, onCo2Asc, this);
+    lv_obj_set_user_data(co2AscBtn_[i], (void*)(intptr_t)i);
+  }
+  mkAction(p, "An Frischluft kalibrieren", 24, 260, 320, 56, nullptr, onCo2Calibrate, this);
+  lv_obj_t* h = mkLabel(p, "CO2 ist nicht CO. Der Wert ersetzt keinen CO-Melder.", 24, 350, MUTED, &uiFont16);
+  lv_obj_set_width(h, W - 48);
+  lv_label_set_long_mode(h, LV_LABEL_LONG_MODE_WRAP);
+  refreshCo2(last_);
+}
+
+void KnausUi::onCo2Mode(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const bool aus = lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e))) != nullptr;
+  if (!deviceCo2Config(aus, self->last_.co2Asc != 0)) showToast("Sensor-Box nicht erreichbar");
+}
+
+void KnausUi::onCo2Asc(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const bool an = lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e))) == nullptr;
+  if (!deviceCo2Config(self->last_.co2Mode != 0, an)) showToast("Sensor-Box nicht erreichbar");
+}
+
+void KnausUi::onCo2Calibrate(lv_event_t*) {
+  zeigeFrage("An Frischluft kalibrieren",
+             "Den Sensor mindestens 3 Minuten im Freien laufen lassen, nicht anhauchen.\n\n"
+             "Danach wird der aktuelle Messwert auf 425 ppm gesetzt.",
+             "Kalibrieren", [](lv_event_t*) {
+               if (!deviceCo2Calibrate(425)) showToast("Sensor-Box nicht erreichbar");
+               frageSchliessen(nullptr);
+             });
+}
+
+// ---- Klimaanlage (Infrarot) -------------------------------------------------
+namespace { ir::Modus g_acZielModus = ir::Modus::Aus; KnausUi* g_acUi = nullptr; int g_acZielSlot = -1; }
+
+void KnausUi::onAcOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openAcPanel(); }
+void KnausUi::onAcSettings(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openAcSettings(); }
+
+// Gemeinsamer Rahmen der drei Dialoge.
+static lv_obj_t* acRahmen(lv_obj_t* modal, const char* titel, int32_t W, int32_t H, lv_event_cb_t zu, void* ud) {
+  lv_obj_t* p = mkBox(modal, g_hochkant ? (600 - W) / 2 : (1024 - W) / 2, g_hochkant ? (1024 - H) / 2 : (600 - H) / 2,
+                      W, H, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, titel, 24, 16, TXT, &uiFont24);
+  mkAction(p, "X", W - 64, 7, 48, 48, nullptr, zu, ud);
+  return p;
+}
+
+void KnausUi::openAcPanel() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  const int32_t W = g_hochkant ? 560 : 800, H = 520;
+  lv_obj_t* p = acRahmen(modal_, "Klimaanlage", W, H, onCloseModal, this);
+  const int spalten = g_hochkant ? 2 : 3;
+  const int32_t bw = (W - 48 - (spalten - 1) * 12) / spalten;
+  lv_obj_t* box = mkBox(p, 12, 64, W - 24, H - 64 - 110, PANEL, 0, PANEL);
+  lv_obj_set_style_border_width(box, 0, 0);
+  lv_obj_add_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(box, LV_DIR_VER);
+  int k = 0;
+  for (int i = 0; i < ir::kAnzahl; ++i) {
+    if (!ir::belegt(i)) continue;
+    const String n = ir::name(i);
+    lv_obj_t* b = mkAction(box, n.c_str(), 12 + (k % spalten) * (bw + 12), (k / spalten) * 76, bw, 64, nullptr, onAcSend, this);
+    lv_obj_set_user_data(b, (void*)(intptr_t)i);
+    ++k;
+  }
+  acInfo_ = mkLabel(p, "", 24, H - 100, TXT, &uiFont16);
+  lv_obj_set_width(acInfo_, W - 48);
+  lv_label_set_long_mode(acInfo_, LV_LABEL_LONG_MODE_WRAP);
+  acDialog_ = 1;
+  refreshAc();
+}
+
+void KnausUi::refreshAc() {
+  if (homeAc_) {
+    const bool zeigen = ir::modus() == ir::Modus::Senden && ir::anzahlBelegt() > 0;
+    if (zeigen) lv_obj_remove_flag(homeAc_, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(homeAc_, LV_OBJ_FLAG_HIDDEN);
+  }
+  if (!modal_ || !acDialog_) return;
+  if (acDialog_ == 3) {
+    if (!acInfo_ || ir::version() == acVersion_) return;
+    acVersion_ = ir::version();
+    const char* s = "";
+    switch (ir::lernStand()) {
+      case ir::Lernen::Erste: s = "Fernbedienung auf den Empf\xC3\xA4nger richten und die Taste dr\xC3\xBC" "cken."; break;
+      case ir::Lernen::Zweite: s = "Erkannt. Jetzt dieselbe Taste noch einmal dr\xC3\xBC" "cken."; break;
+      case ir::Lernen::Gespeichert: s = "Gespeichert."; break;
+      case ir::Lernen::Abweichung: s = "Die beiden Aufnahmen weichen ab. Bitte wiederholen."; break;
+      case ir::Lernen::Zeit: s = "Kein Signal empfangen. Bitte wiederholen."; break;
+      default: s = "Aufnahme nicht m\xC3\xB6glich."; break;
+    }
+    lv_label_set_text(acInfo_, s);
+    return;
+  }
+  if (acDialog_ != 1 || !acInfo_) return;
+  char b[240] = "";
+  const int z = ir::zuletzt();
+  if (z >= 0) {
+    const String n = ir::name(z);
+    snprintf(b, sizeof(b), tr("Zuletzt gesendet: %s"), tr(n.c_str()));
+    if (ir::zuletztEpoch()) {
+      const time_t s = ir::zuletztEpoch();
+      struct tm tmv; localtime_r(&s, &tmv);
+      snprintf(b + strlen(b), sizeof(b) - strlen(b), " (%02d:%02d)", tmv.tm_hour, tmv.tm_min);
+    }
+  } else snprintf(b, sizeof(b), "%s", tr("Noch nichts gesendet"));
+  const uint32_t rest = ir::sperreRestMs() / 1000U;
+  if (rest) {
+    char c[64]; snprintf(c, sizeof(c), tr("Einschalten wieder in %u:%02u"), (unsigned)(rest / 60), (unsigned)(rest % 60));
+    snprintf(b + strlen(b), sizeof(b) - strlen(b), "\n%s", c);
+  } else {
+    const char* r = ir::reaktion() == irlogik::Reaktion::Wartet ? "Warte auf Reaktion im Stromverbrauch ..."
+                  : ir::reaktion() == irlogik::Reaktion::Gestartet ? "Vermutlich gestartet"
+                  : ir::reaktion() == irlogik::Reaktion::NichtErkannt ? "Keine Reaktion erkannt" : "";
+    if (r[0]) snprintf(b + strlen(b), sizeof(b) - strlen(b), "\n%s", tr(r));
+  }
+  textWennAnders(acInfo_, b);
+}
+
+void KnausUi::acSenden(int slot) {
+  switch (ir::sende(slot)) {
+    case ir::Senden::Ok: break;
+    case ir::Senden::Gesperrt: showToast("Nach \"Aus\" 3 Minuten warten"); break;
+    default: showToast("Senden nicht m\xC3\xB6glich"); break;
+  }
+  refreshAc();
+}
+
+void KnausUi::onAcSend(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const int slot = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+  const float frei = warnz::landstromFreiW(self->last_);
+  if (slot != ir::kAus && !ir::sperreRestMs() && std::isfinite(frei) && frei < ir::bedarfW()) {
+    g_acUi = self; g_acZielSlot = slot;
+    static char text[220];
+    snprintf(text, sizeof(text), tr("Frei sind etwa %.0f W, die Klimaanlage braucht etwa %d W. Die Sicherung am Stellplatz kann ausl\xC3\xB6sen."),
+             (double)frei, ir::bedarfW());
+    zeigeFrage("Landstrom reicht voraussichtlich nicht", text, "Trotzdem senden", [](lv_event_t*) {
+      frageSchliessen(nullptr);
+      if (g_acUi) g_acUi->acSenden(g_acZielSlot);
+    });
+    return;
+  }
+  self->acSenden(slot);
+}
+
+void KnausUi::openAcSettings() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  const int32_t W = g_hochkant ? 568 : 960, H = g_hochkant ? 940 : 560;
+  lv_obj_t* p = acRahmen(modal_, "Klimaanlage (Infrarot)", W, H, onCloseModal, this);
+  static const char* modi[3] = {"Aus", "Anlernen", "Senden"};
+  const int32_t mw = (W - 48 - 24) / 3;
+  for (int i = 0; i < 3; ++i) {
+    lv_obj_t* b = mkAction(p, modi[i], 24 + i * (mw + 12), 64, mw, 52, nullptr, onAcMode, this);
+    lv_obj_set_user_data(b, (void*)(intptr_t)i);
+    if (static_cast<int>(ir::modus()) == i) lv_obj_set_style_bg_color(b, lv_color_hex(SELECTED), 0);
+  }
+  // Bedarf, Reaktionsschwelle, Traegerfrequenz
+  const int werte[3] = {ir::bedarfW(), ir::reaktionW(), ir::traegerKHz()};
+  static const char* wn[3] = {"Bedarf der Anlage", "Reaktion ab", "Tr\xC3\xA4ger"};
+  for (int i = 0; i < 3; ++i) {
+    const int32_t x = g_hochkant ? 24 : 24 + i * 308, y = g_hochkant ? 128 + i * 60 : 128;
+    mkLabel(p, wn[i], x, y + 14, MUTED, &uiFont16);
+    const int32_t bx = g_hochkant ? W - 24 - 190 : x + 132;
+    lv_obj_t* m = mkAction(p, "-", bx, y, 46, 46, nullptr, onAcStep, this);
+    lv_obj_set_user_data(m, (void*)(intptr_t)(2 * i));
+    char b[16]; snprintf(b, sizeof(b), i == 2 ? "%d kHz" : "%d W", werte[i]);
+    lv_obj_t* l = mkLabel(p, b, bx + 48, y + 14, TXT, &uiFont16);
+    lv_obj_set_width(l, 82); lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_t* pl = mkAction(p, "+", bx + 132, y, 46, 46, nullptr, onAcStep, this);
+    lv_obj_set_user_data(pl, (void*)(intptr_t)(2 * i + 1));
+  }
+  const int32_t ly = g_hochkant ? 316 : 188;
+  lv_obj_t* box = mkBox(p, 12, ly, W - 24, H - ly - 72, WELL, 14, LINE);
+  lv_obj_add_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(box, LV_DIR_VER);
+  int k = 0;
+  const int32_t zw = W - 24 - 24;
+  for (int i = 0; i < ir::kAnzahl; ++i) {
+    if (!ir::vorhanden(i)) continue;
+    lv_obj_t* z = mkBox(box, 8, 8 + k * 64, zw, 58, PANEL2, 12, LINE);
+    const String n = ir::name(i);
+    mkLabel(z, n.c_str(), 16, 8, TXT, &uiFont18);
+    mkLabel(z, ir::belegt(i) ? "angelernt" : "noch nicht angelernt", 16, 34, ir::belegt(i) ? GREEN : MUTED, &uiFont14);
+    if (ir::modus() != ir::Modus::Aus && (ir::modus() == ir::Modus::Anlernen || ir::belegt(i))) {
+      lv_obj_t* a = mkAction(z, ir::modus() == ir::Modus::Anlernen ? "Anlernen" : "Testen", zw - 264, 5, 128, 46, nullptr, onAcCmd, this);
+      lv_obj_set_user_data(a, (void*)(intptr_t)i);
+    }
+    if (ir::belegt(i) || i >= ir::kVorgaben) {
+      lv_obj_t* d = mkAction(z, "L\xC3\xB6schen", zw - 128, 5, 120, 46, nullptr, onAcDelete, this);
+      lv_obj_set_user_data(d, (void*)(intptr_t)i);
+    }
+    ++k;
+  }
+  mkAction(p, "Eigener Befehl", 24, H - 62, 220, 50, nullptr, onAcAdd, this);
+  acDialog_ = 2;
+}
+
+// Dialog erst nach dem Ereignis neu aufbauen (der ausloesende Knopf gehoert dazu).
+void KnausUi::acRebuildCb(void* self) { static_cast<KnausUi*>(self)->openAcSettings(); }
+
+void KnausUi::onAcMode(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const auto ziel = static_cast<ir::Modus>((int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_current_target(e))));
+  if (ziel == ir::modus()) return;
+  if (ziel == ir::Modus::Aus) { ir::setzeModus(ziel); lv_async_call(acRebuildCb, self); return; }
+  g_acUi = self; g_acZielModus = ziel;
+  // Der Pin wird erst nach dieser Bestaetigung umgestellt.
+  zeigeFrage("Bitte umstecken",
+             ziel == ir::Modus::Senden
+                 ? "Jetzt den IR-Sender an den Anschluss GPIO stecken (3V3, GND, GP6).\n\nErst nach dem Best\xC3\xA4tigen wird der Anschluss zum Ausgang."
+                 : "Jetzt den IR-Empf\xC3\xA4nger (3,3 V) an den Anschluss GPIO stecken (3V3, GND, GP6).",
+             "Ist gesteckt", [](lv_event_t*) {
+               ir::setzeModus(g_acZielModus);
+               frageSchliessen(nullptr);
+               if (g_acUi) lv_async_call(acRebuildCb, g_acUi);
+             });
+}
+
+void KnausUi::onAcCmd(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const int slot = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+  if (ir::modus() == ir::Modus::Anlernen) self->openAcLearn(slot);
+  else self->acSenden(slot);
+}
+
+void KnausUi::onAcDelete(lv_event_t* e) {
+  g_acUi = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  g_acZielSlot = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+  zeigeFrage("Befehl l\xC3\xB6schen", "Das angelernte Signal wird entfernt.", "L\xC3\xB6schen", [](lv_event_t*) {
+    ir::loesche(g_acZielSlot);
+    frageSchliessen(nullptr);
+    if (g_acUi) lv_async_call(acRebuildCb, g_acUi);
+  });
+}
+
+void KnausUi::onAcStep(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const int code = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+  const int d = (code & 1) ? 1 : -1;
+  if (code / 2 == 0) ir::setzeBedarfW(ir::bedarfW() + d * 100);
+  else if (code / 2 == 1) ir::setzeReaktionW(ir::reaktionW() + d * 50);
+  else {
+    static const int f[4] = {36, 38, 40, 56};
+    int i = 0; while (i < 3 && f[i] != ir::traegerKHz()) ++i;
+    ir::setzeTraegerKHz(f[(i + d + 4) % 4]);
+  }
+  lv_async_call(acRebuildCb, self);
+}
+
+void KnausUi::openAcLearn(int slot) {
+  closeModal();
+  acSlot_ = slot;
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  const int32_t W = g_hochkant ? 560 : 700, H = 320;
+  const String n = ir::name(slot);
+  lv_obj_t* p = acRahmen(modal_, n.c_str(), W, H, onAcSettings, this);
+  acInfo_ = mkLabel(p, "", 24, 84, TXT, &uiFont18);
+  lv_obj_set_width(acInfo_, W - 48);
+  lv_label_set_long_mode(acInfo_, LV_LABEL_LONG_MODE_WRAP);
+  mkAction(p, "Wiederholen", 24, H - 80, 220, 56, nullptr, onAcRetry, this);
+  mkAction(p, "Fertig", W - 24 - 220, H - 80, 220, 56, nullptr, onAcSettings, this);
+  acDialog_ = 3;
+  ir::lernStart(slot);
+  acVersion_ = ir::version() - 1;
+  refreshAc();
+}
+
+void KnausUi::onAcRetry(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  ir::lernStart(self->acSlot_);
+}
+
+void KnausUi::onAcAdd(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openAcName(); }
+
+void KnausUi::openAcName() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  const int32_t W = g_hochkant ? 568 : 944;
+  lv_obj_t* p = mkBox(modal_, g_hochkant ? 16 : 40, 16, W, 180, PANEL, 22, LINE);
+  mkLabel(p, "Eigener Befehl", 24, 14, TXT, &uiFont20);
+  mkAction(p, "X", W - 64, 7, 48, 48, nullptr, onAcSettings, this);
+  acNameTA_ = lv_textarea_create(p);
+  lv_textarea_set_one_line(acNameTA_, true);
+  lv_textarea_set_max_length(acNameTA_, 20);
+  lv_obj_set_pos(acNameTA_, 24, 80); lv_obj_set_size(acNameTA_, W - 48 - 172, 56);
+  lv_obj_set_style_text_font(acNameTA_, &uiFont20, 0);
+  mkAction(p, "Speichern", W - 24 - 160, 80, 160, 56, nullptr, onAcSave, this);
+  kb_ = lv_keyboard_create(modal_);
+  lv_keyboard_set_mode(kb_, LV_KEYBOARD_MODE_TEXT_LOWER);
+  lv_obj_set_size(kb_, g_hochkant ? 584 : 944, 348); lv_obj_align(kb_, LV_ALIGN_BOTTOM_MID, 0, -8);
+  lv_keyboard_set_textarea(kb_, acNameTA_);
+}
+
+void KnausUi::onAcSave(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  if (!self->acNameTA_) return;
+  if (ir::neuerBefehl(lv_textarea_get_text(self->acNameTA_)) < 0) { showToast("Name fehlt oder Liste ist voll"); return; }
+  self->openAcSettings();
+}
+
+// ---- Versteckter Testmodus --------------------------------------------------
+void KnausUi::onTestTipp(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  if (millis() - self->testTippAt_ > 1500) self->testTipps_ = 0;
+  self->testTippAt_ = millis();
+  if (++self->testTipps_ >= 7) { self->testTipps_ = 0; self->openTestModal(); }
+}
+void KnausUi::onTestOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openTestModal(); }
+void KnausUi::testRebuildCb(void* self) { static_cast<KnausUi*>(self)->openTestModal(); }
+
+// Deutliche Kennzeichnung ueber allen Seiten, solange simuliert wird.
+void KnausUi::refreshTest() {
+  const uint32_t rest = testmodus::stand().restMs(millis()) / 1000U;
+  if (!rest) {
+    if (testMarke_) { lv_obj_delete(testMarke_); testMarke_ = nullptr; }
+    return;
+  }
+  if (!testMarke_) {
+    testMarke_ = mkAction(lv_layer_top(), "TEST", g_hochkant ? 180 : 392, 2, 240, 34, nullptr, onTestOpen, this);
+    lv_obj_set_style_bg_color(testMarke_, lv_color_hex(REDC), 0);
+  }
+  char b[24]; snprintf(b, sizeof(b), "TEST %u:%02u", (unsigned)(rest / 60), (unsigned)(rest % 60));
+  if (lv_obj_t* l = lv_obj_get_child(testMarke_, 0)) textWennAnders(l, b);
+}
+
+void KnausUi::openTestModal() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  const int32_t W = g_hochkant ? 560 : 640, H = 540;
+  lv_obj_t* p = mkBox(modal_, g_hochkant ? 20 : 192, g_hochkant ? 240 : 30, W, H, PANEL, 22, LINE);
+  mkLabel(p, "Testmodus (simulierte Werte)", 24, 16, AMBER, &uiFont20);
+  mkAction(p, "X", W - 64, 7, 48, 48, nullptr, onCloseModal, this);
+  auto& s = testmodus::stand();
+  static const char* namen[5] = {"Au\xC3\x9F" "entemperatur", "Innentemperatur", "Wasserstand", "Landstrom", "CO2"};
+  static const char* fmt[5] = {"%d \xC2\xB0""C", "%d \xC2\xB0""C", "%d %%", "%d W", "%d ppm"};
+  const int werte[5] = {s.aussenC, s.innenC, s.wasserProzent, s.landstromW, s.co2Ppm};
+  for (int i = 0; i < 5; ++i) {
+    const int32_t y = 72 + i * 70;
+    mkLabel(p, namen[i], 24, y + 16, TXT, &uiFont18);
+    lv_obj_t* m = mkAction(p, "-", W - 300, y, 72, 56, nullptr, onTestStep, this);
+    lv_obj_set_user_data(m, (void*)(intptr_t)(2 * i));
+    char b[24]; snprintf(b, sizeof(b), fmt[i], werte[i]);
+    lv_obj_t* l = mkLabel(p, b, W - 222, y + 18, TXT, &uiFont18);
+    lv_obj_set_width(l, 124); lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_t* pl = mkAction(p, "+", W - 96, y, 72, 56, nullptr, onTestStep, this);
+    lv_obj_set_user_data(pl, (void*)(intptr_t)(2 * i + 1));
+  }
+  mkAction(p, s.aktiv(millis()) ? "Test beenden" : "Test starten (10 Minuten)", 24, H - 76, W - 48, 56, nullptr, onTestStart, this);
+}
+
+void KnausUi::onTestStep(lv_event_t* e) {
+  const int code = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+  const int d = (code & 1) ? 1 : -1;
+  auto& s = testmodus::stand();
+  switch (code / 2) {
+    case 0: s.aussenC = constrain(s.aussenC + d, -20, 40); break;
+    case 1: s.innenC = constrain(s.innenC + d, -10, 40); break;
+    case 2: s.wasserProzent = constrain(s.wasserProzent + d * 5, 0, 100); break;
+    case 3: s.landstromW = constrain(s.landstromW + d * 100, 0, 4000); break;
+    default: s.co2Ppm = constrain(s.co2Ppm + d * 100, 400, 3000); break;
+  }
+  lv_async_call(testRebuildCb, lv_event_get_user_data(e));
+}
+
+void KnausUi::onTestStart(lv_event_t* e) {
+  auto& s = testmodus::stand();
+  if (s.aktiv(millis())) s.ende(); else s.start(millis());
+  lv_async_call(testRebuildCb, lv_event_get_user_data(e));
 }

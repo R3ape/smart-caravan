@@ -125,7 +125,10 @@ jobs:
             cat RELEASE_NOTES.md
             echo
             echo "## Installieren"
-            echo "**Neu aufspielen:** Öffne den [Web-Flasher](https://r3ape.github.io/smart-caravan/) in Chrome oder Edge und flashe Sensor und Display per USB."
+            case "$TAG" in
+              *-*) echo "**Neu aufspielen:** Der Web-Flasher bleibt bei der letzten fertigen Version. Diese Vorabversion wird per Funkupdate eingespielt." ;;
+              *)   echo "**Neu aufspielen:** Öffne den [Web-Flasher](https://r3ape.github.io/smart-caravan/) in Chrome oder Edge und flashe Sensor und Display per USB." ;;
+            esac
             echo
             echo "**Per Funkupdate:** Lade das passende Paket herunter und spiele es im Cockpit über „Funkupdate“ ein:"
             echo
@@ -140,10 +143,16 @@ jobs:
             echo
             echo "Hinweis: Wer ein Gerät aus diesem Release neu flasht, muss Display und Sensor einmal neu koppeln."
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" site/release/* --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          # Ein Tag mit Bindestrich (z. B. v2.3.2-pre1) ist eine Vorabversion.
+          case "$TAG" in
+            *-*) gh release create "$TAG" site/release/* --prerelease --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" ;;
+            *)   gh release create "$TAG" site/release/* --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" ;;
+          esac
 
   seite:
     name: Web-Flasher veroeffentlichen
+    # Vorabversionen ersetzen den Web-Flasher nicht.
+    if: ${{ !contains(github.ref_name, '-') }}
     needs: bauen
     runs-on: ubuntu-latest
     environment:

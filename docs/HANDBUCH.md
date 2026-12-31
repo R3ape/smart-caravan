@@ -335,8 +335,7 @@ Die Anzeigeseite ist im eigenen AP ohne Anmeldung erreichbar: beim Nivellieren s
 Handy die Werte sofort zeigen. Über das Heim- oder Campingplatz-WLAN werden auch diese
 Seite und die Telemetrie nicht ausgeliefert. Konfiguration und Historie erfordern im
 eigenen AP zusätzlich eine Anmeldung: eine Formularseite (`POST /api/login`) setzt ein Sitzungs-Cookie, das 30 Minuten
-ohne Aktivität gilt. Sie funktioniert auch im Captive-Portal-Fenster des Handys, wo der Browser-Dialog von HTTP-Basic
-nicht erscheint. HTTP-Basic bleibt für Skripte gültig.
+ohne Aktivität gilt. HTTP-Basic bleibt für Skripte gültig.
 
 ### Startbildschirm
 
@@ -381,7 +380,6 @@ gewollt, denn ohne Feuchtewert lässt sich nichts aussagen.
 |---|---|---|
 | Eigener Access Point | Display | implementiert — startet unabhängig vom externen WLAN |
 | Verbindung ins Heim-/Campingplatz-WLAN | Display | optional; nach zwei erfolglosen Versuchen pausiert die Wiederverbindung bis zum Neustart oder zur manuellen Auswahl |
-| Captive Portal | Display | implementiert, läuft nur bei verbundenem AP-Client |
 | Uhrzeit über NTP oder Handy | Display | implementiert; am Handy über `http://192.168.4.1` auch ohne Internet stellbar |
 | BLE zum Sensor | Display | implementiert |
 | BLE-Verschlüsselung und Bonding | beide | implementiert und am Gerät nachgewiesen |
@@ -584,10 +582,9 @@ bleibt erreichbar. Das WLAN-Passwort des Access Points erzeugt jedes Display bei
 Assistenten unter „WLAN“ und lässt sich dort ändern.
 
 Anschließend am Handy oder Notebook das WLAN mit dem eingestellten Namen (Vorgabe:
-`CaravanCockpit`) auswählen und im Browser **`http://192.168.4.1`** aufrufen. Öffnet das Gerät von selbst das
-„Anmelden“-Fenster (Captive Portal), zeigt es die Wasserwaage; die Konfiguration unter `/konfig` fragt dort mit einer
-Passwortseite. Hinweis: Bis Cockpit 1.47.1 wies dieses Fenster die Anmeldung mit „fremder Origin“ ab; seit 1.47.2 geht sie
-auch dort.
+`CaravanCockpit`) auswählen und im Browser **`http://192.168.4.1`** aufrufen. Seit Cockpit 2.3.2 gibt es
+kein Captive Portal mehr: Es öffnet sich kein „Anmelden“-Fenster. Meldet das Handy „kein Internet“, die Verbindung
+beibehalten.
 
 ### 8. Externes WLAN einrichten
 
@@ -866,7 +863,6 @@ Ohne Karte läuft alles andere normal weiter.
 | Display startet ständig neu | nach vier schnellen Neustarts Safe-Mode | Serienprotokoll | Ursache beheben; im Safe-Mode bleiben BLE und Shelly aus |
 | Sensor wird per BLE nicht gefunden | Sensor hängt nach einem USB-Flash oder hat wackelige Versorgung | serielles Log des Sensors: „BLE advertising as 'CaravanSensor'“? | Sensor kurz vom Strom trennen, USB-Kabel und Netzteil prüfen; das Display koppelt danach von selbst |
 | Display zeigt „Verschlüsselung fehlgeschlagen“, Sensor meldet „unbekanntes Gerät abgewiesen“ | Sensor ist schon mit einem anderen Display gekoppelt (z. B. nach Display-Tausch) | Am Sensor die **BOOT-Taste** drücken (5 Minuten Kopplungsfenster), dann koppelt das Display neu |
-| Anmeldung im Portalfenster: „fremder Origin“ | Cockpit bis 1.47.1: Portalfenster schickt `captive.apple.com` als Origin | Meldung unter dem Passwortfeld | auf 1.47.2 oder neuer aktualisieren; bis dahin im normalen Browser `http://192.168.4.1/konfig` öffnen |
 | Funkupdate wird abgelehnt | nicht freigegeben, abgelaufen, anderes Update läuft, falscher Weg | Grund in der Antwort und im Systemlog | am Display neu freigeben und über den eigenen Access Point hochladen |
 | Verlauf zeigt „keine Daten“ | Uhr ungültig oder Protokoll leer | Uhrzeit prüfen | Uhrzeit per NTP oder „Uhrzeit vom Handy übernehmen“ stellen |
 
@@ -919,11 +915,9 @@ Ohne Karte läuft alles andere normal weiter.
   automatisch geschützt, statt versehentlich offen zu stehen.
 - **Fehlversuchsbremse.** Nach fünf falschen Anmeldungen wird die Anmeldung zeitweise
   gesperrt (`429`); ein falsches Passwort liefert `401`. Angemeldet wird über eine **Formularseite**
-  (`/api/login`) mit Sitzungs-Cookie (`HttpOnly`, `SameSite=Strict`, 30 Minuten ohne Aktivität), weil der
-  Browser-Dialog von HTTP-Basic im Captive-Portal-Fenster des Handys nicht erscheint. HTTP-Basic bleibt für
+  (`/api/login`) mit Sitzungs-Cookie (`HttpOnly`, `SameSite=Strict`, 30 Minuten ohne Aktivität). HTTP-Basic bleibt für
   Skripte gültig.
-- **Origin-Prüfung (CSRF).** Schreibende Anfragen und die Anmeldung müssen einen Origin der AP-Adresse oder eines
-  festen Captive-Portal-Namens tragen (`captive.apple.com`, `connectivitycheck.gstatic.com`, `www.msftconnecttest.com` u. a.);
+- **Origin-Prüfung (CSRF).** Schreibende Anfragen und die Anmeldung müssen den Origin der AP-Adresse tragen;
   alle anderen Namen werden abgelehnt. Getestet in `test_origin`.
 - **AP und Web-Konfiguration getrennt.** Der eigene Access Point startet immer. Ohne lokal
   gesetztes Konfigurationspasswort ist die Web-Administration gesperrt, während die

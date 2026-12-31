@@ -19,7 +19,7 @@ sie das, was tatsaechlich auf dem Geraet laeuft - nicht eine Nachbildung.
 | `test_xss` | 1.3 | `sanitizeDeviceName`: Steuerzeichen, UTF-8, Laenge |
 | `test_mac` | 2.3 | Strikter MAC-Parser, 16 Faelle |
 | `test_access` | 1.1 | Zugriffsregel gegen die aus `main.cpp` extrahierte Routenliste |
-| `test_origin` | — | Origin-Prüfung der Anmeldung und schreibender Anfragen: AP-Adresse und die festen Captive-Portal-Namen (captive.apple.com u. a.) erlaubt, fremde Namen, Präfix-/Endungs-Tricks, https und `null` abgelehnt |
+| `test_origin` | — | Origin-Prüfung der Anmeldung und schreibender Anfragen: nur die AP-Adresse ist erlaubt; fremde Namen, Präfix-/Endungs-Tricks, https und `null` werden abgelehnt |
 | `test_cal` | 3.3 | Atomare Kalibrierungsuebernahme |
 | `test_csv` | 8 | CSV-Abwaertskompatibilitaet (11, 13 und 15 Spalten). Prueft das LETZTE Feld mit - sonst faellt eine in der Mitte eingeschobene Spalte nicht auf |
 | `test_scan` | 4.4 | BMS/Victron-Entkopplung, 7 Modulkombinationen |

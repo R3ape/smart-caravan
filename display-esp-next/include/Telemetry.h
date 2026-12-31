@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include <stdint.h>
+#include "BleLink.h"
 
 struct Telemetry {
   bool sensorOnline = false;
@@ -23,6 +24,11 @@ struct Telemetry {
   bool dispInsideOk = false;       // Display-Sensor liefert aktuell brauchbare Werte
   uint8_t dispInsideTyp = 0;       // 0 keiner, 1 BMP280, 2 BME280
   uint8_t dispInsideAdr = 0;       // I2C-Adresse des erkannten Bausteins
+  // CO2-Sensor der Sensor-Box (eigene BLE-Kennlinie). co2Known = false bei aelterer Sensor-Firmware.
+  bool co2Known = false;
+  uint8_t co2State = CO2_STATE_MISSING, co2Mode = 0, co2Asc = 1, co2LastCmd = 0, co2Result = 0, co2Seq = 0;
+  uint8_t co2Level = 0;            // 0 gruen, 1 orange, 2 rot (mit Hysterese)
+  uint16_t co2Ppm = 0, co2AgeS = 0xFFFF, co2RunS = 0;
   uint8_t innenModus = 0;          // innen::Modus
   float feuchteTempC = NAN;        // Temperatur des Sensors, der humidity gemessen hat (NAN = insideC)
   float waterLiters = 0, waterPercent = 0, waterDistanceMm = 0;
@@ -96,3 +102,8 @@ struct Telemetry {
   float fill2Percent = 0;
   bool fill2Known = false;
 };
+
+// Nur ein frischer Messwert zaehlt.
+inline bool co2Gueltig(const Telemetry& t) {
+  return t.sensorOnline && t.co2Known && t.co2State == CO2_STATE_READY && t.co2AgeS <= 60;
+}

@@ -44,6 +44,41 @@ inline OtaOffsetVerdict otaOffsetVerdict(uint32_t offset, uint32_t received) {
 // Sensor, dann gibt es den Bericht nicht.
 #define CARAVAN_CHR_BMSREPORT     "5ca7ab00-0009-4b00-8b00-000000000001"  // READ_ENC + NOTIFY, Text
 
+// CO2-Sensor (SCD41). Eigene Kennlinie, weil BleTelemetry mit 180 von 182 Byte voll ist.
+// Rein ergaenzend: CARAVAN_BLE_VERSION bleibt, aeltere Gegenstellen uebersehen sie.
+#define CARAVAN_CHR_CO2           "5ca7ab00-000a-4b00-8b00-000000000001"  // READ_ENC + NOTIFY
+
+enum : uint8_t {
+  CO2_STATE_MISSING = 0,   // kein Sensor gefunden
+  CO2_STATE_STARTING = 1,  // gefunden, noch kein Messwert
+  CO2_STATE_READY = 2,
+  CO2_STATE_ERROR = 3,     // war da und antwortet nicht mehr
+  CO2_STATE_OFF = 4,       // in den Einstellungen abgeschaltet
+};
+enum : uint8_t {
+  CO2_RESULT_NONE = 0,
+  CO2_RESULT_OK = 1,
+  CO2_RESULT_FAILED = 2,
+  CO2_RESULT_TOO_EARLY = 3,  // Kalibrieren erst nach 3 Minuten Messung
+  CO2_RESULT_NO_SENSOR = 4,
+  CO2_RESULT_BUSY = 5,
+};
+#pragma pack(push, 1)
+struct BleCo2 {
+  uint8_t version;
+  uint8_t state;     // CO2_STATE_*
+  uint16_t ppm;      // nur bei CO2_STATE_READY
+  uint16_t ageS;     // Alter der Messung in Sekunden, 0xFFFF = keine
+  uint8_t mode;      // 0 = automatisch, 1 = aus
+  uint8_t asc;       // automatische Selbstkalibrierung 0/1
+  uint8_t lastCmd;   // zuletzt ausgefuehrter CO2-Befehl
+  uint8_t result;    // CO2_RESULT_*
+  uint8_t seq;       // zaehlt bei jeder Rueckmeldung
+  uint16_t runS;     // Messdauer seit dem Start in Sekunden
+};
+#pragma pack(pop)
+static_assert(sizeof(BleCo2) == 13, "BleCo2 muss in jede MTU passen");
+
 // --- Sicherheit: Kopplung ohne Passkey, Bonding, Verschluesselung ------------
 // Ohne das hier ist die Verbindung offen: wer in Funkreichweite ist, kann
 // Telemetrie mitlesen UND Kommandos schreiben.
@@ -365,6 +400,8 @@ enum : uint8_t {
   BLE_CMD_GAS_READER      = 0x13,  // 1 Byte: wer die Funk-Gassensoren (Mopeka, Senso4s) mitliest:
                                    // 0 = Sensorbox (Vorgabe), 1 = Display. Bei 1 hoert die Sensorbox
                                    // nicht mehr nach ihnen und gibt die Funkzeit frei.
+  BLE_CMD_CO2_CONFIG      = 0x15,  // 2 Byte: Betrieb (0 automatisch, 1 aus), Selbstkalibrierung (0/1)
+  BLE_CMD_CO2_CALIBRATE   = 0x16,  // 2 Byte: uint16 Referenz in ppm (an Frischluft)
   BLE_CMD_GAS_CALIBRATE   = 0x0D,  // 4 Byte: float Referenzgewicht in kg, das
                                    // gerade auf der Waage liegt (Flasche inkl.
                                    // Inhalt). Daraus wird der Skalenfaktor

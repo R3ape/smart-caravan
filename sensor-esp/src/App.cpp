@@ -221,6 +221,9 @@ void App::begin() {
   updateScanChar(false);  // Scan-Charakteristik mit aktueller Auswahl initialisieren
   Serial.println("Starting I2C sensors...");
   i2c_.begin();
+  co2Mode_ = preferences_.getUChar("co2Mode", 0);
+  co2Asc_ = preferences_.getUChar("co2Asc", 1);
+  co2_.begin(co2Mode_ == 1, co2Asc_ != 0);
   Serial.println("Starting temperature sensors...");
   temperatures_.begin();
   Serial.println("Starting water sensor...");
@@ -292,6 +295,11 @@ void App::beginBle() {
       CARAVAN_CHR_BMSREPORT,
       NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC |
       NIMBLE_PROPERTY::NOTIFY);
+  co2Char_ = service->createCharacteristic(
+      CARAVAN_CHR_CO2,
+      NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC |
+      NIMBLE_PROPERTY::NOTIFY);
+  publishCo2();
   service->start();
 
   NimBLEAdvertising* advertising = NimBLEDevice::getAdvertising();
@@ -313,6 +321,7 @@ void App::tick() {
   // Reconnect). BME280 und BNO055 teilen sich i2c_ -> tick, wenn eines aktiv ist;
   // die zwei DS18B20 teilen sich temperatures_ -> tick, wenn Aussen oder Vorzelt aktiv.
   if (modulesMask_ & (MOD_INSIDE | MOD_LEVEL)) i2c_.tick();
+  tickCo2();
   int8_t levelCommand;
   portENTER_CRITICAL(&levelCommandMux_);
   levelCommand = pendingLevelCommand_;
@@ -691,6 +700,7 @@ void App::publishTelemetry() {
   telemetryChar_->setValue(reinterpret_cast<uint8_t*>(&telemetry), sizeof(telemetry));
   telemetryChar_->notify();
   publishGas();
+  publishCo2();
 }
 
 // ---- Gas-Quelle: Aus / HX711 / Mopeka -----------------------------------------
@@ -863,6 +873,27 @@ void App::applyGasToTelemetry(BleTelemetry& out, const BleGasReport& gas) {
   }
 }
 
+void App::publishCo2() {
+  if (!co2Char_) return;
+  BleCo2 r;
+  co2_.report(r);
+  co2Char_->setValue(reinterpret_cast<uint8_t*>(&r), sizeof(r));
+  co2Char_->notify();
+}
+
+void App::tickCo2() {
+  if (co2ConfigReq_) {
+    co2ConfigReq_ = false;
+    preferences_.putUChar("co2Mode", co2Mode_);
+    preferences_.putUChar("co2Asc", co2Asc_);
+    co2_.configure(co2Mode_ == 1, co2Asc_ != 0);
+  }
+  if (co2CalibrateReq_) { const uint16_t ppm = co2CalibrateReq_; co2CalibrateReq_ = 0; co2_.calibrate(ppm); }
+  // Kompensation mit dem gemessenen Luftdruck am Ort (nicht auf Meereshoehe umgerechnet).
+  co2_.tick(i2c_.bmeStatus.online ? i2c_.climate().pressure : 0.0F);
+  if (co2_.seq() != co2Seq_) { co2Seq_ = co2_.seq(); publishCo2(); }   // Rueckmeldung sofort
+}
+
 void App::publishGas() {
   if (!gasChar_) return;
   BleGasReport g;
@@ -987,6 +1018,12 @@ void App::handleCommand(const uint8_t* data, size_t length) {
       portEXIT_CRITICAL(&levelCommandMux_);
       break;
     }
+    case BLE_CMD_CO2_CONFIG:
+      if (length >= 3 && data[1] <= 1 && data[2] <= 1) { co2Mode_ = data[1]; co2Asc_ = data[2]; co2ConfigReq_ = true; }
+      break;
+    case BLE_CMD_CO2_CALIBRATE:
+      if (length >= 3) co2CalibrateReq_ = static_cast<uint16_t>(data[1] | (data[2] << 8));
+      break;
     case BLE_CMD_FACTORY_RESET:
       // Alles loeschen und neu starten. Absichtlich OHNE Rueckmeldung: die
       // Verbindung bricht ohnehin ab, und das Display setzt sich unmittelbar

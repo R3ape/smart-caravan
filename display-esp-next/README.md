@@ -141,12 +141,9 @@ Zusammenspiel der Geräte beschreibt das [Handbuch](../docs/HANDBUCH.md), Hardwa
   Kilobyte, am Ende *abgeschlossen* (grün, verschwindet nach 8 Sekunden) oder *fehlgeschlagen* (rot, mit Grund,
   bleibt bis „Schließen“). Während des Hochladens und Schreibens bedient die Oberfläche auch die Anzeige. „Abbrechen“
   nimmt die Freigabe zurück.
-- **Anmeldung per Formular (ab 1.47.0):** Der Browser-Dialog von HTTP-Basic erscheint im Captive-Portal-Fenster des
-  Handys nicht. Deshalb zeigt `/konfig` ohne Anmeldung eine Passwortseite; nach `POST /api/login` gilt ein
+- **Anmeldung per Formular (ab 1.47.0):** `/konfig` zeigt ohne Anmeldung eine Passwortseite; nach `POST /api/login` gilt ein
   Sitzungs-Cookie (`HttpOnly`, `SameSite=Strict`, 30 Minuten ohne Aktivität, höchstens vier Sitzungen). Ein neues
-  Passwort oder „Schutz aus“ beendet alle Sitzungen. Die Origin-Prüfung (CSRF) lässt neben der AP-Adresse die festen
-  Namen der Captive-Portal-Erreichbarkeitsprüfungen zu (z. B. `captive.apple.com`), weil das Portalfenster die Seite
-  darunter lädt (ab 1.47.2; vorher kam dort „fremder Origin“). HTTP-Basic bleibt für Skripte gültig; die Fehlversuchsbremse
+  Passwort oder „Schutz aus“ beendet alle Sitzungen. Die Origin-Prüfung (CSRF) lässt nur die AP-Adresse zu (seit 2.3.2, ohne Captive Portal). HTTP-Basic bleibt für Skripte gültig; die Fehlversuchsbremse
   gilt für beide Wege.
 - **WLAN-Passwort pro Gerät (ab 1.49.0):** Es gibt kein festes Standardpasswort mehr. Beim ersten Start ohne gespeichertes
   Passwort und ohne `CARAVAN_AP_PASSWORD` in `Secrets.h` erzeugt das Display zehn Zeichen aus `esp_random()` (Kleinbuchstaben

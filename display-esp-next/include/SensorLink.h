@@ -36,6 +36,8 @@ class SensorLink : public NimBLEClientCallbacks {
   bool copyCalibration(BleCalibration& out);   // true, wenn gelesen
   // Gas-Bericht (seit Fassung 9). true NUR bei einem neu eingetroffenen Bericht.
   bool copyGas(BleGasReport& out);
+  bool copyCo2(BleCo2& out);   // true nur bei neuem Bericht
+  void onCo2Notify(const uint8_t* data, size_t length);
   size_t copyBmsReport(char* out, size_t cap);   // letzter BMS-Bericht (Fehlersuche), 0 = keiner
   void onBmsReportNotify(const uint8_t* data, size_t length);
   void onGasNotify(const uint8_t* data, size_t length);
@@ -95,6 +97,9 @@ class SensorLink : public NimBLEClientCallbacks {
   NimBLERemoteCharacteristic* otaStatusChar_ = nullptr;
   NimBLERemoteCharacteristic* gasChar_ = nullptr;
   BleGasReport gasReport_{};
+  NimBLERemoteCharacteristic* co2Char_ = nullptr;
+  BleCo2 co2_{};
+  bool haveCo2_ = false;                 // schuetzt mux_
   NimBLERemoteCharacteristic* bmsReportChar_ = nullptr;
   char bmsReport_[512] = "";
   size_t bmsReportLen_ = 0;               // schuetzt mux_

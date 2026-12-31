@@ -1,6 +1,5 @@
 // Origin-Pruefung (CSRF) fuer Anmeldung und schreibende Anfragen. Der Code wird beim Lauf
-// frisch aus main.cpp extrahiert. Wichtig: das Captive-Portal-Fenster laedt die Seite unter
-// dem Namen der OS-Erreichbarkeitspruefung (captive.apple.com), fremde Seiten duerfen es nicht.
+// frisch aus main.cpp extrahiert. Es gibt kein Captive Portal: nur die AP-Adresse zaehlt.
 #include <cstdio>
 #include <cstring>
 bool originAllowed(const char* origin, const char* apIp) {
@@ -16,10 +15,10 @@ int main() {
   soll(nullptr, true, "kein Origin (null)");
   soll("http://192.168.4.1", true, "AP-Adresse");
   soll("http://192.168.4.1:80", true, "AP-Adresse mit Port");
-  soll("http://captive.apple.com", true, "Captive-Portal von iOS/macOS");
-  soll("http://CAPTIVE.APPLE.COM", true, "Gross-/Kleinschreibung");
-  soll("http://connectivitycheck.gstatic.com", true, "Captive-Portal von Android");
-  soll("http://www.msftconnecttest.com", true, "Captive-Portal von Windows");
+  soll("http://captive.apple.com", false, "frueherer Portal-Name");
+  soll("http://CAPTIVE.APPLE.COM", false, "frueherer Portal-Name");
+  soll("http://connectivitycheck.gstatic.com", false, "frueherer Portal-Name");
+  soll("http://www.msftconnecttest.com", false, "frueherer Portal-Name");
   soll("http://evil.example.com", false, "fremde Seite");
   soll("http://192.168.4.10", false, "anderes Geraet im Netz (Praefix der AP-Adresse)");
   soll("http://192.168.4.1.evil.com", false, "AP-Adresse als Praefix eines fremden Namens");

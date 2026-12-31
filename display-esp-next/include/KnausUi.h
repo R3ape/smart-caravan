@@ -29,7 +29,7 @@ class KnausUi {
   lv_obj_t* pageSubtitle_ = nullptr;
   lv_obj_t* clock_ = nullptr;
   lv_obj_t* date_ = nullptr;
-  lv_obj_t* systemText_ = nullptr;
+  uint8_t sysSchwere_ = 0;          // Severity aus dem Systemstatus
   lv_obj_t* homeStatusFirst_ = nullptr;
   lv_obj_t* homeStatusSecond_ = nullptr;
   lv_obj_t* homeStatusDot_ = nullptr;
@@ -352,7 +352,7 @@ class KnausUi {
   lv_obj_t* histChart_ = nullptr;
   lv_chart_series_t* histSeries_ = nullptr;
   lv_chart_series_t* histSeries2_ = nullptr;
-  lv_obj_t* histTab_[6] = {};
+  lv_obj_t* histTab_[7] = {};
   lv_obj_t* histPeriodBtn_[2] = {};
   lv_obj_t* histEmptyLbl_ = nullptr;  // "keine Daten"-Hinweis
   lv_obj_t* histAgg_[8] = {};
@@ -411,10 +411,8 @@ class KnausUi {
   void wizFinish();
 
   // --- Status-Center + Dashboard-Indikator ---
-  // Ein zentrales Symbol oben rechts (dotSys_) spiegelt den hoechsten
-  // Schweregrad; Antippen oeffnet das Status-Center (Module + Diagnose). Das
-  // Center wird nur bei Sichtbarkeit aktualisiert -> keine Dauerlast.
-  lv_obj_t* dotSys_ = nullptr;
+  // Das Warnsymbol oben rechts zeigt auch den Systemzustand; der Systemstatus (Module +
+  // Diagnose) oeffnet sich aus der Warnliste und wird nur bei Sichtbarkeit aktualisiert.
   bool statusOpen_ = false;
   lv_obj_t* statusLinkLbl_ = nullptr;
   lv_obj_t* statusRowState_[kModuleCount] = {};
@@ -423,6 +421,110 @@ class KnausUi {
   void openStatusModal();
   void refreshStatusModal();
   static void onStatusOpen(lv_event_t* e);
+
+  // --- Warnliste: Symbol mit Anzahl in der Kopfzeile, Antippen oeffnet die Liste ---
+  lv_obj_t* warnBtn_ = nullptr;
+  lv_obj_t* warnBtnLbl_ = nullptr;
+  lv_obj_t* warnList_ = nullptr;
+  lv_obj_t* warnFoot_ = nullptr;
+  bool warnOpen_ = false;
+  uint32_t warnVersion_ = 0;       // zuletzt gezeichneter Stand der Liste
+  void buildWarnBadge(lv_obj_t* bar, int32_t x, int32_t y, int32_t w);
+  void refreshWarnBadge();
+  void openWarnModal();
+  void fillWarnList();
+  static void onWarnOpen(lv_event_t* e);
+  static void onWarnAck(lv_event_t* e);
+
+  // --- Einstellungen der Warnungen und Landstrom-Popup ---
+  lv_obj_t* wsTank_[2] = {};
+  lv_obj_t* wsFrost_[3] = {};
+  lv_obj_t* wsFuse_[5] = {};
+  bool shoreOpen_ = false;
+  lv_obj_t* shA_ = nullptr; lv_obj_t* shLimit_ = nullptr; lv_obj_t* shFree_ = nullptr;
+  lv_obj_t* shBar_ = nullptr; lv_obj_t* shNote_ = nullptr;
+  int32_t shBarW_ = 0;
+  void openWarnSettings();
+  void openShoreModal();
+  void addFuseRow(lv_obj_t* p, int32_t y, int32_t breite);
+  void showWarnSettings();
+  void refreshShoreModal(const Telemetry& t);
+  static void onWarnSettings(lv_event_t* e);
+  static void onShoreOpen(lv_event_t* e);
+  static void onTankPlace(lv_event_t* e);
+  static void onFrostStep(lv_event_t* e);
+  static void onFuse(lv_event_t* e);
+
+  // --- Abfahrts-Checkliste (Vollbild) ---
+  lv_obj_t* ckList_ = nullptr;
+  lv_obj_t* ckProgress_ = nullptr;
+  lv_obj_t* ckBar_ = nullptr;
+  lv_obj_t* ckNameTA_ = nullptr;
+  int32_t ckBarW_ = 0;
+  bool ckEdit_ = false;
+  uint32_t ckVersion_ = 0;
+  void openChecklist();
+  void fillChecklist();
+  void openChecklistName();
+  static void onChecklistOpen(lv_event_t* e);
+  static void onChecklistSettings(lv_event_t* e);
+  static void onChecklistRow(lv_event_t* e);
+  static void onChecklistEdit(lv_event_t* e);
+  static void onChecklistReset(lv_event_t* e);
+  static void onChecklistResetGo(lv_event_t* e);
+  static void onChecklistDelete(lv_event_t* e);
+  static void onChecklistAdd(lv_event_t* e);
+  static void onChecklistSave(lv_event_t* e);
+  static void checklistRefreshCb(void* self);
+
+  // --- CO2 ---
+  lv_obj_t* homeCo2_ = nullptr;
+  lv_obj_t* climCo2Name_ = nullptr; lv_obj_t* climCo2_ = nullptr;
+  lv_obj_t* co2Status_ = nullptr; lv_obj_t* co2ModeBtn_[2] = {}; lv_obj_t* co2AscBtn_[2] = {};
+  uint8_t co2SeqSeen_ = 0;
+  void openCo2Modal();
+  void refreshCo2(const Telemetry& t);
+  static void onCo2Open(lv_event_t* e);
+  static void onCo2Mode(lv_event_t* e);
+  static void onCo2Asc(lv_event_t* e);
+  static void onCo2Calibrate(lv_event_t* e);
+
+  // --- versteckter Testmodus ---
+  lv_obj_t* testMarke_ = nullptr;
+  uint8_t testTipps_ = 0;
+  uint32_t testTippAt_ = 0;
+  void openTestModal();
+  void refreshTest();
+  static void onTestTipp(lv_event_t* e);
+  static void onTestOpen(lv_event_t* e);
+  static void onTestStep(lv_event_t* e);
+  static void onTestStart(lv_event_t* e);
+  static void testRebuildCb(void* self);
+
+  // --- IR-Klimaanlage ---
+  lv_obj_t* homeAc_ = nullptr;
+  lv_obj_t* acInfo_ = nullptr;
+  lv_obj_t* acNameTA_ = nullptr;
+  uint8_t acDialog_ = 0;           // 0 keiner, 1 Bedienung, 2 Einstellungen, 3 Anlernen
+  uint32_t acVersion_ = 0;
+  int acSlot_ = -1;                // Befehl, der gerade angelernt oder bestaetigt wird
+  void openAcPanel();
+  void openAcSettings();
+  void openAcLearn(int slot);
+  void openAcName();
+  void refreshAc();
+  void acSenden(int slot);
+  static void onAcOpen(lv_event_t* e);
+  static void onAcSettings(lv_event_t* e);
+  static void onAcSend(lv_event_t* e);
+  static void onAcMode(lv_event_t* e);
+  static void onAcCmd(lv_event_t* e);
+  static void onAcDelete(lv_event_t* e);
+  static void onAcStep(lv_event_t* e);
+  static void onAcAdd(lv_event_t* e);
+  static void onAcSave(lv_event_t* e);
+  static void onAcRetry(lv_event_t* e);
+  static void acRebuildCb(void* self);
 
   Telemetry last_{};
 

@@ -172,7 +172,7 @@ String deviceShellyDetectResult();
 // Verlauf/Historie aus /logs/current.csv (gemeinsam für Web-Endpoint + native Seite).
 constexpr int HISTORY_POINTS = 40;
 struct HistoryData {
-  HistoryData() { for (float& v : pressure) v = NAN; }
+  HistoryData() { for (float& v : pressure) v = NAN; for (float& v : co2) v = NAN; }
   bool available = false;          // SD + Datei vorhanden
   long samples = 0;                // Gesamtzahl gelesener Messpunkte (Tail)
   int count = 0;                   // gefüllte Chart-Punkte (<= HISTORY_POINTS)
@@ -184,6 +184,8 @@ struct HistoryData {
   float shore[HISTORY_POINTS]{};
   float water[HISTORY_POINTS]{};
   float pressure[HISTORY_POINTS];  // hPa; mit gesetzter Hoehe auf Meereshoehe umgerechnet, sonst vor Ort
+  float co2[HISTORY_POINTS];       // ppm, NAN ohne CO2-Sensor
+  float co2Min = NAN, co2Max = NAN;
   float insideMin = 0, insideMax = 0, outsideMin = 0, outsideMax = 0;
   float awningMin = 0, awningMax = 0, batteryMin = 0, batteryMax = 0;
   float pressureMin = NAN, pressureMax = NAN;
@@ -200,6 +202,9 @@ struct HistoryData {
   uint32_t restarts = 0;            // Uptime laeuft rueckwaerts -> Neustart
   bool anyDemo = false;             // enthaelt der Ausschnitt Demo-Daten?
 };
+// CO2-Sensor der Sensor-Box. false = nicht verbunden oder Sensor-Firmware ohne CO2.
+bool deviceCo2Config(bool aus, bool asc);
+bool deviceCo2Calibrate(uint16_t ppm);
 bool deviceLoadHistory(HistoryData& out);
 // Kehrt sofort zurueck (Zwischenspeicher, Berechnung im Hintergrund). Liefert false,
 // solange noch nichts vorliegt; dann zeigt deviceHistoryLoading() an, ob es laeuft.

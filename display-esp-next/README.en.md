@@ -134,12 +134,9 @@ devices work together is described in the [manual](../docs/HANDBUCH.en.md); hard
   kilobytes, at the end *completed* (green, disappears after 8 seconds) or *failed* (red, with the reason,
   stays until "Close"). During upload and writing the interface also serves the display. "Cancel"
   withdraws the approval.
-- **Login by form (from 1.47.0):** The browser dialog of HTTP Basic does not appear in the phone's captive-portal window.
-  `/konfig` therefore shows a password page without login; after `POST /api/login` a
+- **Login by form (from 1.47.0):** `/konfig` shows a password page without login; after `POST /api/login` a
   session cookie applies (`HttpOnly`, `SameSite=Strict`, 30 minutes without activity, at most four sessions). A new
-  password or "protection off" ends all sessions. Besides the AP address the origin check (CSRF) allows the fixed
-  names of the captive-portal reachability probes (e.g. `captive.apple.com`), because the portal window loads the page
-  under that name (from 1.47.2; before that "foreign origin" appeared there). HTTP Basic remains valid for scripts; the
+  password or "protection off" ends all sessions. The origin check (CSRF) allows only the AP address (since 2.3.2, without a captive portal). HTTP Basic remains valid for scripts; the
   brute-force limit applies to both paths.
 - **Per-device Wi-Fi password (since 1.49.0):** there is no fixed default password any more. On the first start without a stored
   password and without `CARAVAN_AP_PASSWORD` in `Secrets.h`, the display generates ten characters from `esp_random()`

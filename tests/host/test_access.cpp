@@ -40,6 +40,8 @@ int main(){
     // Anzeige bleibt auch aus dem LAN erreichbar (unkritisch, keine Konfig)
     {"/",              false, true,  false, DURCH,         "Startseite aus dem LAN"},
     {"/api/status",    false, true,  false, DURCH,         "Statusanzeige aus dem LAN"},
+    {"/api/warnings",  true,  true,  false, DURCH,         "Warnliste lesen ohne Anmeldung"},
+    {"/api/warnings/ack", true, true, false, ANMELDUNG_401, "Quittieren nur angemeldet"},
     // Unbekannte Pfade
     {"/irgendwas",     true,  true,  false, DURCH,         "Captive-Portal-Fallback"},
     {"/api/neu",       false, true,  true,  VERBOTEN_403,  "neue API-Route, fail-closed"},

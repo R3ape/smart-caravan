@@ -3,6 +3,7 @@
 #include <NimBLEDevice.h>
 #include <Preferences.h>
 #include "BleLink.h"
+#include "Co2Sensor.h"
 #include "I2cSensors.h"
 #include "OtaFormat.h"
 #include "JbdBms.h"
@@ -71,6 +72,15 @@ class App {
   uint8_t senso4sMac_[6]{};   // nur Haupttask (Auswahl/Scanbericht)
   NimBLECharacteristic* gasChar_ = nullptr;
   NimBLECharacteristic* bmsReportChar_ = nullptr;
+  // CO2: Befehle kommen aus dem BLE-Task, ausgefuehrt werden sie im Haupttask (I2C).
+  Co2Sensor co2_;
+  NimBLECharacteristic* co2Char_ = nullptr;
+  volatile bool co2ConfigReq_ = false;
+  volatile uint8_t co2Mode_ = 0, co2Asc_ = 1;
+  volatile uint16_t co2CalibrateReq_ = 0;
+  uint8_t co2Seq_ = 0;
+  void tickCo2();
+  void publishCo2();
   void buildGasReport(BleGasReport& out);
   void publishGas();
   void applyGasToTelemetry(BleTelemetry& out, const BleGasReport& gas);

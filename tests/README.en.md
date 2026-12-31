@@ -18,7 +18,7 @@ Arduino shim. That way they check what actually runs on the device, not a replic
 | `test_xss` | 1.3 | `sanitizeDeviceName`: control characters, UTF-8, length |
 | `test_mac` | 2.3 | Strict MAC parser, 16 cases |
 | `test_access` | 1.1 | Access rule against the route list extracted from `main.cpp` |
-| `test_origin` | — | Origin check of the login and of writing requests: AP address and the fixed captive-portal names (captive.apple.com and others) allowed; foreign names, prefix/suffix tricks, https and `null` rejected |
+| `test_origin` | — | Origin check of the login and of writing requests: only the AP address is allowed; foreign names, prefix/suffix tricks, https and `null` are rejected |
 | `test_cal` | 3.3 | Atomic acceptance of the calibration |
 | `test_csv` | 8 | CSV backward compatibility (11, 13 and 15 columns). Also checks the LAST field, otherwise a column inserted in the middle goes unnoticed |
 | `test_scan` | 4.4 | BMS/Victron decoupling, 7 module combinations |

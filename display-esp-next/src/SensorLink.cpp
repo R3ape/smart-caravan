@@ -12,10 +12,14 @@ const NimBLEUUID kScanUuid(CARAVAN_CHR_SCAN);
 const NimBLEUUID kOtaDataUuid(CARAVAN_CHR_OTA_DATA);
 const NimBLEUUID kOtaStatusUuid(CARAVAN_CHR_OTA_STATUS);
 const NimBLEUUID kGasUuid(CARAVAN_CHR_GAS);
+const NimBLEUUID kCo2Uuid(CARAVAN_CHR_CO2);
 const NimBLEUUID kBmsReportUuid(CARAVAN_CHR_BMSREPORT);
 
 void telemetryNotifyCb(NimBLERemoteCharacteristic*, uint8_t* data, size_t length, bool) {
   if (activeLink) activeLink->onTelemetryNotify(data, length);
+}
+void co2NotifyCb(NimBLERemoteCharacteristic*, uint8_t* data, size_t length, bool) {
+  if (activeLink) activeLink->onCo2Notify(data, length);
 }
 void gasNotifyCb(NimBLERemoteCharacteristic*, uint8_t* data, size_t length, bool) {
   if (activeLink) activeLink->onGasNotify(data, length);
@@ -79,6 +83,7 @@ void SensorLink::onDisconnect(NimBLEClient*, int) {
   commandChar_ = nullptr;
   scanChar_ = nullptr;
   bmsReportChar_ = nullptr;
+  co2Char_ = nullptr;
   otaDataChar_ = nullptr;
   otaStatusChar_ = nullptr;
   // Getrennt = der zwischengespeicherte Stand gehoert zu einer beendeten
@@ -91,7 +96,24 @@ void SensorLink::invalidateTelemetry() {
   portENTER_CRITICAL(&mux_);
   haveTelemetry_ = false;
   haveGas_ = false;
+  haveCo2_ = false;
   portEXIT_CRITICAL(&mux_);
+}
+
+void SensorLink::onCo2Notify(const uint8_t* data, size_t length) {
+  if (length != sizeof(BleCo2) || data[0] != CARAVAN_BLE_VERSION) return;
+  portENTER_CRITICAL(&mux_);
+  memcpy(&co2_, data, sizeof(co2_));
+  haveCo2_ = true;
+  portEXIT_CRITICAL(&mux_);
+}
+
+bool SensorLink::copyCo2(BleCo2& out) {
+  portENTER_CRITICAL(&mux_);
+  const bool have = haveCo2_;
+  if (have) { out = co2_; haveCo2_ = false; }
+  portEXIT_CRITICAL(&mux_);
+  return have;
 }
 
 void SensorLink::onGasNotify(const uint8_t* data, size_t length) {
@@ -321,9 +343,11 @@ bool SensorLink::connectTo(const NimBLEAdvertisedDevice* device) {
   otaStatusChar_ = service->getCharacteristic(kOtaStatusUuid);
   gasChar_ = service->getCharacteristic(kGasUuid);   // fehlt bei aelterem Sensor: kein Fehler
   bmsReportChar_ = service->getCharacteristic(kBmsReportUuid);   // ebenso
+  co2Char_ = service->getCharacteristic(kCo2Uuid);   // ebenso
   if (!telemetry) { client_->disconnect(); return false; }
   telemetry->subscribe(true, telemetryNotifyCb);
   if (gasChar_ && gasChar_->canNotify()) gasChar_->subscribe(true, gasNotifyCb);
+  if (co2Char_ && co2Char_->canNotify()) co2Char_->subscribe(true, co2NotifyCb);
   if (bmsReportChar_) {
     if (bmsReportChar_->canRead()) { const std::string v = bmsReportChar_->readValue(); onBmsReportNotify(reinterpret_cast<const uint8_t*>(v.data()), v.size()); }
     if (bmsReportChar_->canNotify()) bmsReportChar_->subscribe(true, bmsReportNotifyCb);

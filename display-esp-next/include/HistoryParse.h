@@ -8,8 +8,8 @@
 // gewuenschten Fensters (die meisten) kosten damit fast nichts.
 //
 // Format: uptime;epoch;gueltig;innen;aussen;vorzelt;nick;roll;wasserL;wasserProzent;
-//         batterieV;solarW;landstromW[;feuchte;taupunkt;batterieSoc;druck]
-// Die letzten vier Felder sind angehaengt und koennen fehlen oder leer sein. Sie werden nach
+//         batterieV;solarW;landstromW[;feuchte;taupunkt;batterieSoc;druck;co2]
+// Die letzten fuenf Felder sind angehaengt und koennen fehlen oder leer sein. Sie werden nach
 // ihrer Stelle gelesen, nicht als "letztes Feld": sonst hielte eine Zeile mit Druckspalte den
 // Druck fuer den Akkustand. Der Druck ist der Wert vor Ort in hPa (nicht auf Meereshoehe).
 
@@ -27,6 +27,7 @@ struct Zeile {
   float water = NAN, waterPct = NAN, batteryV = NAN, solar = NAN, shore = NAN;
   float batterySoc = NAN;
   float pressure = NAN;     // hPa vor Ort
+  float co2 = NAN;          // ppm
 };
 
 enum class Ergebnis : unsigned char {
@@ -64,15 +65,16 @@ inline Ergebnis lese(const char* s, long long von, long long bis, Zeile& z) {
   }
   // Angehaengte Felder nach Stelle: feuchte, taupunkt, batterieSoc, druck. Ein leeres
   // Feld bleibt NAN. Feuchte und Taupunkt werden hier nicht gebraucht.
-  z.batterySoc = NAN; z.pressure = NAN;
+  z.batterySoc = NAN; z.pressure = NAN; z.co2 = NAN;
   int feld = 0;
-  while (*p == ';' && feld < 4) {
+  while (*p == ';' && feld < 5) {
     ++p;
     const char* ende = p;
     while (*ende && *ende != ';' && *ende != '\r' && *ende != '\n') ++ende;
     if (ende != p) {
       if (feld == 2) z.batterySoc = std::strtof(p, nullptr);
       else if (feld == 3) z.pressure = std::strtof(p, nullptr);
+      else if (feld == 4) z.co2 = std::strtof(p, nullptr);
     }
     p = ende; ++feld;
   }
