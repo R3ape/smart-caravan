@@ -25,10 +25,58 @@ final class DemoDisplay {
         let route = String(path.prefix { $0 != "?" })
         if method != "GET" {
             change(route, body)
+            // Wie am Display: Quittieren und Checkliste antworten mit der ganzen Liste.
+            if route == "/api/warnings/ack" { return translated("/api/warnings", "warnings") }
+            if route.hasPrefix("/api/checklist/") { return translated("/api/checklist", "items") }
             return ["ok": true]
         }
         if route == "/api/status" { return status }
+        if route == "/api/warnings" { return translated(route, "warnings") }
+        if route == "/api/checklist" { return translated(route, "items") }
+        if route == "/api/history" {   // die Zeitskala endet jetzt
+            var copy = data[route]
+            copy?["window_end"] = Self.now
+            copy?["chart_start"] = Self.now - (path.hasSuffix("days=7") ? 7 : 1) * 86400
+            return copy
+        }
         return data[route]
+    }
+
+    /// Am Display kommen die Texte in dessen Sprache; die Demo nimmt die des iPhones.
+    private func translated(_ route: String, _ key: String) -> [String: Any]? {
+        var copy = data[route]
+        copy?[key] = (data[route]?[key] as? [[String: Any]] ?? []).map { entry -> [String: Any] in
+            var next = entry
+            for field in ["title", "action", "detail", "hint"] {
+                if let text = entry[field] as? String, !text.isEmpty { next[field] = tr(text) }
+            }
+            return next
+        }
+        return copy
+    }
+
+    private func checklist(_ command: String, _ body: [String: Any]) {
+        let path = "/api/checklist"
+        var items = data[path]?["items"] as? [[String: Any]] ?? []
+        let id = body["id"] as? String
+        switch command {
+        case "add":
+            items.append(["id": "c\(items.count)", "title": body["title"] ?? "", "checked": false, "hidden": false,
+                          "custom": true, "locked": false, "hint": ""])
+        case "reset":
+            for i in items.indices { items[i]["checked"] = false }
+        case "remove":
+            items.removeAll { $0["id"] as? String == id }
+        default:
+            for i in items.indices where items[i]["id"] as? String == id {
+                if let checked = body["checked"] { items[i]["checked"] = checked }
+                if let hidden = body["hidden"] { items[i]["hidden"] = hidden }
+            }
+        }
+        let shown = items.filter { !(($0["hidden"] as? NSNumber)?.boolValue ?? false) }
+        data[path]?["items"] = items
+        data[path]?["total"] = shown.count
+        data[path]?["done"] = shown.filter { ($0["checked"] as? NSNumber)?.boolValue ?? false }.count
     }
 
     private var status: [String: Any] {
@@ -47,7 +95,22 @@ final class DemoDisplay {
 
     private func change(_ route: String, _ body: [String: Any]) {
         let config = "/api/config", t = "/api/telemetry"
+        if route.hasPrefix("/api/checklist/") {
+            checklist(String(route.dropFirst("/api/checklist/".count)), body)
+            return
+        }
         switch route {
+        case "/api/warnings/ack":
+            let list = data["/api/warnings"]?["warnings"] as? [[String: Any]] ?? []
+            data["/api/warnings"]?["warnings"] = list.map { entry -> [String: Any] in
+                var next = entry
+                if entry["id"] as? String == body["id"] as? String { next["acknowledged"] = true }
+                return next
+            }
+        case "/api/config/warnings":
+            data[route]?.merge(body) { _, new in new }
+        case "/api/config/co2":
+            edit(t, "co2") { $0.merge(body) { _, new in new } }
         case "/api/trip/start":
             edit(t, "trip") {
                 $0["active"] = true; $0["start_epoch"] = Self.now; $0["stop_epoch"] = 0

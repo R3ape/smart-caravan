@@ -52,6 +52,8 @@ private struct Tile: View {
     var percent: Double?
     var bar = false
     var phase: (name: String, color: Color?)?
+    /// Ersetzt `detail`, wenn ein Teil der Zeile farbig ist.
+    var rich: AttributedString?
 
     var body: some View {
         Card {
@@ -59,6 +61,8 @@ private struct Tile: View {
             Text(value).font(.title.weight(.semibold))
             if let phase {
                 Phase(phase: phase).font(.footnote).foregroundStyle(.secondary)
+            } else if let rich {
+                Text(rich).font(.footnote).foregroundStyle(.secondary)
             } else {
                 Caption(detail)
             }
@@ -88,6 +92,11 @@ struct OverviewScreen: View {
         let outside = t.value("outside", "climate", "outside")
         let on = { (module: String) in t.valid(module) != nil }
 
+        if t.json["test_mode"] as? Bool == true {
+            Text(tr("TEST – die Werte sind simuliert")).font(.subheadline.weight(.bold)).foregroundStyle(.red)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        WarningCards(model: model)
         if layout != 0 {
             Card {
                 VanOverview(solar: on("solar") ? t.solar("power", 0, "W") : nil,
@@ -104,8 +113,29 @@ struct OverviewScreen: View {
                 Text(t.advice).font(.headline).multilineTextAlignment(.leading)
                 Caption(tr("Wasserwaage öffnen"))
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+
+        if model.apiLevel >= 2 {
+            NavigationLink {
+                ChecklistView(model: model)
+            } label: {
+                Card {
+                    HStack {
+                        Text(tr("Abfahrts-Check"))
+                        Spacer()
+                        if let list = model.checklist {
+                            Text("\(list.int("done"))/\(list.int("total"))").foregroundStyle(.secondary)
+                        }
+                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
+                .contentShape(Rectangle())   // die ganze Karte antippbar, nicht nur der Text
+            }
+            .buttonStyle(.plain)
+        }
 
         if layout != 1 {
             // Bei sehr grosser Schrift nur eine Spalte.
@@ -134,7 +164,12 @@ struct OverviewScreen: View {
                     Tile(name: tr("Display-Sensor"), value: probeValue(t), detail: probeDetail(t))
                 }
                 if on("outside") {
-                    Tile(name: tr("Außen"), value: fmt(outside, 1, "°C"), detail: tr("Wetter {0}", t.weather))
+                    Tile(name: tr("Außen"), value: fmt(outside, 1, "°C"), detail: "",
+                         rich: t.tinted(tr("Wetter {0}", t.weather)))
+                }
+                if let co2 = co2(t) {
+                    Tile(name: "CO2", value: co2.value, detail: "",
+                         phase: co2.note.isEmpty ? nil : (String(co2.note.dropFirst(2)), co2.color))
                 }
             }
         }
@@ -149,10 +184,27 @@ struct OverviewScreen: View {
             if on("awning") { Row(model.awningName, fmt(t.value("awning", "climate", "awning"), 1, "°C")) }
             Row(tr("Luftfeuchte innen"), fmt(t.number("climate", "humidity"), 0, "%"))
             Row(tr("Luftdruck"), fmt(t.number("climate", "pressure_sealevel") ?? t.number("climate", "pressure"), 0, "hPa"))
-            Row(tr("Wetter"), t.weather)
+            LabeledContent(tr("Wetter")) { Text(t.weather).foregroundStyle(t.weatherColor ?? Color.secondary) }
+                .padding(.vertical, 6)
+            if layout == 1, let co2 = co2(t) { Row("CO2", co2.value + " " + co2.note) }
             if t["door", "known"] as? Bool == true { Row(tr("Tür"), t["door", "open"] as? Bool == true ? tr("offen") : tr("zu")) }
             if t["fill2", "known"] as? Bool == true { Row(tr("Zweiter Tank"), fmt(t.number("fill2", "percent"), 0, "%")) }
         }
+    }
+
+    /// nil: kein Sensor. Die Stufe kommt vom Display und steht immer auch als Wort da.
+    private func co2(_ t: Telemetry) -> (value: String, note: String, color: Color)? {
+        guard model.apiLevel >= 2, let data = t.json["co2"] as? Answer, data.text("state") != "missing" else { return nil }
+        let value: String
+        switch data.text("state") {
+        case "off": value = tr("Aus")
+        case "starting": value = tr("startet")
+        case "error": value = tr("Fehler")
+        default: value = data.num("ppm").map { "\(Int($0)) ppm" } ?? "--"
+        }
+        let notes = ["green": tr("● Gute Luft"), "orange": tr("● Lüften empfohlen"), "red": tr("● Jetzt lüften")]
+        let level = data.text("level")
+        return (value, notes[level] ?? "", level == "green" ? .green : level == "red" ? .red : .warn)
     }
 
     /// Den Fuehler am Display nennt die Telemetrie nur, wenn er fuer Innen 1 eingeschaltet ist.
@@ -286,6 +338,11 @@ struct EnergyScreen: View {
             if t.valid("shore") != nil {
                 Row(tr("Landstrom"), fmt(t.value("shore", "shore", "power"), 0, "W"))
                 Row(tr("Landstrom heute"), fmt(t.number("shore", "energy_kwh_today"), 2, "kWh"))
+                if let fuse = t.number("shore", "fuse_a") {
+                    let load = t.number("shore", "load_a"), free = t.number("shore", "free_w")
+                    Row(tr("Strom am Anschluss"), tr("{0} von {1}", load.map { fmt($0, 1, "A") } ?? "--", fmt(fuse, 0, "A")))
+                    Row(tr("Noch frei"), free.map { fmt($0, 0, "W") } ?? "--")
+                }
             }
         }
     }
@@ -302,7 +359,7 @@ struct HistoryScreen: View {
     @State private var csv: URL?
 
     enum Series: String, CaseIterable {
-        case pressure = "Luftdruck", inside = "Temperatur", battery = "Batterie", solar = "Solar", water = "Wasser"
+        case pressure = "Luftdruck", inside = "Temperatur", battery = "Batterie", solar = "Solar", water = "Wasser", co2 = "CO2"
         var key: String { "\(self)" }
         var unit: String {
             switch self {
@@ -311,6 +368,7 @@ struct HistoryScreen: View {
             case .battery: return "%"
             case .solar: return "W"
             case .water: return "l"
+            case .co2: return "ppm"
             }
         }
     }
@@ -346,9 +404,9 @@ struct HistoryScreen: View {
         .pickerStyle(.segmented)
         // Alle fuenf muessen sichtbar sein, sonst findet niemand die letzte Reihe.
         Picker(tr("Messwert"), selection: $series) {
-            ForEach(Series.allCases, id: \.self) {
+            ForEach(Series.allCases.filter { $0 != .co2 || model.hasCo2 }, id: \.self) {
                 // "Temperatur" passt nicht in ein Fuenftel der Breite.
-                Text($0 == .inside ? tr("Temp.") : $0 == .pressure && Language.code != "de" ? tr("Druck") : tr($0.rawValue)).accessibilityLabel(tr($0.rawValue)).tag($0)
+                Text($0 == .inside ? tr("Temp.") : $0 == .pressure && (Language.code != "de" || model.hasCo2) ? tr("Druck") : tr($0.rawValue)).accessibilityLabel(tr($0.rawValue)).tag($0)
             }
         }
         .pickerStyle(.segmented)
@@ -356,6 +414,17 @@ struct HistoryScreen: View {
         let first = points(series.key, second: false)
         let digits = series == .inside ? 1 : 0
         let range = first.map(\.y)
+        // Zeit der ersten und letzten Messung; ohne gestellte Uhr gibt es keine Skala.
+        let from = (data?["chart_start"] as? NSNumber)?.doubleValue ?? 0
+        let to = (data?["window_end"] as? NSNumber)?.doubleValue ?? 0
+        let timed = from > 1_700_000_000 && to > from
+        let count = (data?[series.key] as? [Any])?.count ?? 0
+        let begin = Date(timeIntervalSince1970: timed ? from : 0)
+        let end = timed ? Date(timeIntervalSince1970: to) : Date(timeIntervalSince1970: Double(max(1, count - 1)))
+        let time = { (index: Int) -> Date in
+            timed ? begin.addingTimeInterval((to - from) * Double(index) / Double(max(1, count - 1)))
+                  : Date(timeIntervalSince1970: Double(index))
+        }
         Card {
             Caption(tr(series.rawValue) + (series == .pressure && data?["pressure_sealevel"] as? Bool == true
                 ? " " + tr("(Meereshöhe)") : series == .inside ? " " + tr("(Innen 1, orange {0})", model.awningName) : ""))
@@ -364,12 +433,22 @@ struct HistoryScreen: View {
                     : tr("Von {0} bis {1}", fmt(range.min(), digits, ""), fmt(range.max(), digits, series.unit)))
             if data != nil {
                 Chart(first + (series == .inside ? points("awning", second: true) : [])) { point in
-                    LineMark(x: .value(tr("Zeit"), point.x), y: .value(series.rawValue, point.y),
+                    LineMark(x: .value(tr("Zeit"), time(point.x)), y: .value(series.rawValue, point.y),
                              series: .value(tr("Reihe"), point.line))
                         .foregroundStyle(point.second ? Color.warn : Color.brand)
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
-                .chartXAxis(.hidden)
+                .chartXScale(domain: begin...end)
+                .chartXAxis {
+                    if timed {
+                        // 0, 6, 12 und 18 Uhr oder jeder Tagesbeginn, wie auf Android.
+                        AxisMarks(values: ticks(from: begin, to: end)) { _ in
+                            AxisGridLine()
+                            AxisValueLabel(format: (days == 1 ? Date.FormatStyle.dateTime.hour().minute()
+                                                              : .dateTime.weekday(.abbreviated)).locale(Language.locale))
+                        }
+                    }
+                }
                 .chartYAxis {
                     // Ohne Tausenderpunkt, wie die grosse Zahl darueber.
                     AxisMarks { value in
@@ -401,6 +480,17 @@ struct HistoryScreen: View {
             .task(id: "\(days) \(model.loggedIn) \(model.status == nil)") { await load() }
     }
 
+    private func ticks(from: Date, to: Date) -> [Date] {
+        let calendar = Calendar.current
+        let hours = DateComponents(minute: 0)
+        var result: [Date] = []
+        calendar.enumerateDates(startingAfter: from, matching: hours, matchingPolicy: .nextTime) { date, _, stop in
+            guard let date, date <= to else { stop = true; return }
+            if calendar.component(.hour, from: date) % (days == 1 ? 6 : 24) == 0 { result.append(date) }
+        }
+        return result
+    }
+
     private func load() async {
         data = nil
         csv = nil
@@ -428,8 +518,13 @@ struct HistoryScreen: View {
 
     /// Die Verlaufsdaten als Tabelle fuer deutsches Excel: Semikolon und Dezimalkomma.
     private func writeCsv(_ data: Answer) -> URL? {
-        let keys = ["inside", "awning", "outside", "battery", "solar", "shore", "water", "pressure"]
-        var text = "\u{FEFF}" + tr("Zeit;Innen 1 (°C);{0} (°C);Außen (°C);Batterie (%);Solar (W);Landstrom (W);Wasser (l);Luftdruck (hPa)", model.awningName) + "\n"
+        var keys = ["inside", "awning", "outside", "battery", "solar", "shore", "water", "pressure"]
+        var text = "\u{FEFF}" + tr("Zeit;Innen 1 (°C);{0} (°C);Außen (°C);Batterie (%);Solar (W);Landstrom (W);Wasser (l);Luftdruck (hPa)", model.awningName)
+        if data["co2"] != nil {
+            keys.append("co2")
+            text += Language.column + "CO2 (ppm)"
+        }
+        text += "\n"
         let count = (data["inside"] as? [Any])?.count ?? 0
         let from = data.num("chart_start") ?? 0, to = data.num("window_end") ?? 0
         let time = DateFormatter()
@@ -463,7 +558,9 @@ struct SettingsScreen: View {
     @State private var confirmUnpair = false
     @State private var checking = false
     @State private var note: String?
-    @State private var files: [String: URL] = [:]
+    @State private var files: [URL: URL] = [:]
+    @AppStorage("updates.prerelease") private var preview = false
+    @State private var reading: FirmwarePackage?
 
     var body: some View {
         Form {
@@ -483,7 +580,7 @@ struct SettingsScreen: View {
                 .labelsHidden()
             }
             Section(tr("Einstellungen des Displays")) {
-                ForEach(Topic.allCases) { topic in
+                ForEach(Topic.allCases.filter { $0 != .warnings || model.apiLevel >= 2 }) { topic in
                     NavigationLink(tr(topic.rawValue)) { TopicView(model: model, topic: topic) }
                 }
                 Button(tr("Funkupdate (Weboberfläche)")) { model.openWeb() }
@@ -492,6 +589,11 @@ struct SettingsScreen: View {
                 Toggle(tr("Demo-Modus"), isOn: Binding(get: { model.demo }, set: { model.setDemo($0) }))
             } footer: {
                 Text(tr("Erfundene Werte zum Ansehen, ohne Display."))
+            }
+            Section {
+                Toggle(tr("Warnungen im Hintergrund"), isOn: Binding(get: { model.background }, set: { model.setBackground($0) }))
+            } footer: {
+                Text(tr("Nur mit Bluetooth-Kopplung und in Reichweite. iOS kann die App trotzdem anhalten; nach dem Wegwischen kommt nichts mehr."))
             }
             Section(tr("Verbindung dieses iPhones")) {
                 if model.paired {
@@ -510,12 +612,15 @@ struct SettingsScreen: View {
             Section {
                 Button(checking ? tr("Suche …") : tr("Nach Firmware-Updates suchen")) { search() }
                     .disabled(checking)
-                ForEach(model.updates) { item in
-                    if let file = files[item.file] {
-                        ShareLink(item: file) { Label(tr("{0} sichern", item.label), systemImage: "square.and.arrow.down") }
-                    } else {
-                        Button(tr("{0} herunterladen", item.label)) { load(item) }
-                    }
+                Toggle(tr("Vorabversionen der Firmware"), isOn: $preview)
+                if preview {
+                    ForEach(model.stableFirmware) { firmwareRow($0, tr("Stabil: {0}", $0.label)) }
+                    notesRows(model.stableFirmware)
+                    ForEach(model.previewFirmware) { firmwareRow($0, tr("Vorabversion: {0}", $0.label)) }
+                    notesRows(model.previewFirmware)
+                } else {
+                    ForEach(model.updates) { firmwareRow($0, $0.label) }
+                    notesRows(model.updates)
                 }
                 LabeledContent(tr("App-Version"), value: WhatsNewView.version)
             } header: {
@@ -523,6 +628,25 @@ struct SettingsScreen: View {
             } footer: {
                 Text(updateNote)
             }
+        }
+        .sheet(item: $reading) { item in
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(Array(Versions.notes(item.notes).enumerated()), id: \.offset) { _, line in
+                            Text(line.text).font(line.heading ? .headline : .body).padding(.top, line.heading ? 10 : 0)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                }
+                .navigationTitle(tr("Neu in Version {0}", item.version))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button(tr("Fertig")) { reading = nil } }
+                }
+            }
+            .tint(Color.brand)
         }
         .confirmationDialog(tr("Kopplung entfernen?"), isPresented: $confirmUnpair, titleVisibility: .visible) {
             Button(tr("Entfernen"), role: .destructive) { model.unpair() }
@@ -549,7 +673,37 @@ struct SettingsScreen: View {
         }
     }
 
+    /// Je Release eine Zeile, die dessen Text zeigt.
+    private func notesRows(_ items: [FirmwarePackage]) -> some View {
+        var seen: Set<String> = []
+        let releases = items.filter { !$0.notes.isEmpty && seen.insert($0.notes).inserted }
+        return ForEach(releases) { item in
+            Button { reading = item } label: {
+                HStack {
+                    Text(tr("Was ist neu in {0}", item.version)).foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func firmwareRow(_ item: FirmwarePackage, _ name: String) -> some View {
+        if let file = files[item.url] {
+            ShareLink(item: file) { Label(tr("{0} sichern", name), systemImage: "square.and.arrow.down") }
+        } else {
+            Button(tr("{0} herunterladen", name)) { load(item) }
+        }
+    }
+
     private var updateNote: String {
+        if preview, note == nil || !model.stableFirmware.isEmpty {
+            var text = note.map { $0 + "\n" } ?? ""
+            if !model.stableFirmware.isEmpty && model.previewFirmware.isEmpty { text += tr("Keine neuere Vorabversion.") + "\n" }
+            return text + tr("Vorabversionen sind zum Testen und können Fehler enthalten.")
+        }
         if let note { return note }
         guard let display = model.installedDisplay else {
             return tr("Die Versionen deiner Geräte sind noch nicht bekannt. Verbinde dich einmal mit dem Display.")
@@ -564,7 +718,9 @@ struct SettingsScreen: View {
             do {
                 try await model.checkUpdates()
                 if model.installedDisplay != nil {
-                    note = model.updates.isEmpty ? tr("Display und Sensor sind auf dem neuesten Stand.")
+                    note = preview ? tr("Installiert: Display {0}", model.installedDisplay ?? "")
+                            + (model.installedSensor.map { tr(", Sensor {0}", $0) } ?? "")
+                        : model.updates.isEmpty ? tr("Display und Sensor sind auf dem neuesten Stand.")
                         : tr("Lade die Datei, sichere sie in „Dateien“ und wähle sie dann beim Funkupdate aus.")
                 }
             } catch {
@@ -578,7 +734,7 @@ struct SettingsScreen: View {
         note = tr("Lade {0} …", item.file)
         Task {
             do {
-                files[item.file] = try await Updates.download(item)
+                files[item.url] = try await Updates.download(item)
                 note = tr("Jetzt auf „sichern“ tippen und „In Dateien sichern“ wählen.")
             } catch {
                 note = error.localizedDescription

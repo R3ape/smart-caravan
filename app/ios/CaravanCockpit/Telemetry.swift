@@ -58,6 +58,23 @@ struct Telemetry {
         }
     }
 
+    /// Besser gruen, schlechter dunkelorange, schnell schlechter dunkelrot, sonst neutral.
+    var weatherColor: Color? {
+        switch Int(number("climate", "weather_trend") ?? 0) {
+        case 1: return .weatherStorm
+        case 2: return .weatherWorse
+        case 4: return .good
+        default: return nil
+        }
+    }
+
+    /// `line` mit eingefaerbter Tendenz.
+    func tinted(_ line: String) -> AttributedString {
+        var result = AttributedString(line)
+        if let color = weatherColor, let range = result.range(of: weather) { result[range].foregroundColor = color }
+        return result
+    }
+
     /// Klartext zur Lage; die Vorzeichen entsprechen der Weboberflaeche (Toleranz 5 mm).
     var advice: String {
         guard let pitch = value("level", "level", "pitch_mm"), let roll = value("level", "level", "roll_mm") else {
@@ -90,5 +107,8 @@ extension Color {
     /// Hintergrund fuer Knoepfe mit weisser Schrift, in beiden Modi dunkel genug.
     static let brandFill = adaptive(0x0E7C74, 0x0E7C74)
     static let warn = adaptive(0x9A5B00, 0xFFB340)
+    static let good = adaptive(0x1E7A3A, 0x30D158)
+    static let weatherWorse = adaptive(0xB84A00, 0xFF8A1F)
+    static let weatherStorm = adaptive(0x9B111E, 0xF2453D)
     static let card = Color(.secondarySystemGroupedBackground)
 }

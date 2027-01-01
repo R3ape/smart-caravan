@@ -1,5 +1,6 @@
 package de.smartcaravan.cockpit;
 
+import android.content.Context;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
 import android.app.Activity;
@@ -56,6 +57,19 @@ final class Screens {
         boolean updateAvailable();
         boolean demo();
         void demo(boolean on);
+        /** Ab Firmware mit api_level 2: Warnungen, Checkliste, Landstrom-Last, CO2. */
+        int apiLevel();
+        boolean hasCo2();
+        JSONObject warnings();
+        /** Uhrzeit des letzten Stands, wenn die Verbindung weg ist, sonst null. */
+        String warningsStand();
+        void acknowledge(String id);
+        JSONObject checklist();
+        void checklist(String command, JSONObject body);
+        void confirm(String title, String text, String label, Runnable action);
+        void page(int which);
+        boolean background();
+        void background(boolean on);
     }
 
     static final class Screen {
@@ -127,6 +141,21 @@ final class Screens {
             case 4: return L.t("wird besser");
             default: return "–";
         }
+    }
+
+    /** Faerbt die Tendenz in {@code line}: besser gruen, schlechter orange, schnell schlechter rot. */
+    private static CharSequence tinted(Context context, String line, JSONObject t) {
+        int color;
+        switch ((int) num(t, "climate", "weather_trend")) {
+            case 1: color = R.color.weather_storm; break;
+            case 2: color = R.color.weather_worse; break;
+            case 4: color = R.color.good; break;
+            default: return line;
+        }
+        SpannableString result = new SpannableString(line);
+        int start = line.indexOf(weather(t));
+        result.setSpan(new ForegroundColorSpan(context.getColor(color)), start, start + weather(t).length(), 0);
+        return result;
     }
 
     /** Klartext zur Lage; die Vorzeichen entsprechen der Weboberflaeche (Toleranz 5 mm). */
@@ -289,6 +318,13 @@ final class Screens {
     // ----------------------------------------------------------------- Uebersicht
 
     private void overview(Screen s) {
+        TextView test = Ui.text(a, L.t("TEST – die Werte sind simuliert"), 15, R.color.bad, true);
+        test.setVisibility(View.GONE);
+        s.root.addView(test, Ui.wide(a, 8));
+        LinearLayout alerts = Ui.column(a);
+        s.root.addView(alerts);
+        Safety safety = new Safety(a, host);
+        String[] alertsShown = {""};
         int layout = host.layout();
         VanView van = layout == 0 ? null : new VanView(a, VanView.OVERVIEW);
         if (van != null) card(s.root).addView(van);
@@ -301,18 +337,48 @@ final class Screens {
         banner.setFocusable(true);
         banner.setOnClickListener(v -> host.open(LEVEL));
 
+        LinearLayout depart = card(s.root);
+        depart.setBackground(Ui.pressable(a, a.getColor(R.color.surface), 18));
+        TextView departed = row(depart, L.t("Abfahrts-Check"));
+        depart.setFocusable(true);
+        depart.setOnClickListener(v -> host.page(Safety.CHECKLIST));
+
+        Tile air = tile("CO2", false);
         Tile water = tile(L.t("Frischwasser"), true), gas = tile(L.t("Gas"), true), battery = tile(L.t("Batterie"), true),
                 solar = tile(L.t("Solar"), false), inside = tile(L.t("Innen 1"), false), probe = tile(L.t("Display-Sensor"), false),
                 outside = tile(L.t("Außen"), false);
-        Runnable arrange = layout == 1 ? null : grid(s.root, water, gas, battery, solar, inside, probe, outside);
+        Runnable arrange = layout == 1 ? null : grid(s.root, water, gas, battery, solar, inside, probe, outside, air);
 
         LinearLayout more = card(s.root);
         TextView volt = row(more, L.t("Batterie")), shore = row(more, L.t("Landstrom")), awning = row(more, host.awningName()),
                 display = row(more, L.t("Display-Sensor")),
                 humidity = row(more, L.t("Luftfeuchte innen")), pressure = row(more, L.t("Luftdruck")),
-                forecast = row(more, L.t("Wetter")), door = row(more, L.t("Tür")), second = row(more, L.t("Zweiter Tank"));
+                forecast = row(more, L.t("Wetter")), door = row(more, L.t("Tür")), second = row(more, L.t("Zweiter Tank")),
+                co2Row = row(more, "CO2");
 
         s.update = t -> {
+            test.setVisibility(t != null && t.optBoolean("test_mode") ? View.VISIBLE : View.GONE);
+            JSONObject list = host.warnings();
+            String now = String.valueOf(list == null ? null : list.optJSONArray("warnings")) + host.warningsStand();
+            if (!now.equals(alertsShown[0])) {
+                alertsShown[0] = now;
+                safety.cards(alerts);
+            }
+            depart.setVisibility(host.apiLevel() >= 2 ? View.VISIBLE : View.GONE);
+            departed.setText((host.checklist() == null ? "" : Safety.progress(host.checklist()) + " ") + "›");
+            JSONObject co = t == null ? null : t.optJSONObject("co2");
+            boolean sensor = host.apiLevel() >= 2 && co != null && !"missing".equals(co.optString("state"));
+            air.set(sensor ? Boolean.TRUE : null, co2Value(co), co2Note(co), Double.NaN);
+            String note = co2Note(co);
+            if (!note.isEmpty()) {   // der Punkt in der Farbe der Stufe
+                String level = co.optString("level");
+                SpannableString dotted = new SpannableString(note);
+                dotted.setSpan(new ForegroundColorSpan(a.getColor(level.equals("green") ? R.color.good
+                        : level.equals("red") ? R.color.bad : R.color.warn)), 0, 1, 0);
+                air.detail.setText(dotted);
+            }
+            co2Row.setText(co2Value(co) + " · " + co2Note(co));
+            hide(co2Row, !sensor || arrange != null);
             advice.setText(advice(t)[0]);
             double wp = value(t, "water", "water", "fresh_percent");
             double gp = value(t, "gas", "gas", "percent");
@@ -346,6 +412,7 @@ final class Screens {
             // In der reinen Wohnwagen-Ansicht gibt es keine Kacheln, dort steht er als Zeile.
             hide(display, !used || arrange != null);
             outside.set(valid(t, "outside"), fmt(out, 1, "°C"), L.t("Wetter {0}", weather(t)), Double.NaN);
+            outside.detail.setText(tinted(a, L.t("Wetter {0}", weather(t)), t));
             if (arrange != null) arrange.run();
 
             volt.setText(fmt(value(t, "battery", "battery", "voltage"), 1, "V") + " · "
@@ -358,7 +425,7 @@ final class Screens {
             humidity.setText(fmt(num(t, "climate", "humidity"), 0, "%"));
             double sea = num(t, "climate", "pressure_sealevel");
             pressure.setText(fmt(Double.isNaN(sea) ? num(t, "climate", "pressure") : sea, 0, "hPa"));
-            forecast.setText(weather(t));
+            forecast.setText(tinted(a, weather(t), t));
             JSONObject d = t == null ? null : t.optJSONObject("door");
             hide(door, d == null || !d.optBoolean("known"));
             door.setText(d != null && d.optBoolean("open") ? L.t("offen") : L.t("zu"));
@@ -366,6 +433,22 @@ final class Screens {
             hide(second, f == null || !f.optBoolean("known"));
             second.setText(fmt(num(t, "fill2", "percent"), 0, "%"));
         };
+    }
+
+    private static String co2Value(JSONObject co2) {
+        if (co2 == null) return "--";
+        String state = co2.optString("state");
+        if (state.equals("off")) return L.t("Aus");
+        if (state.equals("starting")) return L.t("startet");
+        if (state.equals("error")) return L.t("Fehler");
+        return co2.isNull("ppm") ? "--" : co2.optInt("ppm") + " ppm";
+    }
+
+    /** Die Stufe kommt vom Display und steht immer auch als Wort da. */
+    private static String co2Note(JSONObject co2) {
+        String level = co2 == null || co2.isNull("level") ? "" : co2.optString("level");
+        return level.equals("green") ? L.t("● Gute Luft") : level.equals("orange") ? L.t("● Lüften empfohlen")
+                : level.equals("red") ? L.t("● Jetzt lüften") : "";
     }
 
     private static void hide(TextView value, boolean hidden) {
@@ -433,7 +516,8 @@ final class Screens {
         LinearLayout other = card(s.root);
         TextView solar = row(other, L.t("Solar")), stage = row(other, L.t("Ladephase")), current = row(other, L.t("Ladestrom")),
                 regulator = row(other, L.t("Spannung am Regler")), pv = row(other, L.t("PV-Spannung")), shore = row(other, L.t("Landstrom")),
-                today = row(other, L.t("Landstrom heute"));
+                today = row(other, L.t("Landstrom heute")),
+                load = row(other, L.t("Strom am Anschluss")), free = row(other, L.t("Noch frei"));
 
         s.update = t -> {
             JSONObject tr = t == null ? null : t.optJSONObject("trip");
@@ -477,14 +561,19 @@ final class Screens {
             today.setText(fmt(num(t, "shore", "energy_kwh_today"), 2, "kWh"));
             hide(shore, valid(t, "shore") == null);
             hide(today, valid(t, "shore") == null);
+            double fuse = num(t, "shore", "fuse_a");
+            load.setText(L.t("{0} von {1}", fmt(num(t, "shore", "load_a"), 1, "A"), fmt(fuse, 0, "A")).replace("–", "--"));
+            free.setText(fmt(num(t, "shore", "free_w"), 0, "W").replace("–", "--"));
+            hide(load, valid(t, "shore") == null || Double.isNaN(fuse));
+            hide(free, valid(t, "shore") == null || Double.isNaN(fuse));
         };
     }
 
     // ------------------------------------------------------------------- Verlauf
 
-    private static final String[] SERIES = {"Luftdruck", "Temperatur", "Batterie", "Solar", "Wasser"};
-    private static final String[] KEYS = {"pressure", "inside", "battery", "solar", "water"};
-    private static final String[] UNITS = {"hPa", "°C", "%", "W", "l"};
+    private static final String[] SERIES = {"Luftdruck", "Temperatur", "Batterie", "Solar", "Wasser", "CO2"};
+    private static final String[] KEYS = {"pressure", "inside", "battery", "solar", "water", "co2"};
+    private static final String[] UNITS = {"hPa", "°C", "%", "W", "l", "ppm"};
 
     private static double[] numbers(JSONObject data, String key) {
         JSONArray array = data.optJSONArray(key);
@@ -542,6 +631,9 @@ final class Screens {
             chart.setVisibility(data[0] == null ? View.GONE : View.VISIBLE);
             csv.setVisibility(chart.getVisibility());
             axis.setVisibility(chart.getVisibility());
+            if (data[0] != null) {
+                chart.time(data[0].optLong("chart_start"), data[0].optLong("window_end"), days[0] == 7);
+            }
             chart.show(L.t(SERIES[i]) + ", " + note.getText(), first, second);
             axis.setText(data[0] == null ? "" : days[0] == 1 ? L.t("Letzte 24 Stunden") : L.t("Letzte 7 Tage"));
         };
@@ -581,6 +673,7 @@ final class Screens {
         });
         String[] labels = translated(SERIES);
         if (!L.language().equals("de")) labels[0] = L.t("Druck");
+        if (!host.hasCo2()) labels = java.util.Arrays.copyOf(labels, labels.length - 1);
         choices(pick, labels, false, i -> {
             chosen[0] = i;
             draw.run();
@@ -666,6 +759,7 @@ final class Screens {
         LinearLayout topics = card(s.root);
         for (int i = 0; i < SettingsPages.TOPICS.length; i++) {
             final int topic = i;
+            if (i == SettingsPages.WARNINGS && host.apiLevel() < 2) continue;
             action(topics, L.t(SettingsPages.TOPICS[i]), null, () -> host.settings(topic));
         }
         action(topics, L.t("Funkupdate"), L.t("Öffnet die Weboberfläche über das WLAN"), host::webInterface);
@@ -693,6 +787,25 @@ final class Screens {
         demo.setOnCheckedChangeListener((button, on) -> host.demo(on));
         app.addView(demo);
         app.addView(Ui.text(a, L.t("Erfundene Werte zum Ansehen, ohne Display"), 13, R.color.muted, false));
+        Switch watch = new Switch(a);
+        watch.setText(L.t("Warnungen im Hintergrund"));
+        watch.setTextSize(16);
+        watch.setTextColor(a.getColor(R.color.text));
+        watch.setMinimumHeight(dp(52));
+        watch.setChecked(host.background());
+        watch.setOnCheckedChangeListener((button, on) -> host.background(on));
+        app.addView(watch);
+        app.addView(Ui.text(a, L.t("Nur mit Bluetooth-Kopplung und in Reichweite. Braucht etwas Akku und zeigt dauerhaft ein Symbol."),
+                13, R.color.muted, false));
+        Switch early = new Switch(a);
+        early.setText(L.t("Vorabversionen der Firmware"));
+        early.setTextSize(16);
+        early.setTextColor(a.getColor(R.color.text));
+        early.setMinimumHeight(dp(52));
+        early.setChecked(Updates.preview(a));
+        early.setOnCheckedChangeListener((button, on) -> Updates.preview(a, on));
+        app.addView(early);
+        app.addView(Ui.text(a, L.t("Beim Suchen stehen Stabil und Vorabversion zur Wahl"), 13, R.color.muted, false));
         action(app, L.t("Nach Updates suchen"), (host.updateAvailable() ? L.t("Neue Version verfügbar · {0}", "") : "")
                 + L.t("App {0}", Updates.appVersion(a)), host::checkUpdates);
     }

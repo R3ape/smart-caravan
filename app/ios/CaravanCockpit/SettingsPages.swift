@@ -4,7 +4,7 @@ import SwiftUI
 /// docs/HANDY-PROTOKOLL.md, Abschnitt 8.1; dieselben Seiten hat Android in SettingsPages.java.
 enum Topic: String, CaseIterable, Identifiable {
     case display = "Anzeige", sensors = "Sensoren", gas = "Gas", water = "Wasser und Waage",
-         power = "Batterie und Strom", links = "Verbindungen", system = "System"
+         power = "Batterie und Strom", links = "Verbindungen", system = "System", warnings = "Warnungen"
     var id: String { rawValue }
 
     var paths: [String] {
@@ -13,6 +13,7 @@ enum Topic: String, CaseIterable, Identifiable {
         case .sensors: return ["/api/config", "/api/config/altitude"]
         case .gas: return ["/api/config", "/api/telemetry"]
         case .water, .power: return ["/api/config"]
+        case .warnings: return ["/api/config/warnings"]
         case .links: return ["/api/config", "/api/network", "/api/device/scan", "/api/config/ap"]
         case .system: return ["/api/system", "/api/status", "/api/logging"]
         }
@@ -110,6 +111,7 @@ struct TopicView: View {
         case .power: powerPage
         case .links: linkPage
         case .system: systemPage
+        case .warnings: warningsPage
         }
     }
 
@@ -169,6 +171,9 @@ struct TopicView: View {
             usage = max(1, senso.int("usage", 2))
         case .system:
             break
+        case .warnings:
+            let w = answer("/api/config/warnings")
+            for key in ["frost_hint_c", "frost_warn_c", "frost_alarm_c"] { fields[key] = String(w.int(key)) }
         }
     }
 
@@ -280,6 +285,76 @@ struct TopicView: View {
         ask(tr("Display neu starten"), tr("Das Display übernimmt die Änderung und startet neu. Die App verbindet sich danach von selbst wieder."), tr("Ändern und neu starten"), action)
     }
 
+    // MARK: Warnungen
+
+    @ViewBuilder private var warningsPage: some View {
+        let w = answer("/api/config/warnings")
+        let fuses = [4, 6, 10, 13, 16]
+        Section(tr("Frost")) {
+            toggle(tr("Tank liegt außen"), w.flag("tank_outside")) { send("/api/config/warnings", ["tank_outside": $0]) }
+            field(tr("Hinweis ab (°C)"), "frost_hint_c")
+            field(tr("Warnung ab (°C)"), "frost_warn_c")
+            field(tr("Alarm ab (°C)"), "frost_alarm_c")
+            Button(tr("Speichern")) {
+                guard let hint = number("frost_hint_c", tr("Hinweis ab (°C)"), -10...10),
+                      let warn = number("frost_warn_c", tr("Warnung ab (°C)"), -10...10),
+                      let alarm = number("frost_alarm_c", tr("Alarm ab (°C)"), -10...10) else { return }
+                if alarm > warn {
+                    model.notice = .init(title: tr("Alarm ab (°C)"), text: tr("Nicht über der Warnung"))
+                    return
+                }
+                send("/api/config/warnings", ["frost_hint_c": Int(hint), "frost_warn_c": Int(warn),
+                                              "frost_alarm_c": Int(alarm)])
+            }
+        }
+        Section(tr("Landstrom")) {
+            choice(tr("Absicherung am Stellplatz"), fuses.map { "\($0) A" },
+                   fuses.firstIndex(of: w.int("shore_fuse_a")) ?? 0) { send("/api/config/warnings", ["shore_fuse_a": fuses[$0]]) }
+        }
+    }
+
+    /// Nur, wenn die Sensor-Box CO2 meldet. Befehle gehen an die Box; das Ergebnis kommt später.
+    @ViewBuilder private var co2Section: some View {
+        if model.hasCo2, let co2 = model.telemetry?.json["co2"] as? Answer, co2.text("state") != "missing" {
+            Section {
+                choice(tr("Messung"), [tr("Automatisch"), tr("Aus")], co2.text("mode") == "off" ? 1 : 0) {
+                    command("/api/config/co2", "PUT", ["mode": $0 == 0 ? "auto" : "off"])
+                }
+                toggle(tr("Selbstkalibrierung"), co2.flag("asc")) { command("/api/config/co2", "PUT", ["asc": $0]) }
+                Button(tr("Jetzt kalibrieren")) {
+                    ask(tr("CO2 kalibrieren?"), tr("Der Sensor muss seit mindestens 3 Minuten an frischer Luft messen."),
+                        tr("Kalibrieren")) { command("/api/co2/calibrate", "POST", ["ref_ppm": 425]) }
+                }
+            } header: {
+                Text("CO2")
+            } footer: {
+                Text(tr("CO2 ist nicht CO und ersetzt keinen CO-Melder."))
+            }
+        }
+    }
+
+    private func command(_ path: String, _ method: String, _ body: Answer) {
+        let result = { ((model.telemetry?.json["co2"] as? Answer)?.object("result")) ?? [:] }
+        let before = result().int("seq", -1)
+        Task {
+            do {
+                _ = try await model.request(path, method: method, body: body)
+                note = tr("An die Sensor-Box gesendet")
+                for _ in 0..<10 {
+                    try await Task.sleep(for: .milliseconds(1400))
+                    let now = result()
+                    if now.int("seq", -1) == before { continue }
+                    let texts = ["ok": tr("Übernommen"), "too_early": tr("Noch zu früh, 3 Minuten warten"),
+                                 "no_sensor": tr("Kein CO2-Sensor"), "busy": tr("Sensor ist beschäftigt")]
+                    note = texts[now.text("code")] ?? tr("Hat nicht geklappt")
+                    return
+                }
+            } catch {
+                model.notice = .init(title: tr("Hat nicht geklappt"), text: error.localizedDescription)
+            }
+        }
+    }
+
     // MARK: Sensoren
 
     @ViewBuilder private var sensorPage: some View {
@@ -293,6 +368,7 @@ struct TopicView: View {
         } footer: {
             Text(probeState(mode))
         }
+        co2Section
         Section(tr("Module")) {
             let names = [tr("Innen 1"), tr("Außentemperatur"), model.awningName, tr("Frischwassertank"), tr("Wasserwaage"),
                          tr("JBD-BMS"), tr("Victron"), tr("Landstrom"), tr("Gaswaage")]

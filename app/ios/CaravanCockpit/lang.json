@@ -139,6 +139,10 @@
 "staying the same",
 "blijft gelijk"
 ],
+"Wettertendenz farbig: besser grün, schlechter orange, schnell schlechter rot": [
+"Weather trend in colour: better green, worse orange, worse fast red",
+"Weertrend in kleur: beter groen, slechter oranje, snel slechter rood"
+],
 "wird besser": [
 "getting better",
 "wordt beter"
@@ -2430,5 +2434,409 @@
 "Druck": [
 "Pressure",
 "Druk"
+],
+"Abfahrts-Check": [
+"Departure check",
+"Vertrekcontrole"
+],
+"Abfahrts-Checkliste": [
+"Departure checklist",
+"Vertrekchecklist"
+],
+"Absicherung am Stellplatz": [
+"Fuse at the pitch",
+"Zekering op de staanplaats"
+],
+"Aktuell keine Messwerte": [
+"No readings right now",
+"Nu geen meetwaarden"
+],
+"Alarm": [
+"Alarm",
+"Alarm"
+],
+"Alarm ab (°C)": [
+"Alarm from (°C)",
+"Alarm vanaf (°C)"
+],
+"Alarme": [
+"Alarms",
+"Alarmen"
+],
+"Alle Haken lösen": [
+"Clear all ticks",
+"Alle vinkjes wissen"
+],
+"Alle Haken lösen?": [
+"Clear all ticks?",
+"Alle vinkjes wissen?"
+],
+"Alle Warnungen": [
+"All warnings",
+"Alle waarschuwingen"
+],
+"An die Sensor-Box gesendet": [
+"Sent to the sensor box",
+"Naar de sensorbox gestuurd"
+],
+"Ausblenden": [
+"Hide",
+"Verbergen"
+],
+"Automatisch": [
+"Automatic",
+"Automatisch"
+],
+"Bezeichnung": [
+"Name",
+"Naam"
+],
+"CO2 ist nicht CO und ersetzt keinen CO-Melder.": [
+"CO2 is not CO and does not replace a CO alarm.",
+"CO2 is geen CO en vervangt geen CO-melder."
+],
+"CO2 kalibrieren?": [
+"Calibrate CO2?",
+"CO2 kalibreren?"
+],
+"CO2-Wert, -Einstellungen und -Verlauf; Strom am Landstrom-Anschluss": [
+"CO2 reading, settings and history; shore power current",
+"CO2-waarde, -instellingen en -verloop; stroom op de walaansluiting"
+],
+"Der Sensor muss seit mindestens 3 Minuten an frischer Luft messen.": [
+"The sensor must have been measuring fresh air for at least 3 minutes.",
+"De sensor moet minstens 3 minuten in frisse lucht hebben gemeten."
+],
+"Die Liste beginnt von vorn.": [
+"The list starts over.",
+"De lijst begint opnieuw."
+],
+"Die Überwachung im Hintergrund geht nur über Bluetooth.": [
+"Background monitoring only works via Bluetooth.",
+"Bewaking op de achtergrond werkt alleen via Bluetooth."
+],
+"Eigenen Punkt hinzufügen": [
+"Add your own item",
+"Eigen punt toevoegen"
+],
+"Eigener Punkt": [
+"Own item",
+"Eigen punt"
+],
+"Einblenden": [
+"Show",
+"Tonen"
+],
+"Erst koppeln": [
+"Pair first",
+"Eerst koppelen"
+],
+"Fenster und Dachluken zu": [
+"Windows and roof vents closed",
+"Ramen en dakluiken dicht"
+],
+"Feuchte": [
+"Humidity",
+"Vocht"
+],
+"Frost": [
+"Frost",
+"Vorst"
+],
+"Für die Checkliste brauchst du das Einstellungs-Passwort.": [
+"The checklist needs the settings password.",
+"Voor de checklist heb je het instellingenwachtwoord nodig."
+],
+"Gasflaschen zu": [
+"Gas bottles closed",
+"Gasflessen dicht"
+],
+"Gassensor-Batterie": [
+"Gas sensor battery",
+"Batterij gassensor"
+],
+"Handbremse gelöst, Keile entfernt": [
+"Handbrake released, chocks removed",
+"Handrem los, keggen weg"
+],
+"Hinweis ab (°C)": [
+"Notice from (°C)",
+"Melding vanaf (°C)"
+],
+"Hinweise": [
+"Notices",
+"Meldingen"
+],
+"Hinzufügen": [
+"Add",
+"Toevoegen"
+],
+"Jetzt kalibrieren": [
+"Calibrate now",
+"Nu kalibreren"
+],
+"Kalibrieren": [
+"Calibrate",
+"Kalibreren"
+],
+"Kein CO2-Sensor": [
+"No CO2 sensor",
+"Geen CO2-sensor"
+],
+"Keine Daten, deshalb nicht geprüft: {0}": [
+"No data, so not checked: {0}",
+"Geen gegevens, dus niet gecontroleerd: {0}"
+],
+"Keine Verbindung. Stand von {0}": [
+"No connection. As of {0}",
+"Geen verbinding. Stand van {0}"
+],
+"Kupplung eingerastet, Abreißseil dran": [
+"Coupling locked, breakaway cable attached",
+"Koppeling vergrendeld, breekkabel vast"
+],
+"Kurz stoßlüften.": [
+"Open the windows briefly.",
+"Even goed luchten."
+],
+"Kühlschrank auf Fahrbetrieb": [
+"Fridge set to travel mode",
+"Koelkast op rijstand"
+],
+"Landstrom getrennt, Kabel verstaut": [
+"Shore power unplugged, cable stowed",
+"Walstroom los, kabel opgeborgen"
+],
+"Landstrom noch verbunden": [
+"Shore power still connected",
+"Walstroom nog aangesloten"
+],
+"Liste bearbeiten": [
+"Edit list",
+"Lijst bewerken"
+],
+"Löschen": [
+"Delete",
+"Wissen"
+],
+"Lösen": [
+"Clear",
+"Wissen"
+],
+"Lüften empfohlen": [
+"Ventilation recommended",
+"Luchten aanbevolen"
+],
+"Nicht über der Warnung": [
+"Not above the warning",
+"Niet boven de waarschuwing"
+],
+"Noch frei": [
+"Still available",
+"Nog beschikbaar"
+],
+"Noch zu früh, 3 Minuten warten": [
+"Too early, wait 3 minutes",
+"Te vroeg, wacht 3 minuten"
+],
+"Nur mit Bluetooth-Kopplung und in Reichweite. Braucht etwas Akku und zeigt dauerhaft ein Symbol.": [
+"Only with Bluetooth pairing and in range. Uses some battery and shows a permanent icon.",
+"Alleen met Bluetooth-koppeling en binnen bereik. Kost wat accu en toont steeds een pictogram."
+],
+"Nur mit Bluetooth-Kopplung und in Reichweite. iOS kann die App trotzdem anhalten; nach dem Wegwischen kommt nichts mehr.": [
+"Only with Bluetooth pairing and in range. iOS may still suspend the app; after swiping it away nothing arrives.",
+"Alleen met Bluetooth-koppeling en binnen bereik. iOS kan de app toch pauzeren; na wegvegen komt er niets meer."
+],
+"Quittieren": [
+"Acknowledge",
+"Bevestigen"
+],
+"Quittiert": [
+"Acknowledged",
+"Bevestigd"
+],
+"Reifendruck geprüft": [
+"Tyre pressure checked",
+"Bandenspanning gecontroleerd"
+],
+"Schränke und Klappen verriegelt": [
+"Cupboards and flaps locked",
+"Kasten en kleppen vergrendeld"
+],
+"Seit {0}": [
+"Since {0}",
+"Sinds {0}"
+],
+"Seit {0} Minuten": [
+"For {0} minutes",
+"Al {0} minuten"
+],
+"Selbstkalibrierung": [
+"Self-calibration",
+"Zelfkalibratie"
+],
+"Sensor ist beschäftigt": [
+"Sensor is busy",
+"Sensor is bezig"
+],
+"Stand von {0}": [
+"As of {0}",
+"Stand van {0}"
+],
+"Stecker und Beleuchtung geprüft": [
+"Plug and lights checked",
+"Stekker en verlichting gecontroleerd"
+],
+"Strom am Anschluss": [
+"Current at hook-up",
+"Stroom op aansluiting"
+],
+"Stützen hochgekurbelt": [
+"Steadies wound up",
+"Steunpoten omhoog"
+],
+"Stützrad hoch und gesichert": [
+"Jockey wheel up and secured",
+"Neuswiel omhoog en vastgezet"
+],
+"TEST – die Werte sind simuliert": [
+"TEST – values are simulated",
+"TEST – de waarden zijn gesimuleerd"
+],
+"Tank liegt außen": [
+"Tank is outside",
+"Tank zit buiten"
+],
+"Truma-Heizung aus": [
+"Truma heater off",
+"Truma-verwarming uit"
+],
+"Vorzelt und Markise abgebaut": [
+"Awning tent and canopy taken down",
+"Voortent en luifel afgebroken"
+],
+"Warnung ab (°C)": [
+"Warning from (°C)",
+"Waarschuwing vanaf (°C)"
+],
+"Warnungen": [
+"Warnings",
+"Waarschuwingen"
+],
+"Warnungen auch im Hintergrund, einschaltbar unter Setup": [
+"Warnings in the background too, switch it on under Setup",
+"Waarschuwingen ook op de achtergrond, aan te zetten onder Setup"
+],
+"Warnungen ganz oben in der Übersicht, mit Quittieren und Mitteilungen": [
+"Warnings at the top of the overview, with acknowledge and notifications",
+"Waarschuwingen bovenaan het overzicht, met bevestigen en meldingen"
+],
+"Warnungen im Hintergrund": [
+"Background warnings",
+"Waarschuwingen op achtergrond"
+],
+"Warnungen werden überwacht": [
+"Watching for warnings",
+"Waarschuwingen worden bewaakt"
+],
+"Warnungen ›": [
+"Warnings ›",
+"Waarschuwingen ›"
+],
+"Wasser abgelassen oder Pumpe aus": [
+"Water drained or pump off",
+"Water afgetapt of pomp uit"
+],
+"Zurzeit steht nichts an.": [
+"Nothing at the moment.",
+"Op dit moment niets."
+],
+"{0} von {1} erledigt": [
+"{0} of {1} done",
+"{0} van {1} gedaan"
+],
+"Über Bluetooth, solange das Display in Reichweite ist.": [
+"Via Bluetooth while the display is in range.",
+"Via Bluetooth zolang het display binnen bereik is."
+],
+"Übernommen": [
+"Applied",
+"Overgenomen"
+],
+"Überwachung im Hintergrund": [
+"Background monitoring",
+"Bewaking op de achtergrond"
+],
+"‹ Übersicht": [
+"‹ Overview",
+"‹ Overzicht"
+],
+"● Gute Luft": [
+"● Good air",
+"● Goede lucht"
+],
+"● Jetzt lüften": [
+"● Ventilate now",
+"● Nu luchten"
+],
+"● Lüften empfohlen": [
+"● Ventilation recommended",
+"● Luchten aanbevolen"
+],
+"Quittierte Meldungen: {0} ›": [
+"Acknowledged: {0} ›",
+"Bevestigd: {0} ›"
+],
+"Vorabversionen der Firmware": [
+"Firmware pre-releases",
+"Firmware-voorversies"
+],
+"Beim Suchen stehen Stabil und Vorabversion zur Wahl": [
+"When searching you can choose stable or pre-release",
+"Bij het zoeken kies je stabiel of voorversie"
+],
+"Stabil": [
+"Stable",
+"Stabiel"
+],
+"Vorabversion": [
+"Pre-release",
+"Voorversie"
+],
+"Stabil: {0}": [
+"Stable: {0}",
+"Stabiel: {0}"
+],
+"Vorabversion: {0}": [
+"Pre-release: {0}",
+"Voorversie: {0}"
+],
+"Stabil herunterladen": [
+"Download stable",
+"Stabiel downloaden"
+],
+"Vorabversion herunterladen": [
+"Download pre-release",
+"Voorversie downloaden"
+],
+"Keine neuere Vorabversion.": [
+"No newer pre-release.",
+"Geen nieuwere voorversie."
+],
+"Vorabversionen sind zum Testen und können Fehler enthalten.": [
+"Pre-releases are for testing and may contain bugs.",
+"Voorversies zijn om te testen en kunnen fouten bevatten."
+],
+"Firmware-Vorabversionen zur Auswahl, einschaltbar unter Setup": [
+"Choose firmware pre-releases, switch it on under Setup",
+"Firmware-voorversies kiezen, in te schakelen onder Setup"
+],
+"Was ist neu in {0}": [
+"What's new in {0}",
+"Wat is nieuw in {0}"
+],
+"Release Notes vor dem Laden ansehen": [
+"Read the release notes before downloading",
+"Release notes lezen vóór het downloaden"
 ]
 }

@@ -9,16 +9,15 @@ import android.content.SharedPreferences;
  */
 final class WhatsNew {
     private static final String[] NEW = {
-            "App auf Deutsch, Englisch und Niederländisch, je nach Sprache des Handys",
-            "Demo-Modus zum Ansehen der App ohne Display",
-            "Alle Einstellungen des Displays direkt in der App, unter Setup nach Themen; die Weboberfläche brauchst du nur noch für Updates",
-            "Eigene Anzeige für den Temperaturfühler am Display",
-            "Verlauf als CSV und Sicherung der Einstellungen speichern",
+            "Warnungen ganz oben in der Übersicht, mit Quittieren und Mitteilungen",
+            "Abfahrts-Checkliste",
+            "CO2-Wert, -Einstellungen und -Verlauf; Strom am Landstrom-Anschluss",
+            "Warnungen auch im Hintergrund, einschaltbar unter Setup",
+            "Wettertendenz farbig: besser grün, schlechter orange, schnell schlechter rot",
+            "Firmware-Vorabversionen zur Auswahl, einschaltbar unter Setup",
+            "Release Notes vor dem Laden ansehen",
     };
-    private static final String[] FIXED = {
-            "Der zweite Temperaturfühler heißt jetzt wie am Display: Innen 2 oder Vorzelt",
-            "Victron: nicht mehr „Offline“, wenn er nur nicht lädt; die PV-Spannung nennt, dass sie das Kabel braucht",
-    };
+    private static final String[] FIXED = {};
 
     private WhatsNew() {
     }

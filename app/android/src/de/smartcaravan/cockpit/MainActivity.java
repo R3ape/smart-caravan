@@ -143,6 +143,16 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     private String victron;
     private int polls;
     private View updateDot;
+    private Safety safety;
+    private JSONObject warnings;
+    private JSONObject checklist;
+    private long warningsAt;
+    private int apiLevel;
+    private boolean co2Seen;
+    /** Offene Unterseite der Uebersicht (Safety.WARNINGS oder CHECKLIST), -1 fuer keine. */
+    private int page = -1;
+    /** Quittieren aus einer Mitteilung, sobald die Verbindung steht. */
+    private String pendingAck;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -153,6 +163,9 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         demo = view.getBoolean("demo", false);
         demoAwning = 1;
         screens = new Screens(this, this);
+        safety = new Safety(this, this);
+        pendingAck = getIntent().getStringExtra(Alerts.EXTRA_ACK);
+        getIntent().removeExtra(Alerts.EXTRA_ACK);
         settings = new SettingsPages(this, this);
         // Die Waage wird beim Ausrichten beobachtet, und ein Funkupdate darf nicht am
         // Bildschirm-Timeout haengen.
@@ -172,6 +185,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     /** Im Hintergrund den Platz am Display freigeben; dort passen nur zwei Handys. */
     @Override
     protected void onStop() {
+        if (!isChangingConfigurations()) WatchService.visible(false);
         if (ble != null && !isChangingConfigurations()) {
             droppedForPause = true;
             release();
@@ -182,6 +196,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     @Override
     protected void onStart() {
         super.onStart();
+        WatchService.visible(true);
         if (droppedForPause) {
             droppedForPause = false;
             connect();
@@ -193,6 +208,11 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (intent.getBooleanExtra(Updates.EXTRA_DOWNLOAD, false)) checkUpdates(true);
+        String ack = intent.getStringExtra(Alerts.EXTRA_ACK);
+        if (ack != null) {
+            if (link != null) acknowledge(ack);
+            else pendingAck = ack;
+        }
     }
 
     @Override
@@ -326,6 +346,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     public void open(int index) {
         tab = index;
         topic = -1;
+        page = -1;
         webOpen = false;
         webPane.setVisibility(View.GONE);
         for (int i = 0; i < tabLabels.length; i++) {
@@ -353,13 +374,26 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
 
     private void showTopic() {
         screen = settings.build(topic);
-        LinearLayout page = Ui.column(this);
-        TextView back = Ui.button(this, L.t("‹ Setup"), false, v -> open(Screens.SETUP));
-        page.addView(back, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+        showSubPage(L.t("‹ Setup"), Screens.SETUP);
+    }
+
+    @Override
+    public void page(int which) {
+        open(Screens.OVERVIEW);
+        page = which;
+        screen = safety.build(which);
+        showSubPage(L.t("‹ Übersicht"), Screens.OVERVIEW);
+        if (which == Safety.CHECKLIST) loadChecklist();
+    }
+
+    private void showSubPage(String label, int parent) {
+        LinearLayout box = Ui.column(this);
+        TextView back = Ui.button(this, label, false, v -> open(parent));
+        box.addView(back, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
-        page.addView(screen.root);
+        box.addView(screen.root);
         scroll.removeAllViews();
-        scroll.addView(page);
+        scroll.addView(box);
         scroll.scrollTo(0, 0);
         screen.update.accept(telemetry);
         updateOverlay();
@@ -426,6 +460,11 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         if (data == null) return;
         String[] keys = {"inside", "awning", "outside", "battery", "solar", "shore", "water", "pressure"};
         StringBuilder csv = new StringBuilder("\uFEFF" + L.t("Zeit;Innen 1 (°C);{0} (°C);Außen (°C);Batterie (%);Solar (W);Landstrom (W);Wasser (l);Luftdruck (hPa)", awningName()) + "\n");
+        if (data.has("co2")) {
+            keys = java.util.Arrays.copyOf(keys, keys.length + 1);
+            keys[keys.length - 1] = "co2";
+            csv.insert(csv.length() - 1, L.column() + "CO2 (ppm)");
+        }
         JSONArray first = data.optJSONArray("inside");
         int count = first == null ? 0 : first.length();
         long from = data.optLong("chart_start"), to = data.optLong("window_end");
@@ -484,6 +523,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                     }
                 }
                 fresh = new JSONObject(way.get("/api/telemetry", null));
+                if (fresh.optInt("api_level") >= 2 && polls % 3 == 0) safetyData(way);
             } catch (Exception e) {
                 // Zaehlt unten als Fehlversuch.
             }
@@ -496,9 +536,129 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         });
     }
 
+    /** Warnliste und Stand der Checkliste; laeuft im Netz-Thread. */
+    private void safetyData(Api.Link way) {
+        try {
+            JSONObject list = new JSONObject(way.get("/api/warnings", password()));
+            ui.post(() -> {
+                if (way != link) return;
+                warnings = list;
+                warningsAt = System.currentTimeMillis();
+                Alerts.announce(this, list);
+                screen.update.accept(telemetry);
+            });
+        } catch (Exception e) {
+            // Der letzte Stand bleibt stehen, mit seiner Uhrzeit.
+        }
+        String secret = password();
+        if (!demo && way == wifiLink && secret == null) return;
+        try {
+            JSONObject list = new JSONObject(way.get("/api/checklist", secret));
+            ui.post(() -> {
+                if (way != link) return;
+                checklist = list;
+                screen.update.accept(telemetry);
+            });
+        } catch (Exception e) {
+            // Beim naechsten Durchgang.
+        }
+    }
+
+    private void loadChecklist() {
+        final Api.Link way = link;
+        if (way != null && loggedIn()) io.execute(() -> safetyData(way));
+    }
+
+    @Override
+    public int apiLevel() {
+        return apiLevel;
+    }
+
+    @Override
+    public boolean hasCo2() {
+        return co2Seen;
+    }
+
+    @Override
+    public JSONObject warnings() {
+        return warnings;
+    }
+
+    @Override
+    public String warningsStand() {
+        if (warnings == null || failures < 3 && link != null) return null;
+        return new SimpleDateFormat("HH:mm", L.locale()).format(new Date(warningsAt));
+    }
+
+    @Override
+    public void acknowledge(String id) {
+        withLogin(() -> {
+            try {
+                api("POST", "/api/warnings/ack", new JSONObject().put("id", id), list -> {
+                    if (list.has("warnings")) {
+                        warnings = list;
+                        Alerts.announce(this, list);
+                    }
+                    screen.update.accept(telemetry);
+                }, problem -> {
+                    // 404: schon beendet. Die naechste Abfrage zeigt den neuen Stand.
+                    toast(problem);
+                });
+            } catch (JSONException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    @Override
+    public JSONObject checklist() {
+        return checklist;
+    }
+
+    @Override
+    public void checklist(String command, JSONObject body) {
+        api("POST", "/api/checklist/" + command, body, list -> {
+            checklist = list;
+            screen.update.accept(telemetry);
+        }, problem -> {
+            message(L.t("Hat nicht geklappt"), problem);
+            // Die Anzeige wieder auf den Stand des Displays bringen.
+            if (page == Safety.CHECKLIST) page(Safety.CHECKLIST);
+        });
+    }
+
+    @Override
+    public JSONObject telemetry() {
+        return telemetry;
+    }
+
+    @Override
+    public boolean background() {
+        return WatchService.wanted(this);
+    }
+
+    @Override
+    public void background(boolean on) {
+        view.edit().putBoolean("background", on).apply();
+        if (on && !KeyVault.paired(this)) {
+            message(L.t("Erst koppeln"), L.t("Die Überwachung im Hintergrund geht nur über Bluetooth."));
+        }
+        if (on && Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFY);
+        }
+        WatchService.update(this);
+    }
+
     private void received(JSONObject fresh) {
         if (fresh != null) {
             failures = 0;
+            apiLevel = fresh.optInt("api_level");
+            co2Seen = apiLevel >= 2 && fresh.optJSONObject("co2") != null;
+            if (pendingAck != null) {
+                String id = pendingAck;
+                pendingAck = null;
+                acknowledge(id);
+            }
             JSONObject valid = fresh.optJSONObject("valid");
             if (valid != null) {
                 // Ob die Solarwerte aktuell sind, entscheidet der Modulzustand, nicht die Ladephase.
@@ -695,6 +855,10 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
 
     @Override
     public void demo(boolean on) {
+        warnings = null;
+        checklist = null;
+        apiLevel = 0;
+        co2Seen = false;
         if (demo == on) return;
         demo = on;
         demoAwning = 1;
@@ -1138,6 +1302,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
             try {
                 next.connect(KeyVault.address(this));
                 known = next.auth(key);
+                if (known) listen(next, current);
             } catch (Exception e) {
                 problem = String.valueOf(e.getMessage());
             }
@@ -1162,6 +1327,13 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         }).start();
     }
 
+    /** Meldet das Display eine Aenderung der Warnungen, wird die Liste sofort geholt. */
+    private void listen(PhoneBle next, int current) {
+        next.listen(() -> ui.post(() -> {
+            if (current == attempt) loadChecklist();   // holt Warnliste und Checkliste
+        }));
+    }
+
     private PhoneBle phone(int current) {
         return new PhoneBle(this, () -> ui.post(() -> {
             if (current == attempt) lost();
@@ -1183,7 +1355,9 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         open(tab);
         readInstalled();
         poll();
+        if (next.listening()) loadChecklist();
         askNotifications();
+        WatchService.update(this);
     }
 
     private String[] bluetoothPermissions() {
@@ -1259,6 +1433,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                 String address = next.connect(null);
                 next.pair(code);
                 KeyVault.address(this, address);
+                listen(next, current);
             } catch (Exception e) {
                 problem = String.valueOf(e.getMessage());
             }
@@ -1430,9 +1605,19 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         if (report) toast(L.t("Suche nach Updates …"));
         new Thread(() -> {
             try {
-                List<Updates.Package> found = Updates.check(app);
+                org.json.JSONArray releases = Updates.fetch(app);
+                List<Updates.Package> found = Updates.check(app, releases);
                 Updates.prefs(app).edit().putBoolean("available", !found.isEmpty()).apply();
-                ui.post(() -> offer(found));
+                if (Updates.preview(app)) {
+                    String installed = Updates.prefs(app).getString("display", null);
+                    List<Updates.Package> stable = Updates.latest(releases, false, installed);
+                    List<Updates.Package> early = Updates.latest(releases, true, installed);
+                    if (!Updates.ahead(early, stable)) early.clear();
+                    List<Updates.Package> preview = early;
+                    ui.post(() -> choose(found, stable, preview));
+                } else {
+                    ui.post(() -> offer(found));
+                }
             } catch (Exception e) {
                 ui.post(() -> message(L.t("Updates"), String.valueOf(e.getMessage())));
             }
@@ -1457,10 +1642,80 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         if (!appOutdated) text.append('\n').append(L.t("{0} ist aktuell.", app)).append('\n');
         text.append("\n" + L.t("Die Dateien werden unter „Downloads“ gespeichert."));
         Sheet sheet = new Sheet(this, L.t("Caravan-Update"), text.toString());
+        notes(sheet, found);
         sheet.primary(L.t("Herunterladen"), () -> {
             sheet.dismiss();
             download(found);
         }).cancel(L.t("Später")).show();
+    }
+
+    /** Mit eingeschalteten Vorabversionen: Stabil oder Vorabversion, jeweils die neueste. */
+    private void choose(List<Updates.Package> found, List<Updates.Package> stable, List<Updates.Package> preview) {
+        if (isFinishing() || isDestroyed()) return;
+        updateDot.setVisibility(found.isEmpty() ? View.GONE : View.VISIBLE);
+        List<Updates.Package> done = new ArrayList<>(stable);
+        StringBuilder text = new StringBuilder();
+        String display = Updates.prefs(this).getString("display", null);
+        String sensor = Updates.prefs(this).getString("sensor", null);
+        if (display != null) {
+            text.append(L.t("Installiert: Display {0}", display));
+            if (sensor != null) text.append(L.t(", Sensor {0}", sensor));
+            text.append("\n\n");
+        }
+        // Eine neuere App gehoert zum stabilen Stand.
+        for (Updates.Package item : found) {
+            if (item.device.equals("app")) done.add(item);
+        }
+        Sheet sheet = new Sheet(this, L.t("Caravan-Update"), text.length() == 0 ? null : text.toString().trim());
+        section(sheet, L.t("Stabil"), done);
+        section(sheet, L.t("Vorabversion"), preview);
+        sheet.body.addView(Ui.text(this, preview.isEmpty() ? L.t("Keine neuere Vorabversion.")
+                : L.t("Vorabversionen sind zum Testen und können Fehler enthalten."), 13, R.color.muted, false),
+                Ui.wide(this, 12));
+        if (!done.isEmpty()) {
+            sheet.primary(L.t("Stabil herunterladen"), () -> {
+                sheet.dismiss();
+                download(done);
+            });
+        }
+        if (!preview.isEmpty()) {
+            sheet.secondary(L.t("Vorabversion herunterladen"), () -> {
+                sheet.dismiss();
+                download(preview);
+            });
+        }
+        sheet.cancel(L.t("Später")).show();
+    }
+
+    private void section(Sheet sheet, String title, List<Updates.Package> items) {
+        if (items.isEmpty()) return;
+        sheet.body.addView(Ui.text(this, title, 13, R.color.muted, true), Ui.wide(this, 16));
+        for (Updates.Package item : items) {
+            sheet.body.addView(Ui.text(this, item.label(), 15, R.color.text, false), Ui.wide(this, 4));
+        }
+        notes(sheet, items);
+    }
+
+    /** Je Release eine Zeile, die dessen Text zeigt. */
+    private void notes(Sheet sheet, List<Updates.Package> items) {
+        List<String> shown = new ArrayList<>();
+        for (Updates.Package item : items) {
+            if (item.notes.isEmpty() || shown.contains(item.notes)) continue;
+            shown.add(item.notes);
+            String name = item.device.equals("app") ? L.t("App {0}", item.version) : item.version;
+            TextView arrow = Ui.text(this, "›", 22, R.color.muted, false);
+            sheet.row(sheet.body, L.t("Was ist neu in {0}", name), null, arrow, () -> releaseNotes(name, item.notes));
+        }
+    }
+
+    private void releaseNotes(String version, String body) {
+        Sheet sheet = new Sheet(this, L.t("Neu in Version {0}", version), null);
+        for (String line : Versions.notes(body)) {
+            boolean heading = line.startsWith("#");
+            sheet.body.addView(Ui.text(this, heading ? line.substring(1) : line, 15, R.color.text, heading),
+                    Ui.wide(this, heading ? 16 : 8));
+        }
+        sheet.primary(L.t("Fertig"), sheet::dismiss).show();
     }
 
     private void download(List<Updates.Package> found) {

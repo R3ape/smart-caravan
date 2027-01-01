@@ -1,5 +1,29 @@
 # Caravan Cockpit – Handy-App
 
+## 1.7.1 (Android und iPhone)
+
+### Neu
+- **Warnungen** stehen ganz oben in der Übersicht, mit Quittieren und Mitteilung aufs Handy.
+- **Warnungen auch im Hintergrund** über Bluetooth, einschaltbar unter Setup.
+- **Abfahrts-Checkliste** mit eigenen Punkten.
+- **CO2** mit Warnstufen, Einstellungen, Kalibrieren und Verlauf.
+- **Landstrom:** Strom am Anschluss und freie Leistung.
+- **Wettertendenz farbig:** besser grün, schlechter dunkelorange, schnell schlechter dunkelrot.
+- **Verlauf mit Zeitskala:** Uhrzeiten bei 24 Stunden, Wochentage bei 7 Tagen.
+- **Firmware auswählen:** Unter Setup lassen sich Vorabversionen einblenden. Dann stehen Stabil und
+  Vorabversion zur Wahl.
+- **„Was ist neu“:** die Release Notes der Firmware lesen, bevor du sie lädst.
+
+### Gut zu wissen
+- Warnungen, Checkliste und CO2 brauchen Cockpit 2.3.2 oder neuer. Das gibt es zurzeit nur als Vorabversion.
+  Mit älterer Firmware bleiben diese Bereiche ausgeblendet.
+- Sofort gemeldet werden Warnungen ab Cockpit 2.3.3.
+- Auf dem iPhone kann iOS die Überwachung im Hintergrund anhalten. Nach dem Wegwischen der App kommt nichts mehr.
+
+### Noch nicht vollständig erprobt
+- Warnungen, Checkliste, CO2 und die Überwachung im Hintergrund liefen bisher nur im Demo-Modus.
+- Das Laden einer Vorabversion und der Weg zurück auf Stabil sind noch nicht am Gerät durchgespielt.
+
 ## 1.6.0 (Android und iPhone)
 
 ### Neu

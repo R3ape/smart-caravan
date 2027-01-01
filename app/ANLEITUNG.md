@@ -1,6 +1,6 @@
 # Caravan Cockpit – Anleitung für die Handy-App
 
-Stand: Version 1.6.0, Android ab 10 und iPhone ab iOS 17. Die App spricht Deutsch, Englisch und Niederländisch
+Stand: Version 1.7.1, Android ab 10 und iPhone ab iOS 17. Die App spricht Deutsch, Englisch und Niederländisch
 und folgt der Sprache des Handys; andere Sprachen erhalten Englisch.
 Alle Bilder stammen aus dem Demo-Modus, die Werte darin sind erfunden.
 
@@ -39,6 +39,33 @@ Lage, Wasser, Gas, Batterie, Solar und Temperaturen auf einen Blick. Unter *Setu
 **Wohnwagen** oder beides. Module, die am Display ausgeschaltet sind, erscheinen nicht. Fehlt ein Wert,
 steht „–“ (bei Solar „--“).
 
+## Warnungen, Checkliste und CO2
+
+Dafür braucht das Display die neue Firmware; mit älterer blendet die App diese Bereiche aus.
+
+- **Warnungen** stehen ganz oben in der Übersicht (Frost, Landstrom, CO2, Feuchte, Gas, Sensoren). *Quittieren*
+  bestätigt eine Meldung; sie bleibt in der Liste, bis die Ursache weg ist. Ist die Verbindung weg, zeigt die
+  App, von wann der Stand ist.
+- **Abfahrts-Check:** antippen, abhaken. *Liste bearbeiten* blendet Punkte aus oder fügt eigene hinzu.
+  Solange Landstrom anliegt, lässt sich dieser Punkt nicht abhaken.
+- **CO2** erscheint, wenn die Sensor-Box einen Sensor meldet. Messung und Kalibrieren stehen unter
+  *Setup → Sensoren*. CO2 ist nicht CO und ersetzt keinen CO-Melder.
+- **Landstrom:** *Energie* zeigt den Strom am Anschluss und die freie Leistung. Die Absicherung des
+  Stellplatzes und die Frostgrenzen stellst du unter *Setup → Warnungen* ein.
+
+### Meldungen aufs Handy
+
+Jede neue Warnung kommt einmal als Mitteilung, solange die App offen ist. Für den Hintergrund schaltest du
+unter *Setup* **Warnungen im Hintergrund** ein. Das geht nur mit Bluetooth-Kopplung und in Reichweite.
+
+Ab Display-Firmware **2.3.3** meldet das Display neue Warnungen selbst; die App muss dann nicht dauernd
+fragen, was Akku spart. Mit älterer Firmware fragt sie regelmäßig nach.
+
+- **Android:** zeigt dauerhaft ein Symbol und braucht etwas Akku.
+- **iPhone:** iOS kann die App trotzdem anhalten. Nach dem Wegwischen der App kommt nichts mehr.
+
+Verlasse dich bei Frost und Sicherung nicht allein auf das Handy.
+
 ## Waage
 
 <img src="anleitung/waage.png" alt="Wasserwaage mit Neigung quer und längs" width="240">
@@ -73,6 +100,7 @@ den Zeitraum als Datei für Excel.
 | Wasser und Waage | Tank einmessen, Fahrzeugmaße |
 | Batterie und Strom | Kapazität, Strompreis, Landstrom-Messgerät (Shelly) |
 | Verbindungen | Sensor-Box, Zubehör, WLAN |
+| Warnungen | Frostgrenzen, Tank innen oder außen, Absicherung am Stellplatz |
 | System | Versionen, Modulstatus, Uhr, Protokoll, Sicherung als Datei |
 
 Sprache und Fühlername starten das Display neu. Das Passwort der Weboberfläche setzt du nur am Display.
@@ -88,9 +116,17 @@ Dafür braucht es das WLAN des Displays.
 2. Am Display unter *Setup → System* das Funkupdate freigeben.
 3. In der App *Setup → Funkupdate → System*, Datei wählen und *Firmware aktualisieren*.
 
+**Stabil oder Vorabversion:** Unter *Setup* den Schalter *Vorabversionen der Firmware* einschalten. Beim Suchen
+stehen dann die neueste stabile und die neueste Vorabversion von Display und Sensor zur Wahl. Mit *Was ist neu*
+liest du vorher die Release Notes (so, wie sie auf GitHub stehen, also auf Deutsch). Vorabversionen sind zum
+Testen und können Fehler enthalten. Über *Stabil* kommst du wieder zurück. Die App selbst gibt es nur als
+fertiges Release; Benachrichtigungen kommen nur für stabile Versionen.
+
 ## Wenn etwas nicht geht
 
 - **Keine Verbindung:** Ist das Display an? Bluetooth am Handy eingeschaltet? Höchstens zwei Handys sind
   gleichzeitig verbunden.
 - **Neu koppeln:** *Setup → Bluetooth-Kopplung entfernen* und wieder koppeln.
+- **Warnungen kommen im Hintergrund erst spät nach einem Display-Update:** Bluetooth am Handy aus- und
+  einschalten, notfalls das Display in den Bluetooth-Einstellungen entfernen und neu koppeln.
 - **Werte veraltet:** unter *Setup → System* den Modulstatus ansehen.

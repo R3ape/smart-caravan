@@ -21,6 +21,11 @@
     <!-- Nur, um eine neue Fassung dieser App zur Installation anzubieten. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Warnungen im Hintergrund, nur wenn der Schalter in der App an ist. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <application
         android:label="Caravan Cockpit"
         android:icon="@drawable/icon"
@@ -38,6 +43,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".WatchService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
         <service
             android:name=".UpdateJob"
             android:exported="false"

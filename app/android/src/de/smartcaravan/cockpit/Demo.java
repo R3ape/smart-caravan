@@ -40,13 +40,62 @@ final class Demo implements Api.Link {
     public synchronized String send(String method, String path, String body, String password) throws Exception {
         String route = path.split("\\?")[0];
         if (!method.equals("GET")) {
-            change(route, body == null ? new JSONObject() : new JSONObject(body));
+            JSONObject values = body == null ? new JSONObject() : new JSONObject(body);
+            change(route, values);
+            // Wie am Display: Quittieren und Checkliste antworten mit der ganzen Liste.
+            if (route.equals("/api/warnings/ack")) return translated("/api/warnings");
+            if (route.startsWith("/api/checklist/")) return translated("/api/checklist");
             return "{\"ok\":true}";
         }
         if (route.equals("/api/status")) return status();
+        if (route.equals("/api/warnings") || route.equals("/api/checklist")) return translated(route);
         JSONObject answer = data.optJSONObject(route);
         if (answer == null) throw new Api.Refused(404);
+        if (route.equals("/api/history")) {   // die Zeitskala endet jetzt
+            long now = System.currentTimeMillis() / 1000;
+            answer.put("window_end", now).put("chart_start", now - (path.endsWith("days=7") ? 7 : 1) * 86400);
+        }
         return answer.toString();
+    }
+
+    /** Am Display kommen die Texte in dessen Sprache; die Demo nimmt die des Handys. */
+    private String translated(String route) throws JSONException {
+        JSONObject copy = new JSONObject(data.getJSONObject(route).toString());
+        JSONArray list = copy.getJSONArray(route.endsWith("warnings") ? "warnings" : "items");
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject entry = list.getJSONObject(i);
+            for (String key : new String[]{"title", "action", "detail", "hint"}) {
+                if (!entry.optString(key).isEmpty()) entry.put(key, L.t(entry.getString(key)));
+            }
+        }
+        return copy.toString();
+    }
+
+    private void checklist(String command, JSONObject body) throws JSONException {
+        JSONObject list = data.getJSONObject("/api/checklist");
+        JSONArray items = list.getJSONArray("items");
+        if (command.equals("add")) {
+            items.put(new JSONObject().put("id", "c" + items.length()).put("title", body.get("title"))
+                    .put("checked", false).put("hidden", false).put("custom", true).put("locked", false).put("hint", ""));
+        }
+        int done = 0, total = 0;
+        for (int i = items.length() - 1; i >= 0; i--) {
+            JSONObject item = items.getJSONObject(i);
+            if (command.equals("reset")) item.put("checked", false);
+            if (item.getString("id").equals(body.optString("id"))) {
+                if (command.equals("remove")) {
+                    items.remove(i);
+                    continue;
+                }
+                if (body.has("checked")) item.put("checked", body.get("checked"));
+                if (body.has("hidden")) item.put("hidden", body.get("hidden"));
+            }
+            if (!item.getBoolean("hidden")) {
+                total++;
+                if (item.getBoolean("checked")) done++;
+            }
+        }
+        list.put("done", done).put("total", total);
     }
 
     private String status() throws JSONException {
@@ -65,6 +114,10 @@ final class Demo implements Api.Link {
         JSONObject t = data.getJSONObject("/api/telemetry");
         JSONObject trip = t.getJSONObject("trip");
         long now = System.currentTimeMillis() / 1000;
+        if (route.startsWith("/api/checklist/")) {
+            checklist(route.substring("/api/checklist/".length()), body);
+            return;
+        }
         switch (route) {
             case "/api/trip/start":
                 trip.put("active", true).put("start_epoch", now).put("stop_epoch", 0)
@@ -76,6 +129,19 @@ final class Demo implements Api.Link {
                 break;
             case "/api/level/zero":
                 t.getJSONObject("level").put("pitch_mm", 0).put("roll_mm", 0);
+                break;
+            case "/api/warnings/ack":
+                JSONArray list = data.getJSONObject("/api/warnings").getJSONArray("warnings");
+                for (int i = 0; i < list.length(); i++) {
+                    JSONObject w = list.getJSONObject(i);
+                    if (w.getString("id").equals(body.optString("id"))) w.put("acknowledged", true);
+                }
+                break;
+            case "/api/config/warnings":
+                merge(data.getJSONObject(route), body);
+                break;
+            case "/api/config/co2":
+                merge(t.getJSONObject("co2"), body);
                 break;
             case "/api/config/brightness":
                 config.put("brightness", body.get("value"));

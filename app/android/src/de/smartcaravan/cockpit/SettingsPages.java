@@ -26,7 +26,8 @@ import java.util.function.IntConsumer;
  */
 final class SettingsPages {
     static final String[] TOPICS = {"Anzeige", "Sensoren", "Gas", "Wasser und Waage",
-            "Batterie und Strom", "Verbindungen", "System"};
+            "Batterie und Strom", "Verbindungen", "System", "Warnungen"};
+    static final int WARNINGS = 7;
 
     /** Was die Seiten von der Activity brauchen. */
     interface Host {
@@ -37,6 +38,7 @@ final class SettingsPages {
         void saveFile(String name, String type, String content);
         String awningName();
         void awningName(int value);
+        JSONObject telemetry();
     }
 
     private static final int[] MODULE_BITS = {1, 2, 4, 8, 16, 32, 64, 128, 256};
@@ -71,6 +73,7 @@ final class SettingsPages {
         else if (topic == 3) water();
         else if (topic == 4) power();
         else if (topic == 5) links();
+        else if (topic == WARNINGS) warnings();
         else system();
         return screen;
     }
@@ -267,6 +270,84 @@ final class SettingsPages {
         }, 1400);
     }
 
+    // --------------------------------------------------------------- Warnungen
+
+    private void warnings() {
+        load(r -> {
+            JSONObject w = r[0];
+            Runnable again = () -> build2(this::warnings);
+            LinearLayout frost = section(root, L.t("Frost"));
+            toggle(frost, L.t("Tank liegt außen"), w.optBoolean("tank_outside"),
+                    on -> put("/api/config/warnings", json("tank_outside", on), L.t("Gespeichert"), again));
+            EditText hint = number(frost, L.t("Hinweis ab (°C)"), String.valueOf(w.optInt("frost_hint_c")));
+            EditText warn = number(frost, L.t("Warnung ab (°C)"), String.valueOf(w.optInt("frost_warn_c")));
+            EditText alarm = number(frost, L.t("Alarm ab (°C)"), String.valueOf(w.optInt("frost_alarm_c")));
+            button(frost, L.t("Speichern"), true, () -> {
+                double h = read(hint, -10, 10), m = read(warn, -10, 10), l = read(alarm, -10, 10);
+                if (Double.isNaN(h) || Double.isNaN(m) || Double.isNaN(l)) return;
+                if (l > m) {
+                    alarm.setError(L.t("Nicht über der Warnung"));
+                    return;
+                }
+                put("/api/config/warnings", json("frost_hint_c", (int) h, "frost_warn_c", (int) m,
+                        "frost_alarm_c", (int) l), L.t("Gespeichert"), again);
+            });
+            LinearLayout shore = section(root, L.t("Landstrom"));
+            int[] fuses = {4, 6, 10, 13, 16};
+            String[] names = new String[fuses.length];
+            int current = -1;
+            for (int i = 0; i < fuses.length; i++) {
+                names[i] = fuses[i] + " A";
+                if (fuses[i] == w.optInt("shore_fuse_a")) current = i;
+            }
+            choice(shore, L.t("Absicherung am Stellplatz"), names, current,
+                    i -> put("/api/config/warnings", json("shore_fuse_a", fuses[i]), L.t("Gespeichert"), again));
+        }, "/api/config/warnings");
+    }
+
+    /** Nur, wenn die Sensor-Box CO2 meldet. Befehle gehen an die Box; das Ergebnis kommt spaeter. */
+    private void co2() {
+        JSONObject t = host.telemetry();
+        JSONObject co2 = t == null ? null : t.optJSONObject("co2");
+        if (co2 == null || "missing".equals(co2.optString("state"))) return;
+        LinearLayout card = section(root, "CO2");
+        boolean off = "off".equals(co2.optString("mode"));
+        choice(card, L.t("Messung"), new String[]{L.t("Automatisch"), L.t("Aus")}, off ? 1 : 0,
+                i -> command("PUT", "/api/config/co2", json("mode", i == 0 ? "auto" : "off")));
+        toggle(card, L.t("Selbstkalibrierung"), co2.optBoolean("asc"),
+                on -> command("PUT", "/api/config/co2", json("asc", on)));
+        button(card, L.t("Jetzt kalibrieren"), false, () -> host.confirm(L.t("CO2 kalibrieren?"),
+                L.t("Der Sensor muss seit mindestens 3 Minuten an frischer Luft messen."), L.t("Kalibrieren"),
+                () -> command("POST", "/api/co2/calibrate", json("ref_ppm", 425))));
+        note(card, L.t("CO2 ist nicht CO und ersetzt keinen CO-Melder."));
+    }
+
+    private void command(String method, String path, JSONObject body) {
+        JSONObject before = host.telemetry() == null ? null : host.telemetry().optJSONObject("co2");
+        JSONObject result = before == null ? null : before.optJSONObject("result");
+        long seq = result == null ? -1 : result.optLong("seq");
+        send(method, path, body, L.t("An die Sensor-Box gesendet"), () -> awaitCo2(seq, 0));
+    }
+
+    private void awaitCo2(long seq, int tries) {
+        int mine = generation;
+        root.postDelayed(() -> {
+            if (mine != generation) return;
+            JSONObject t = host.telemetry();
+            JSONObject co2 = t == null ? null : t.optJSONObject("co2");
+            JSONObject result = co2 == null ? null : co2.optJSONObject("result");
+            if (result != null && result.optLong("seq") != seq) {
+                String code = result.optString("code");
+                host.toast(L.t(code.equals("ok") ? "Übernommen" : code.equals("too_early") ? "Noch zu früh, 3 Minuten warten"
+                        : code.equals("no_sensor") ? "Kein CO2-Sensor" : code.equals("busy") ? "Sensor ist beschäftigt"
+                        : "Hat nicht geklappt"));
+                build2(this::sensors);
+            } else if (tries < 10) {
+                awaitCo2(seq, tries + 1);
+            }
+        }, 1400);
+    }
+
     // ----------------------------------------------------------------- Anzeige
 
     private void display() {
@@ -369,6 +450,8 @@ final class SettingsPages {
                             + Screens.fmt(c.optDouble("inside_display"), 1, "°C"));
                 }
             };
+
+            co2();
 
             LinearLayout modules = section(root, L.t("Module"));
             String second = host.awningName();

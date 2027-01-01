@@ -8,7 +8,15 @@ final class PhoneBle: NSObject {
     private static let requestID = CBUUID(string: "5ca7ab20-0002-4b00-8b00-000000000001")
     private static let responseID = CBUUID(string: "5ca7ab20-0003-4b00-8b00-000000000001")
 
+    private static let warningsID = CBUUID(string: "5ca7ab20-0005-4b00-8b00-000000000001")
+
     var onLost: (() -> Void)?
+    /// Läuft bei jeder Warnmeldung des Displays; iOS weckt die App dafür.
+    var onWarning: (() -> Void)?
+    /// true, sobald die Warnmeldung abonniert ist.
+    private(set) var listening = false
+    private var warnings: CBCharacteristic?
+    private var readingWarnings = false
     private var central: CBCentralManager?
     private var peripheral: CBPeripheral?
     private var request: CBCharacteristic?
@@ -30,17 +38,22 @@ final class PhoneBle: NSObject {
     }
 
     /// Sucht das Display (mit Kennung: nur dieses), verbindet, verschluesselt und abonniert.
-    func connect(to identifier: UUID?) async throws -> UUID {
+    func connect(to identifier: UUID?, patient: Bool = false) async throws -> UUID {
         wanted = identifier
         try await wait(8, tr("Bluetooth ist nicht bereit.")) {
             central = CBCentralManager(delegate: self, queue: .main)
         }
-        try await wait(identifier == nil ? 10 : 7, tr("Kein Display in Reichweite gefunden.")) {
-            central?.scanForPeripherals(withServices: [Self.service])
+        // Im Hintergrund darf der Verbindungswunsch liegen bleiben, bis das Display wieder da ist;
+        // iOS weckt die App dann.
+        if patient, let identifier { peripheral = central?.retrievePeripherals(withIdentifiers: [identifier]).first }
+        if peripheral == nil {
+            try await wait(identifier == nil ? 10 : 7, tr("Kein Display in Reichweite gefunden.")) {
+                central?.scanForPeripherals(withServices: [Self.service])
+            }
         }
         guard let peripheral else { throw Failure(errorDescription: tr("Kein Display in Reichweite gefunden.")) }
         peripheral.delegate = self
-        try await wait(12, tr("Das Display nimmt keine Verbindung an.")) { central?.connect(peripheral) }
+        try await wait(patient ? 86_400 : 12, tr("Das Display nimmt keine Verbindung an.")) { central?.connect(peripheral) }
         try await wait(8, tr("Dienste nicht lesbar.")) { peripheral.discoverServices([Self.service]) }
         guard let found = peripheral.services?.first(where: { $0.uuid == Self.service }) else {
             throw Failure(errorDescription: tr("Dieses Display kennt den Handy-Zugang noch nicht (ab Cockpit 2.2.0)."))
@@ -48,12 +61,31 @@ final class PhoneBle: NSObject {
         try await wait(8, tr("Dienste nicht lesbar.")) { peripheral.discoverCharacteristics(nil, for: found) }
         request = found.characteristics?.first { $0.uuid == Self.requestID }
         response = found.characteristics?.first { $0.uuid == Self.responseID }
+        warnings = found.characteristics?.first { $0.uuid == Self.warningsID }
         guard request != nil, let response else { throw Failure(errorDescription: tr("Handy-Zugang unvollständig.")) }
         // Das Lesen loest die Kopplung von iOS aus; dafuer zeigt das iPhone einen Dialog.
         try await wait(40, tr("Die Bluetooth-Kopplung wurde nicht bestätigt.")) { peripheral.readValue(for: response) }
         try await wait(8, tr("Antworten ließen sich nicht abonnieren.")) { peripheral.setNotifyValue(true, for: response) }
         ready = true
         return peripheral.identifier
+    }
+
+    /// Nach der Anmeldung: Warnmeldung abonnieren und einmal lesen (ab Cockpit 2.3.3).
+    /// Bei älterer Firmware bleibt `listening` false, dann muss selbst gefragt werden.
+    func listen() async {
+        guard ready, !busy, let peripheral, let warnings else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await wait(8, tr("Antworten ließen sich nicht abonnieren.")) { peripheral.setNotifyValue(true, for: warnings) }
+            listening = true
+            // Der Wert selbst wird nicht gebraucht: danach wird ohnehin die ganze Liste geholt.
+            readingWarnings = true
+            defer { readingWarnings = false }
+            try await wait(5, tr("Das Display antwortet nicht")) { peripheral.readValue(for: warnings) }
+        } catch {
+            // Ohne Abonnement wird weiter gefragt.
+        }
     }
 
     /// Anfrage wie an die Weboberflaeche, plus die Befehle unter /ble/.
@@ -132,6 +164,7 @@ final class PhoneBle: NSObject {
     func close() {
         closed = true
         ready = false
+        listening = false
         central?.stopScan()
         if let peripheral { central?.cancelPeripheralConnection(peripheral) }
         finish(Failure(errorDescription: tr("Bluetooth-Verbindung getrennt")))
@@ -185,6 +218,15 @@ extension PhoneBle: @preconcurrency CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        if characteristic.uuid == Self.warningsID {
+            if readingWarnings {
+                readingWarnings = false
+                finish(error)
+            } else if listening && error == nil {
+                onWarning?()
+            }
+            return
+        }
         // Vor dem Abonnieren ist das der Lesezugriff, der die Kopplung ausloest.
         if !ready {
             finish(error.map { _ in Failure(errorDescription:

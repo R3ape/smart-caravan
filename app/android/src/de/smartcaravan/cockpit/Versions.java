@@ -43,6 +43,23 @@ final class Versions {
         return newer(bundle, installedDisplay) && !newer(FIRST_BUNDLE, installedDisplay);
     }
 
+    /**
+     * Der Text eines Releases fuer Menschen: ohne Markdown-Zeichen und ohne die Anleitung zum
+     * Installieren. Zeilen mit fuehrendem "#" sind Zwischenueberschriften.
+     */
+    static java.util.List<String> notes(String body) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        for (String line : body.split("\r?\n")) {
+            if (line.startsWith("## Installieren")) break;
+            if (line.startsWith("## ")) continue;   // Titel des Releases
+            String text = line.replaceAll("\\[([^\\]]*)\\]\\([^)]*\\)", "$1").replace("**", "").replace("`", "")
+                    .replace("*", "").replaceFirst("^>\\s*", "").replaceFirst("^\\s*- ", "• ")
+                    .replaceFirst("^#{3,}\\s*", "#").trim();
+            if (!text.isEmpty()) lines.add(text);
+        }
+        return lines;
+    }
+
     /** {"app"|"display"|"sensor"|"bundle", Version} zu einem Dateinamen aus einem Release, sonst null. */
     static String[] parsePackage(String file) {
         Matcher app = APP.matcher(file);

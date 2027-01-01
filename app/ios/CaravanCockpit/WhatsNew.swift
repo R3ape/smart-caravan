@@ -6,16 +6,15 @@ struct WhatsNewView: View {
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
     private static let new = [
-        tr("App auf Deutsch, Englisch und Niederländisch, je nach Sprache des Handys"),
-        tr("Demo-Modus zum Ansehen der App ohne Display"),
-        tr("Alle Einstellungen des Displays direkt in der App, unter Setup nach Themen; die Weboberfläche brauchst du nur noch für Updates"),
-        tr("Eigene Anzeige für den Temperaturfühler am Display"),
-        tr("Verlauf als CSV und Sicherung der Einstellungen speichern"),
+        tr("Warnungen ganz oben in der Übersicht, mit Quittieren und Mitteilungen"),
+        tr("Abfahrts-Checkliste"),
+        tr("CO2-Wert, -Einstellungen und -Verlauf; Strom am Landstrom-Anschluss"),
+        tr("Warnungen auch im Hintergrund, einschaltbar unter Setup"),
+        tr("Wettertendenz farbig: besser grün, schlechter orange, schnell schlechter rot"),
+        tr("Firmware-Vorabversionen zur Auswahl, einschaltbar unter Setup"),
+        tr("Release Notes vor dem Laden ansehen"),
     ]
-    private static let fixed = [
-        tr("Der zweite Temperaturfühler heißt jetzt wie am Display: Innen 2 oder Vorzelt"),
-            tr("Victron: nicht mehr „Offline“, wenn er nur nicht lädt; die PV-Spannung nennt, dass sie das Kabel braucht"),
-    ]
+    private static let fixed: [String] = []
 
     let done: () -> Void
 

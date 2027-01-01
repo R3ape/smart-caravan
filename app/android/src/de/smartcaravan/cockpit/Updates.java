@@ -53,6 +53,7 @@ final class Updates {
         final String version;
         final String file;
         final String url;
+        String notes = "";   // Text des Releases
 
         Package(String device, String version, String file, String url) {
             this.device = device;
@@ -109,7 +110,71 @@ final class Updates {
      * gebunden ist. Liefert die veralteten Pakete, leer heisst: nichts zu tun.
      */
     static List<Package> check(Context context) throws Exception {
-        JSONArray releases = new JSONArray(read(open(context, RELEASES)));
+        return check(context, fetch(context));
+    }
+
+    static JSONArray fetch(Context context) throws Exception {
+        return new JSONArray(read(open(context, RELEASES)));
+    }
+
+    /** Sollen Vorabversionen der Firmware zur Wahl stehen? */
+    static boolean preview(Context context) {
+        return prefs(context).getBoolean("prerelease", false);
+    }
+
+    static void preview(Context context, boolean on) {
+        prefs(context).edit().putBoolean("prerelease", on).apply();
+    }
+
+    /**
+     * Die neueste Firmware eines Kanals, auch wenn sie nicht neuer ist als die installierte:
+     * so kommt man von einer Vorabversion wieder zurueck.
+     */
+    static List<Package> latest(JSONArray releases, boolean preview, String display) throws Exception {
+        Map<String, Package> newest = new LinkedHashMap<>();
+        for (int i = 0; i < releases.length(); i++) {
+            JSONObject release = releases.getJSONObject(i);
+            if (release.optBoolean("draft") || release.optBoolean("prerelease") != preview) continue;
+            JSONArray assets = release.getJSONArray("assets");
+            for (int k = 0; k < assets.length(); k++) {
+                JSONObject asset = assets.getJSONObject(k);
+                String file = asset.getString("name");
+                String url = asset.getString("browser_download_url");
+                String[] parsed = Versions.parsePackage(file);
+                if (parsed == null || parsed[0].equals("app") || !url.startsWith(DOWNLOADS)) continue;
+                Package best = newest.get(parsed[0]);
+                if (best == null || Versions.newer(parsed[1], best.version)) {
+                    Package item = new Package(parsed[0], parsed[1], file, url);
+                    item.notes = release.isNull("body") ? "" : release.optString("body");
+                    newest.put(parsed[0], item);
+                }
+            }
+        }
+        Package bundle = newest.remove("bundle");
+        Package cockpit = newest.get("display");
+        if (bundle != null && !Versions.newer("2.1.0", display)
+                && (cockpit == null || !Versions.newer(cockpit.version, bundle.version))) {
+            newest.clear();
+            newest.put("bundle", bundle);
+        }
+        return new ArrayList<>(newest.values());
+    }
+
+    /** Bringt die Vorabversion etwas, das neuer ist als das Fertige? Sonst ist sie ueberholt. */
+    static boolean ahead(List<Package> preview, List<Package> stable) {
+        for (Package early : preview) {
+            boolean covered = false;
+            for (Package done : stable) {
+                if (early.device.equals("sensor") == done.device.equals("sensor")) {
+                    covered |= !Versions.newer(early.version, done.version);
+                }
+            }
+            if (!covered) return true;
+        }
+        return false;
+    }
+
+    static List<Package> check(Context context, JSONArray releases) throws Exception {
         SharedPreferences devices = prefs(context);
         Map<String, Package> newest = new LinkedHashMap<>();
         for (int i = 0; i < releases.length(); i++) {
@@ -126,7 +191,9 @@ final class Updates {
                         : devices.getString(parsed[0].equals("bundle") ? "display" : parsed[0], null);
                 Package best = newest.get(parsed[0]);
                 if (Versions.newer(parsed[1], best == null ? installed : best.version)) {
-                    newest.put(parsed[0], new Package(parsed[0], parsed[1], file, url));
+                    Package item = new Package(parsed[0], parsed[1], file, url);
+                    item.notes = release.isNull("body") ? "" : release.optString("body");
+                    newest.put(parsed[0], item);
                 }
             }
         }

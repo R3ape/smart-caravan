@@ -54,6 +54,12 @@ Die App verbindet sich zuerst über **Bluetooth** (Display ab Cockpit 2.2.0), so
 
 Protokoll: `docs/HANDY-PROTOKOLL.md` (ab Cockpit 2.2.0).
 
+## Warnungen und Hintergrund
+
+Ab der Display-Firmware mit `api_level` 2: Warnliste, Abfahrts-Checkliste, CO2 und Landstrom-Last (Ablauf in
+ANLEITUNG.md). Android überwacht im Hintergrund mit einem Vordergrunddienst (`WatchService.java`), das iPhone
+mit dem Hintergrundmodus `bluetooth-central` (`Info.plist`); beides nur über Bluetooth. Ab Cockpit 2.3.3 wird das Merkmal „Warnmeldung“ abonniert, davor abgefragt.
+
 ## Demo-Modus
 
 *Demo ansehen* auf dem Startbildschirm oder der Schalter unter *Setup* zeigt alle Ansichten mit erfundenen

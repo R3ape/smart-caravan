@@ -12,4 +12,6 @@
     <color name="warn">#FFB340</color>
     <color name="good">#30D158</color>
     <color name="bad">#FF6961</color>
+    <color name="weather_worse">#FF8A1F</color>
+    <color name="weather_storm">#F2453D</color>
 </resources>

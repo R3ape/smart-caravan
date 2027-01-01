@@ -36,6 +36,7 @@ final class PhoneBle {
     private static final UUID SERVICE = UUID.fromString("5ca7ab20-0001-4b00-8b00-000000000001");
     private static final UUID REQUEST = UUID.fromString("5ca7ab20-0002-4b00-8b00-000000000001");
     private static final UUID RESPONSE = UUID.fromString("5ca7ab20-0003-4b00-8b00-000000000001");
+    private static final UUID WARNINGS = UUID.fromString("5ca7ab20-0005-4b00-8b00-000000000001");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
 
     private final Context context;
@@ -47,6 +48,9 @@ final class PhoneBle {
     private BluetoothGattCharacteristic request;
     private volatile boolean ready;
     private volatile boolean closed;
+    /** Laeuft bei jeder Warnmeldung des Displays, im Bluetooth-Thread. */
+    private volatile Runnable warned;
+    private volatile boolean listening;
 
     PhoneBle(Context context, Runnable lost) {
         this.context = context.getApplicationContext();
@@ -63,9 +67,14 @@ final class PhoneBle {
         BluetoothAdapter adapter = adapter(context);
         if (adapter == null || !adapter.isEnabled()) throw new IOException(L.t("Bluetooth ist ausgeschaltet."));
         BluetoothDevice device = find(adapter, address);
+        if (closed) throw new IOException(L.t("Abgebrochen"));
         results.clear();
         gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE);
         if (gatt == null) throw new IOException(L.t("Verbindung ließ sich nicht aufbauen."));
+        if (closed) {   // waehrend des Aufbaus aufgegeben
+            gatt.close();
+            throw new IOException(L.t("Abgebrochen"));
+        }
         await(12000);
         if (gatt.requestMtu(247)) await(5000);
         if (!gatt.discoverServices()) throw new IOException(L.t("Dienste nicht lesbar."));
@@ -85,6 +94,34 @@ final class PhoneBle {
         await(8000);
         ready = true;
         return device.getAddress();
+    }
+
+    /**
+     * Nach der Anmeldung: Warnmeldung abonnieren und einmal lesen (ab Cockpit 2.3.3).
+     * false: aeltere Firmware, dann muss selbst gefragt werden.
+     */
+    boolean listen(Runnable changed) {
+        BluetoothGattService service = ready ? gatt.getService(SERVICE) : null;
+        BluetoothGattCharacteristic warnings = service == null ? null : service.getCharacteristic(WARNINGS);
+        BluetoothGattDescriptor descriptor = warnings == null ? null : warnings.getDescriptor(CCCD);
+        if (descriptor == null || !gatt.setCharacteristicNotification(warnings, true)) return false;
+        warned = changed;
+        try {
+            results.clear();
+            descriptor.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+            if (!gatt.writeDescriptor(descriptor)) return false;
+            await(8000);
+            listening = true;
+            // Der Wert selbst wird nicht gebraucht: danach wird ohnehin die ganze Liste geholt.
+            if (gatt.readCharacteristic(warnings)) await(5000);
+        } catch (IOException e) {
+            // Ohne Abonnement wird weiter gefragt.
+        }
+        return listening;
+    }
+
+    boolean listening() {
+        return listening && ready;
     }
 
     private BluetoothDevice find(BluetoothAdapter adapter, String address) throws IOException {
@@ -244,15 +281,30 @@ final class PhoneBle {
             results.add(status);
         }
 
+        // Ab Android 13 ruft die neue Fassung von selbst diese auf.
+        @Override
+        public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
+            results.add(status);
+        }
+
         // Ab Android 13 kommt der Wert mit, davor steht er im Merkmal.
         @Override
         public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value) {
-            session.received(value.clone());
+            changed(c, value);
         }
 
         @Override
         public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {
-            session.received(c.getValue().clone());
+            changed(c, c.getValue());
+        }
+
+        private void changed(BluetoothGattCharacteristic c, byte[] value) {
+            if (!WARNINGS.equals(c.getUuid())) {
+                session.received(value.clone());
+                return;
+            }
+            Runnable then = warned;
+            if (then != null) then.run();
         }
     };
 }

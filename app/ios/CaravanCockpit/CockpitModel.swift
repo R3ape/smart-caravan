@@ -21,6 +21,9 @@ final class CockpitModel: NSObject, ObservableObject {
     private var display = DemoDisplay()
     private var demoAwning = 1
     @Published var updates: [FirmwarePackage] = []
+    /// Für die Auswahl, wenn Vorabversionen eingeschaltet sind.
+    @Published var stableFirmware: [FirmwarePackage] = []
+    @Published var previewFirmware: [FirmwarePackage] = []
     private var ble: PhoneBle?
     /// Verwirft Ergebnisse ueberholter Verbindungsversuche.
     private var attempt = 0
@@ -55,9 +58,14 @@ final class CockpitModel: NSObject, ObservableObject {
         UserDefaults.standard.set(on, forKey: "demo")
         display = DemoDisplay()
         demoAwning = 1
+        warnings = nil
+        checklist = nil
+        apiLevel = 0
         disabled = []
         victron = nil
         updates = []
+        stableFirmware = []
+        previewFirmware = []
         offline = false
         if on {
             enterDemo()
@@ -79,6 +87,98 @@ final class CockpitModel: NSObject, ObservableObject {
         let text: String
     }
 
+    // MARK: Warnungen, Checkliste, Hintergrund
+
+    /// Ab Firmware mit api_level 2: Warnungen, Checkliste, Landstrom-Last, CO2.
+    @Published var apiLevel = 0
+    @Published var warnings: Answer?
+    private var warningsAt = Date()
+    @Published var checklist: Answer?
+    @Published var background = UserDefaults.standard.bool(forKey: "background")
+    private var watcher: Task<Void, Never>?
+
+    var hasCo2: Bool { apiLevel >= 2 && telemetry?.json["co2"] is Answer }
+
+    /// Uhrzeit des letzten Stands, wenn die Verbindung weg ist, sonst nil.
+    var warningsStand: String? {
+        guard warnings != nil, offline || status != nil else { return nil }
+        return warningsAt.formatted(.dateTime.hour().minute().locale(Language.locale))
+    }
+
+    private func loadWarnings() async {
+        guard apiLevel >= 2, let list = try? await request("/api/warnings") else { return }
+        warnings = list
+        warningsAt = Date()
+        await Alerts.shared.announce(list)
+    }
+
+    func loadChecklist() async {
+        guard apiLevel >= 2, loggedIn, let list = try? await request("/api/checklist") else { return }
+        checklist = list
+    }
+
+    func acknowledge(_ id: String) {
+        withLogin { [self] in
+            Task {
+                do {
+                    let list = try await request("/api/warnings/ack", method: "POST", body: ["id": id])
+                    if list["warnings"] != nil {
+                        warnings = list
+                        await Alerts.shared.announce(list)
+                    }
+                } catch {
+                    // 404: schon beendet; die nächste Abfrage zeigt den neuen Stand.
+                    await loadWarnings()
+                }
+            }
+        }
+    }
+
+    func changeChecklist(_ command: String, _ body: Answer) {
+        Task {
+            do {
+                checklist = try await request("/api/checklist/" + command, method: "POST", body: body)
+            } catch {
+                notice = Notice(title: tr("Hat nicht geklappt"), text: error.localizedDescription)
+                await loadChecklist()
+            }
+        }
+    }
+
+    func setBackground(_ on: Bool) {
+        background = on
+        UserDefaults.standard.set(on, forKey: "background")
+        if on && !paired {
+            notice = Notice(title: tr("Erst koppeln"), text: tr("Die Überwachung im Hintergrund geht nur über Bluetooth."))
+        }
+        if on { Task { await Alerts.shared.ask() } }
+    }
+
+    /// Im Hintergrund. Ab Cockpit 2.3.3 meldet das Display Änderungen selbst, die App darf dann
+    /// schlafen. Bei älterer Firmware fragt diese Schleife: Jede Antwort über Bluetooth weckt die App
+    /// für einige Sekunden; in dieser Zeit geht die nächste Frage raus. iOS sichert das nicht zu.
+    private func watch() {
+        watcher?.cancel()
+        watcher = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.background, self.paired, !self.demo else { return }
+                let assertion = UIApplication.shared.beginBackgroundTask()
+                let listening = self.overBluetooth && self.ble?.listening == true
+                if !listening {
+                    if self.overBluetooth {
+                        await self.loadWarnings()
+                    } else if !self.connecting {
+                        self.connect(patient: true)
+                    }
+                }
+                // Wer auf Meldungen hört, hält die App nicht wach.
+                if listening { UIApplication.shared.endBackgroundTask(assertion) }
+                try? await Task.sleep(for: .seconds(6))
+                if !listening { UIApplication.shared.endBackgroundTask(assertion) }
+            }
+        }
+    }
+
     var afterLogin: (() -> Void)?
     private var poller: Task<Void, Never>?
     private var disabled: Set<String> = []
@@ -94,6 +194,7 @@ final class CockpitModel: NSObject, ObservableObject {
 
     let webView: WKWebView
     private var connecting = false
+    private var waiting = false
     var busy: Bool { connecting }
 
     var ssid: String { UserDefaults.standard.string(forKey: "ssid") ?? "CaravanCockpit" }
@@ -119,6 +220,10 @@ final class CockpitModel: NSObject, ObservableObject {
     }
 
     func start() {
+        // Im Hintergrund muss der Schlüssel auch bei gesperrtem iPhone lesbar sein.
+        if let key = Keychain.read("ble") { Keychain.write("ble", key) }
+        Alerts.shared.prepare()
+        Alerts.shared.acknowledge = { [weak self] id in self?.acknowledge(id) }
         if demo { enterDemo() } else if paired || hasNetwork { connect() }
         poll()
         Task { await checkUpdatesDaily() }
@@ -126,6 +231,10 @@ final class CockpitModel: NSObject, ObservableObject {
 
     /// Nach einem App-Wechsel nur neu verbinden, wenn gerade nichts angezeigt wird.
     func resume() {
+        watcher?.cancel()
+        watcher = nil
+        // Ein Verbindungswunsch aus dem Hintergrund wartet ohne Frist; sichtbar gilt die normale Suche.
+        if waiting { disconnect() }
         if !demo && status != nil && !showSetup && !showPairing && (paired || hasNetwork) { connect() }
         Task { await checkUpdatesDaily() }
     }
@@ -133,6 +242,10 @@ final class CockpitModel: NSObject, ObservableObject {
     /// Im Hintergrund den Platz am Display freigeben; dort passen nur zwei Handys.
     func pause() {
         guard ble != nil else { return }
+        if background && paired && !demo {
+            watch()
+            return
+        }
         disconnect()
         status = tr("Verbindung pausiert.")
     }
@@ -160,15 +273,17 @@ final class CockpitModel: NSObject, ObservableObject {
         loggedIn = savedPassword
         telemetry = nil
         connecting = false
+        waiting = false
     }
 
     /// Gekoppelt zuerst ueber Bluetooth; das WLAN ist die Notloesung.
-    func connect() {
+    func connect(patient: Bool = false) {
         if demo { return }
         guard paired || hasNetwork else { return }
         if connecting { return }
         disconnect()
         connecting = true
+        waiting = patient
         let current = attempt
         Task {
             var problem: String?
@@ -178,10 +293,13 @@ final class CockpitModel: NSObject, ObservableObject {
                 ble = next
                 do {
                     let id = UserDefaults.standard.string(forKey: "ble.id").flatMap(UUID.init)
-                    _ = try await next.connect(to: id)
+                    _ = try await next.connect(to: id, patient: patient)
                     let reply = try await next.call("POST", "/ble/auth", body: Self.encode(["key": key]))
                     guard current == attempt else { return }
                     if reply.status == 200 {
+                        waiting = false
+                        await next.listen()
+                        guard current == attempt else { return }
                         useBluetooth()
                         return
                     }
@@ -197,7 +315,8 @@ final class CockpitModel: NSObject, ObservableObject {
                 next.close()
                 ble = nil
             }
-            if hasNetwork {
+            // Im Hintergrund zählt nur Bluetooth.
+            if hasNetwork && !patient {
                 status = tr("Verbinde mit „{0}“ …", ssid)
                 problem = await joinIfNeeded() ?? problem
                 if await reachable() {
@@ -222,9 +341,27 @@ final class CockpitModel: NSObject, ObservableObject {
             guard let self, let link, self.ble === link else { return }
             self.disconnect()
             self.status = tr("Verbindung verloren. Neuer Versuch in wenigen Sekunden.")
+            if self.background && self.paired && !self.demo && UIApplication.shared.applicationState != .active {
+                // Sofort den Verbindungswunsch hinterlegen, bevor iOS die App schlafen legt.
+                let assertion = UIApplication.shared.beginBackgroundTask()
+                self.connect(patient: true)
+                Task {
+                    try? await Task.sleep(for: .seconds(8))
+                    UIApplication.shared.endBackgroundTask(assertion)
+                }
+                return
+            }
             Task {
                 try? await Task.sleep(for: .seconds(8))
                 if self.status != nil, self.ble == nil { self.connect() }
+            }
+        }
+        link.onWarning = { [weak self] in
+            let assertion = UIApplication.shared.beginBackgroundTask()
+            Task {
+                await self?.loadWarnings()
+                await self?.loadChecklist()
+                UIApplication.shared.endBackgroundTask(assertion)
             }
         }
         return link
@@ -237,6 +374,11 @@ final class CockpitModel: NSObject, ObservableObject {
         status = nil
         offline = false
         Task {
+            if ble?.listening == true {
+                apiLevel = max(apiLevel, 2)   // diese Firmware kennt die Warnliste
+                await loadWarnings()
+            }
+            if background { await Alerts.shared.ask() }
             // Das Display hat ohne Internet keine richtige Uhr; aeltere Firmware lehnt das ab.
             _ = try? await request("/api/time", method: "PUT", body: ["epoch": Int(Date().timeIntervalSince1970)])
             await readInstalled()
@@ -264,6 +406,8 @@ final class CockpitModel: NSObject, ObservableObject {
             Keychain.write("ble", key)
             UserDefaults.standard.set(id.uuidString, forKey: "ble.id")
             paired = true
+            guard current == attempt else { return }
+            await next.listen()
             guard current == attempt else { return }
             useBluetooth()
         } catch {
@@ -340,7 +484,10 @@ final class CockpitModel: NSObject, ObservableObject {
 
     func checkUpdates() async throws {
         if demo { throw Problem(errorDescription: tr("In der Demo wird nicht nach Updates gesucht.")) }
-        updates = try await Updates.check(display: installedDisplay, sensor: installedSensor)
+        let found = try await Updates.check(display: installedDisplay, sensor: installedSensor)
+        updates = found.newer
+        stableFirmware = found.stable
+        previewFirmware = found.preview
         UserDefaults.standard.set(Date(), forKey: "updates.checked")
     }
 
@@ -410,6 +557,12 @@ final class CockpitModel: NSObject, ObservableObject {
                         json["valid"] = valid
                         failures = 0
                         self.telemetry = Telemetry(json: json)
+                        self.apiLevel = (json["api_level"] as? NSNumber)?.intValue ?? 0
+                        // Die erste Runde fragt sofort, danach jede dritte.
+                        if round % 3 == 1 {
+                            await self.loadWarnings()
+                            await self.loadChecklist()
+                        }
                     } catch {
                         failures += 1
                     }
@@ -640,7 +793,7 @@ enum Keychain {
         SecItemDelete(query(account) as CFDictionary)
         var item = query(account)
         item[kSecValueData] = Data(value.utf8)
-        item[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        item[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(item as CFDictionary, nil)
     }
 
