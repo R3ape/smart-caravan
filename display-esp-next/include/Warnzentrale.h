@@ -31,6 +31,7 @@ float landstromFreiW(const Telemetry& t);
 void begin();
 void tick(const Telemetry& t);           // etwa einmal je Sekunde
 const warn::Liste& liste();
+uint32_t listenId();                     // Kennung aus /api/warnings
 bool quittiere(warn::Id id);
 void text(warn::Id id, const Telemetry& t, Text& out);   // in der eingestellten Sprache
 const char* kurzname(warn::Id id);        // deutscher Name der Pruefung (Schluessel fuer tr())

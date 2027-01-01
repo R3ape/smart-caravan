@@ -273,4 +273,29 @@ inline bool keyFromHex(const char* hex, uint8_t key[kKeyBytes]) {
   return true;
 }
 
+// ---- Warnmeldung (eigenes Merkmal) ----------------------------------------------------------
+// 9 Byte, Zahlen mit dem niedrigsten Byte zuerst: list_id, Aenderungszaehler, hoechste offene Stufe.
+constexpr size_t kWarnBytes = 9;
+struct WarnStand {
+  uint32_t listId = 0;
+  uint32_t zaehler = 0;
+  uint8_t stufe = 0;
+  uint32_t signatur = 0;
+  bool bereit = false;
+
+  // true: es hat sich etwas geaendert und angemeldete Handys sollen benachrichtigt werden.
+  // Der erste Aufruf legt nur den Ausgangsstand fest; startWert verhindert, dass nach einem
+  // Neustart derselbe Zaehlerstand fuer einen anderen Inhalt steht.
+  bool setze(uint32_t id, uint32_t sig, uint8_t hoechste, uint32_t startWert) {
+    if (!bereit) { bereit = true; listId = id; signatur = sig; stufe = hoechste; zaehler = startWert; return false; }
+    if (id == listId && sig == signatur) return false;
+    listId = id; signatur = sig; stufe = hoechste; ++zaehler;
+    return true;
+  }
+  void paket(uint8_t out[kWarnBytes]) const {
+    for (int b = 0; b < 4; ++b) { out[b] = (uint8_t)(listId >> (8 * b)); out[4 + b] = (uint8_t)(zaehler >> (8 * b)); }
+    out[8] = stufe;
+  }
+};
+
 }  // namespace phoneproto

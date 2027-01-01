@@ -20,6 +20,7 @@ Das Display wirbt unter dem Namen `CaravanDisplay` mit diesem Dienst:
 | Anfrage | `5ca7ab20-0002-4b00-8b00-000000000001` | Schreiben (mit und ohne Antwort), **verschlüsselt** |
 | Antwort | `5ca7ab20-0003-4b00-8b00-000000000001` | Benachrichtigung (Notify), Lesen **verschlüsselt** (liefert einen leeren Wert) |
 | Info | `5ca7ab20-0004-4b00-8b00-000000000001` | Lesen, ohne Verschlüsselung |
+| Warnmeldung (ab 2.3.3) | `5ca7ab20-0005-4b00-8b00-000000000001` | Notify, Lesen **verschlüsselt**, siehe unten |
 
 Ablauf in der App:
 
@@ -32,6 +33,22 @@ Ablauf in der App:
 **Verschlüsselung:** Der erste verschlüsselte Zugriff (Schreiben auf Anfrage, Lesen der Antwort) löst die Kopplung des Betriebssystems aus (Just Works, ohne Code, Bonding). Android und iPhone zeigen dazu einen eigenen Dialog. Danach läuft alles verschlüsselt. Diese Betriebssystem-Kopplung ersetzt **nicht** die Kopplung der App mit dem Display in Abschnitt 5.
 
 Das Display bedient **zwei Handys gleichzeitig**. Eine Anfrage nach der anderen: während das Display eine Anfrage bearbeitet, antwortet es auf eine weitere mit Status 429 (`beschaeftigt`). Dann kurz warten und erneut senden.
+
+### Warnmeldung (ab Cockpit 2.3.3)
+
+Damit die App nicht dauernd fragen muss, meldet das Display Änderungen der Warnliste selbst. Der Wert ist **9 Byte** groß, Zahlen mit dem niedrigsten Byte zuerst, ohne Rahmen:
+
+| Byte | Inhalt |
+|---|---|
+| 0–3 | `list_id`, dieselbe wie in `GET /api/warnings` |
+| 4–7 | Änderungszähler. Nur auf Ungleichheit prüfen: Er beginnt nach jedem Neustart bei einem zufälligen Wert |
+| 8 | höchste offene (nicht quittierte) Stufe: 0 keine, 1 Hinweis, 2 Warnung, 3 Alarm |
+
+- Benachrichtigt wird nur, wenn sich die offenen Warnungen ändern: neue Warnung (`seq`), neue Stufe, beendet, quittiert. Ein Messausfall allein löst nichts aus.
+- Nur angemeldete Verbindungen (`/ble/auth`) bekommen Benachrichtigungen und Werte. Ohne Anmeldung ist der gelesene Wert leer.
+- Texte holt die App danach wie bisher mit `GET /api/warnings`.
+- Ablauf je Verbindung: verschlüsseln, anmelden, Warnmeldung abonnieren, **einmal lesen** und einmal `GET /api/warnings` holen. Änderungen während der getrennten Zeit werden nicht nachgeliefert.
+- Fehlt das Merkmal (ältere Firmware), fragt die App wie bisher selbst. Sieht ein schon gekoppeltes Handy es nach dem Update nicht, hat es die Dienstliste zwischengespeichert: Bluetooth am Handy aus- und einschalten, notfalls das Display in den Bluetooth-Einstellungen entfernen und neu koppeln.
 
 ## 3. Rahmen
 

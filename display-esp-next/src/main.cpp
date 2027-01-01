@@ -3889,6 +3889,8 @@ void loop() {
   startedAtUs = micros();
   server.handleClient();
   phoneble::pump();
+  phoneble::warnStand(warnz::listenId(), warn::signatur(warnz::liste()),
+                      static_cast<uint8_t>(warnz::liste().hoechsteOffen()));
   if (otaDisplayPending && static_cast<int32_t>(millis() - otaDisplayStartAt) >= 0)
     otaApplyDisplay();
   recordMaxDuration(maxWebUs, startedAtUs);

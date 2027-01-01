@@ -347,6 +347,8 @@ const char* kurzname(Id id) {
   }
 }
 
+uint32_t listenId() { return g_listenId; }
+
 String json(const Telemetry& t) {
   DynamicJsonDocument doc(10240);
   const time_t jetzt = time(nullptr);

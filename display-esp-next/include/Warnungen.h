@@ -202,4 +202,17 @@ class Liste {
   uint32_t version_ = 0;
 };
 
+// Fingerabdruck dessen, was eine App melden wuerde: welche Warnungen offen sind, mit welcher
+// Nummer, Stufe und ob quittiert. Messausfaelle allein zaehlen nicht.
+inline uint32_t signatur(const Liste& l) {
+  uint32_t h = 2166136261UL;   // FNV-1a
+  auto dazu = [&h](uint32_t w) { for (int b = 0; b < 4; ++b) { h ^= (w >> (8 * b)) & 0xFF; h *= 16777619UL; } };
+  for (uint8_t i = 0; i < kAnzahl; ++i) {
+    const Zustand& z = l.zustand(static_cast<Id>(i));
+    if (!z.aktiv()) continue;
+    dazu(i); dazu(z.seq); dazu(static_cast<uint32_t>(z.stufe)); dazu(z.quittiert ? 1 : 0);
+  }
+  return h;
+}
+
 }  // namespace warn

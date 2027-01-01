@@ -1,5 +1,6 @@
 #include "KnausUi.h"
 #include "GasBatterie.h"
+#include "Achse.h"
 #include "Warnzentrale.h"
 #include "ChecklisteSpeicher.h"
 #include "IrSteuerung.h"
@@ -1750,7 +1751,8 @@ void KnausUi::buildViewHome(lv_obj_t* page, bool pt) {
     else lv_obj_set_parent(v, z);
     lv_obj_set_style_text_font(v, &uiFont20, 0);
     lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_RIGHT, 0);
-    setBox(v, kw - 24 - 190, 9, 190);
+    const int32_t vw = i == 3 ? 214 : 190;   // die Wettertendenz braucht mehr Platz als eine Temperatur
+    setBox(v, kw - 24 - vw, 9, vw);
     climRow_[i] = z;
   }
   if (coInsideRh_) { lv_obj_set_parent(coInsideRh_, climRow_[0]); setBox(coInsideRh_, 96, 14); }
@@ -4014,7 +4016,7 @@ static void mopekaProfilLaden(KnausUi* s, lv_obj_t* fill, lv_obj_t* leer, lv_obj
   mopekaFeldSetzen(fill, "%g", static_cast<float>(kg));
   mopekaFeldSetzen(leer, "%.0f", l);
   mopekaFeldSetzen(voll, "%.0f", v);
-  showToast(gelernt ? "Gemerkte Werte dieser Flasche geladen - mit Speichern \xC3\xBCbernehmen"
+  showToast(gelernt ? "Gemerkte Werte dieser Flasche geladen - mit Speichern \xC3\xBC" "bernehmen"
                     : "Grobe Startwerte geladen - mit LEER/VOLL nachstellen und speichern");
 }
 void KnausUi::onMopCap5(lv_event_t* e) { auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e)); mopekaProfilLaden(s, s->mopFillTA_, s->mopEmptyTA_, s->mopFullTA_, 5); }
@@ -5550,7 +5552,7 @@ void KnausUi::update(const Telemetry& t) {
         case wetter::Tendenz::Gleich:            wt = "bleibt gleich"; break;
         case wetter::Tendenz::Besser:            wt = "wird besser"; wf = GREEN; break;
         case wetter::Tendenz::Schlechter:        wt = "wird schlechter"; wf = AMBER; break;
-        case wetter::Tendenz::SchnellSchlechter: wt = "wird schnell schlechter"; wf = REDC; break;
+        case wetter::Tendenz::SchnellSchlechter: wt = "schnell schlechter"; wf = REDC; break;
         default: wt = std::isfinite(wi.stationHPa) ? "noch unklar" : "kein Luftdruck"; wf = MUTED; break;
       }
       textWennAnders(homeWetter_, wt);
@@ -5854,6 +5856,61 @@ void KnausUi::onHistPeriod(lv_event_t* e) {
 }
 
 // Chart und Kennzahlen verwenden dasselbe Zeitfenster. Luecken bleiben leer.
+namespace {
+constexpr int kAchseY = achse::kSchritte + 1;   // Wertbeschriftungen links
+constexpr int kAchseX = 8;                      // Zeitbeschriftungen unten (7 Tage: 8 Striche)
+
+// Rand um die Zeichenflaeche und die Beschriftungen darin; einmal je Diagramm angelegt.
+void achsenAnlegen(lv_obj_t* chart) {
+  lv_obj_set_style_pad_left(chart, 78, 0);
+  lv_obj_set_style_pad_right(chart, 34, 0);
+  lv_obj_set_style_pad_top(chart, 14, 0);
+  lv_obj_set_style_pad_bottom(chart, 30, 0);
+  if (lv_obj_get_child_count(chart) == kAchseY + kAchseX) return;
+  for (int i = 0; i < kAchseY + kAchseX; ++i) {
+    lv_obj_t* l = mkLabel(chart, "", 0, 0, MUTED, &uiFont14);
+    lv_obj_set_width(l, i < kAchseY ? 70 : 60);
+    lv_obj_set_style_text_align(l, i < kAchseY ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_CENTER, 0);
+  }
+}
+
+void achsenVerbergen(lv_obj_t* chart) {
+  for (uint32_t i = 0; i < lv_obj_get_child_count(chart); ++i)
+    lv_obj_add_flag(lv_obj_get_child(chart, i), LV_OBJ_FLAG_HIDDEN);
+}
+
+// a: Werteachse, teiler: Diagrammeinheiten je Messeinheit, start: Beginn des Zeitfensters
+void achsenZeigen(lv_obj_t* chart, const achse::Achse& a, float teiler, const char* einheit,
+                  long long start, int tage) {
+  lv_obj_update_layout(chart);
+  const int32_t w = lv_obj_get_content_width(chart), h = lv_obj_get_content_height(chart);
+  const bool komma = teiler > 1.0F && a.schritt % static_cast<int32_t>(teiler) != 0;
+  for (int i = 0; i < kAchseY; ++i) {   // i = 0 ist oben
+    lv_obj_t* l = lv_obj_get_child(chart, i);
+    char b[24];
+    snprintf(b, sizeof(b), komma ? "%.1f %s" : "%.0f %s", (double)((a.oben() - i * a.schritt) / teiler), einheit);
+    comma(b);
+    lv_label_set_text(l, b);
+    lv_obj_set_pos(l, -76, i * h / achse::kSchritte - 9);
+    lv_obj_remove_flag(l, LV_OBJ_FLAG_HIDDEN);
+  }
+  const int striche = tage == 7 ? kAchseX : 5;   // 7 Tage: je Tag, sonst alle 6 Stunden
+  for (int i = 0; i < kAchseX; ++i) {
+    lv_obj_t* l = lv_obj_get_child(chart, kAchseY + i);
+    if (i >= striche || start <= 0) { lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN); continue; }
+    const time_t t = static_cast<time_t>(start + static_cast<long long>(tage) * 86400 * i / (striche - 1));
+    struct tm z = {};
+    localtime_r(&t, &z);
+    char b[16] = "";
+    strftime(b, sizeof(b), tage == 7 ? "%d.%m." : "%H:%M", &z);
+    lv_label_set_text(l, b);
+    lv_obj_set_pos(l, i * w / (striche - 1) - 30, h + 8);
+    lv_obj_remove_flag(l, LV_OBJ_FLAG_HIDDEN);
+  }
+  lv_chart_set_div_line_count(chart, kAchseY, striche);
+}
+}  // namespace
+
 void KnausUi::showHistory(int tab) {
   if (tab < 0 || tab > 6 || !histChart_ || !histSeries_ || !histSeries2_) return;
   histActive_ = tab;
@@ -5900,6 +5957,7 @@ void KnausUi::showHistory(int tab) {
   }
   lv_chart_set_series_color(histChart_, histSeries_, lv_color_hex(col));
   lv_chart_set_series_color(histChart_, histSeries2_, lv_color_hex(BLUE));
+  achsenAnlegen(histChart_);
 
   bool hasData = false;
   float mn = INFINITY, mx = -INFINITY;
@@ -5913,6 +5971,7 @@ void KnausUi::showHistory(int tab) {
     if (histEmptyLbl_) lv_label_set_text(histEmptyLbl_, deviceHistoryLoading() ? "Verlauf wird geladen ..."
         : tab == 4 ? "Noch keine Batteriedaten im Protokoll" : tab == 5 ? "Noch keine Luftdruckdaten im Protokoll" : tab == 6 ? "Noch keine CO2-Daten im Protokoll" : "Noch keine Verlaufsdaten im Zeitraum");
     if (histEmptyLbl_) lv_obj_remove_flag(histEmptyLbl_, LV_OBJ_FLAG_HIDDEN);
+    achsenVerbergen(histChart_);
     lv_chart_set_point_count(histChart_, 1);
     lv_chart_set_axis_range(histChart_, LV_CHART_AXIS_PRIMARY_Y, 0, 1);
     lv_chart_set_series_value_by_id(histChart_, histSeries_, 0, LV_CHART_POINT_NONE);
@@ -5922,14 +5981,15 @@ void KnausUi::showHistory(int tab) {
   }
   if (histEmptyLbl_) lv_obj_add_flag(histEmptyLbl_, LV_OBJ_FLAG_HIDDEN);
   const int n = h.count;
-  const float skala = tab == 5 ? 10.0F : 1.0F;   // Druck in 0,1 hPa: eine Stunde bewegt ihn nur um Bruchteile
-  mn *= skala; mx *= skala;
-  int32_t lo = (int32_t)floorf(mn), hi = (int32_t)ceilf(mx);
-  if (hi <= lo) hi = lo + 1;
-  int32_t pad = (hi - lo) / 8; if (pad < 1) pad = 1;
-  lo -= pad; hi += pad;
+  // Temperatur und Druck in Zehnteln: beide bewegen sich oft nur um Bruchteile
+  const float skala = tab == 0 || tab == 5 ? 10.0F : 1.0F;
+  static const char* const einheit[7] = {"\xC2\xB0""C", "L", "W", "W", "%", "hPa", "ppm"};
+  static const int32_t feinst[7] = {5, 1, 5, 5, 1, 10, 50};   // in Diagrammeinheiten
+  const achse::Achse a = achse::berechne(mn * skala, mx * skala, feinst[tab],
+                                         tab == 0 || tab == 5 ? -INFINITY : 0.0F, tab == 4 ? 100.0F : INFINITY);
   lv_chart_set_point_count(histChart_, n);
-  lv_chart_set_axis_range(histChart_, LV_CHART_AXIS_PRIMARY_Y, lo, hi);
+  lv_chart_set_axis_range(histChart_, LV_CHART_AXIS_PRIMARY_Y, a.unten, a.oben());
+  achsenZeigen(histChart_, a, skala, einheit[tab], h.chartStartEpoch, histPeriod_ == 7 ? 7 : 1);
   for (int i = 0; i < n; ++i) {
     lv_chart_set_series_value_by_id(histChart_, histSeries_, i, isfinite(src[i]) ? (int32_t)lroundf(src[i] * skala) : LV_CHART_POINT_NONE);
     lv_chart_set_series_value_by_id(histChart_, histSeries2_, i, secondary && isfinite(secondary[i]) ? (int32_t)lroundf(secondary[i] * skala) : LV_CHART_POINT_NONE);

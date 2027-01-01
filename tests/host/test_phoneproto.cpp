@@ -102,6 +102,14 @@ int main() {
     PRUEFE(keyFromHex("00112233445566778899AABBCCDDEEFF", back) && !memcmp(back, key, 16));
     PRUEFE(!keyFromHex("0011", back) && !keyFromHex("zz112233445566778899aabbccddeeff", back) && !keyFromHex(nullptr, back)); }
 
+  { WarnStand w;                                          // Warnmeldung
+    PRUEFE(!w.setze(0x11223344u, 7, 0, 100));             // Ausgangsstand meldet nichts
+    PRUEFE(!w.setze(0x11223344u, 7, 0, 999));             // ohne Aenderung nichts
+    PRUEFE(w.setze(0x11223344u, 8, 3, 999) && w.zaehler == 101);
+    uint8_t p[kWarnBytes]; w.paket(p);
+    PRUEFE(hex(p, sizeof(p)) == "443322116500000003");
+    PRUEFE(w.setze(0x55u, 8, 3, 0) && w.zaehler == 102); }   // neue Listenkennung zaehlt auch
+
   if (fehler) { std::printf("%d Fehler\n", fehler); return 1; }
   std::printf("test_phoneproto: alle Pruefungen bestanden\n");
   return 0;

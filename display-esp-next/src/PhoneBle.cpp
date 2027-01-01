@@ -24,6 +24,7 @@ constexpr const char* kSvcUuid  = "5ca7ab20-0001-4b00-8b00-000000000001";
 constexpr const char* kReqUuid  = "5ca7ab20-0002-4b00-8b00-000000000001";   // App -> Display (Schreiben)
 constexpr const char* kRespUuid = "5ca7ab20-0003-4b00-8b00-000000000001";   // Display -> App (Benachrichtigung)
 constexpr const char* kInfoUuid = "5ca7ab20-0004-4b00-8b00-000000000001";   // Lesen: Kennung des Displays
+constexpr const char* kWarnUuid = "5ca7ab20-0005-4b00-8b00-000000000001";   // Warnmeldung (Lesen, Notify)
 constexpr int kMaxConn = 2;
 constexpr uint32_t kLoopbackMs = 4000;
 
@@ -35,11 +36,20 @@ struct Conn {
   bool hasKey = false;
   uint8_t key[kKeyBytes] = {};
   uint8_t fails = 0;
+  bool warnAbo = false;    // Warnmeldung abonniert
+  bool warnOffen = false;  // Meldung steht noch aus
 };
 
 Conn g_conn[kMaxConn];
 NimBLECharacteristic* g_resp = nullptr;
 NimBLECharacteristic* g_info = nullptr;
+NimBLECharacteristic* g_warn = nullptr;
+WarnStand g_warnStand;
+
+Conn* freierPlatz() {
+  for (auto& c : g_conn) if (c.handle == 0xFFFF) return &c;
+  return nullptr;
+}
 
 PairingGate g_gate;
 PhoneKeys g_keys;
@@ -242,13 +252,14 @@ void handleRequest(Conn& c, uint8_t id, const uint8_t* msg, size_t len) {
 
 // ---- GATT-Rueckrufe (laufen im Bluetooth-Task) --------------------------------------------
 class ServerCb : public NimBLEServerCallbacks {
-  void onConnect(NimBLEServer*, NimBLEConnInfo& info) override {
-    Conn* frei = nullptr;
-    for (auto& c : g_conn) if (c.handle == 0xFFFF) { frei = &c; break; }
-    if (!frei) return;   // beide Plaetze belegt: die Verbindung bleibt, wird aber nicht bedient
+  void onConnect(NimBLEServer* srv, NimBLEConnInfo& info) override {
+    Conn* frei = freierPlatz();
+    if (!frei) { srv->disconnect(info.getConnHandle()); return; }   // beide Plaetze belegt
     *frei = Conn();
     frei->handle = info.getConnHandle();
     frei->mtu = info.getMTU();
+    // Beim Verbinden endet die Sichtbarkeit: fuer das zweite Handy neu starten.
+    if (freierPlatz()) NimBLEDevice::startAdvertising();
   }
   void onDisconnect(NimBLEServer*, NimBLEConnInfo& info, int) override {
     if (Conn* c = findConn(info.getConnHandle())) { c->handle = 0xFFFF; c->authed = false; c->in.reset(); }
@@ -281,8 +292,21 @@ class ReqCb : public NimBLECharacteristicCallbacks {
   }
 };
 
+class WarnCb : public NimBLECharacteristicCallbacks {
+  void onSubscribe(NimBLECharacteristic*, NimBLEConnInfo& info, uint16_t wert) override {
+    if (Conn* c = findConn(info.getConnHandle())) c->warnAbo = (wert & 1) != 0;
+  }
+  void onRead(NimBLECharacteristic* chr, NimBLEConnInfo& info) override {
+    Conn* c = findConn(info.getConnHandle());
+    uint8_t paket[kWarnBytes];
+    g_warnStand.paket(paket);
+    chr->setValue(paket, c && c->authed ? sizeof(paket) : 0);   // ohne Anmeldung nichts
+  }
+};
+
 ServerCb g_serverCb;
 ReqCb g_reqCb;
+WarnCb g_warnCb;
 
 }  // namespace
 
@@ -305,6 +329,9 @@ void begin() {
   g_resp = svc->createCharacteristic(kRespUuid, NIMBLE_PROPERTY::NOTIFY | NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC, 260);
   g_info = svc->createCharacteristic(kInfoUuid, NIMBLE_PROPERTY::READ, 96);
   infoUpdate();
+  // Zuletzt angelegt, damit die Kennungen der bisherigen Merkmale gleich bleiben.
+  g_warn = svc->createCharacteristic(kWarnUuid, NIMBLE_PROPERTY::NOTIFY | NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC, kWarnBytes);
+  g_warn->setCallbacks(&g_warnCb);
   srv->start();
 
   NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
@@ -320,6 +347,19 @@ void pump() {
   Conn* c = findConn(g_pending.handle);
   if (c) handleRequest(*c, g_pending.id, g_pending.data, g_pending.len);
   g_pending.used = false;
+}
+
+void warnStand(uint32_t listId, uint32_t signatur, uint8_t hoechsteStufe) {
+  static const uint32_t startWert = esp_random();
+  const bool neu = g_warnStand.setze(listId, signatur, hoechsteStufe, startWert);
+  if (!g_warn) return;
+  for (auto& c : g_conn) {
+    if (neu) c.warnOffen = true;
+    if (!c.warnOffen || c.handle == 0xFFFF || !c.authed || !c.warnAbo) continue;
+    uint8_t paket[kWarnBytes];
+    g_warnStand.paket(paket);
+    if (g_warn->notify(paket, sizeof(paket), c.handle)) c.warnOffen = false;   // sonst naechste Runde
+  }
 }
 
 bool isInternal(WebServer& srv) {

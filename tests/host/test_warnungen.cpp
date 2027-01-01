@@ -177,7 +177,28 @@ static void uebrigeRegeln() {
   PRUEFE(!batterieReserve(NAN, -2, 20, Stufe::Keine).daten);
 }
 
+static void fingerabdruck() {
+  Liste l;
+  const uint32_t leer = signatur(l);
+  Eingang e = an(Stufe::Warnung);
+  l.takt(Id::Frost, e, 1000, 0); l.takt(Id::Frost, e, 2000, 0);
+  const uint32_t offen = signatur(l);
+  PRUEFE(offen != leer);
+  l.takt(Id::Frost, e, 3000, 0);
+  PRUEFE(signatur(l) == offen);                 // gleiche Lage, gleicher Wert
+  l.quittiere(Id::Frost);
+  const uint32_t quittiert = signatur(l);
+  PRUEFE(quittiert != offen);
+  e.stufe = Stufe::Alarm;
+  l.takt(Id::Frost, e, 4000, 0); l.takt(Id::Frost, e, 5000, 0);
+  PRUEFE(signatur(l) != quittiert);             // hoehere Stufe
+  Eingang weg = an(Stufe::Keine);
+  l.takt(Id::Frost, weg, 6000, 0); l.takt(Id::Frost, weg, 999000, 0);
+  PRUEFE(signatur(l) == leer);                  // beendet
+}
+
 int main() {
+  fingerabdruck();
   lebenslauf();
   ueberlaufUndReihenfolge();
   neustart();

@@ -1,5 +1,5 @@
 // ERZEUGT von tools/make_i18n.py - nicht von Hand aendern.
-// 1072 Eintraege, sortiert nach den Bytes des deutschen Schluessels.
+// 1073 Eintraege, sortiert nach den Bytes des deutschen Schluessels.
   {"\nSensor-Box %.1f \302\260C   Display %.1f \302\260C", "\nSensor box %.1f \302\260C   Display %.1f \302\260C", "\nSensorbox %.1f \302\260C   Display %.1f \302\260C"},
   {"   gemessene Abstand wird \303\274bernommen.", "   current distance is taken over.", "   gemeten afstand wordt overgenomen."},
   {" (Simulation)", " (simulation)", " (simulatie)"},
@@ -1050,6 +1050,7 @@
   {"quittiert", "acknowledged", "bevestigd"},
   {"rechtes", "right", "rechter"},
   {"rechts", "right", "rechts"},
+  {"schnell schlechter", "worse, fast", "snel slechter"},
   {"schwach", "weak", "zwak"},
   {"sehr gut", "very good", "zeer goed"},
   {"seit %02d:%02d", "since %02d:%02d", "sinds %02d:%02d"},

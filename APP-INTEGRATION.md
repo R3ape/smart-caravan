@@ -222,6 +222,8 @@ Die Texte kommen fertig aus `title`, `action`, `detail`. Die Tabelle dient nur z
 
 ## 7. Meldungen am Handy
 
+Ab Cockpit 2.3.3 meldet das Display Änderungen über Bluetooth selbst (Merkmal `…-0005-…`, siehe `docs/HANDY-PROTOKOLL.md`); dann entfällt das regelmäßige Abfragen.
+
 Ablauf: `/api/warnings` abfragen → neue `(list_id,id,seq)` mit `acknowledged:false` suchen → lokale Mitteilung mit `title` als Titel und `action` (plus `detail`) als Text → Paar speichern. Quittieren in App oder Mitteilung: `POST /api/warnings/ack`, bei 404 einfach neu laden. Meldungen, die verschwunden oder quittiert sind, aus der Mitteilungszentrale entfernen.
 
 **Unbekannte IDs trotzdem anzeigen**, mit den gelieferten Texten und der Stufe aus `level`.
