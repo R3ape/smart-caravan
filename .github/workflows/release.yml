@@ -130,14 +130,13 @@ jobs:
               *)   echo "**Neu aufspielen:** Öffne den [Web-Flasher](https://r3ape.github.io/smart-caravan/) in Chrome oder Edge und flashe Sensor und Display per USB." ;;
             esac
             echo
-            echo "**Per Funkupdate:** Lade das passende Paket herunter und spiele es im Cockpit über „Funkupdate“ ein:"
+            echo "**Per Funkupdate:** Lade \`CaravanUpdate-$DV.scu\` herunter und spiele die Datei im Cockpit über „Funkupdate“ ein. Sie aktualisiert erst den Sensor und dann das Display."
             echo
-            echo "- \`CaravanSensor-$SV.scu\`"
-            echo "- \`CaravanDisplay-Cockpit-$DV.scu\`"
+            echo "**Cockpit älter als 2.1.0?** Das Sammelpaket versteht es noch nicht. Spiele einmal [CaravanCockpit-2.2.5.scu](https://github.com/$GITHUB_REPOSITORY/releases/download/v2.2.5/CaravanCockpit-2.2.5.scu) ein und danach das Sammelpaket."
             echo
             echo "## Dateien"
             echo
-            echo "- \`*.scu\`: signierte Update-Pakete für das Funkupdate"
+            echo "- \`CaravanUpdate-$DV.scu\`: signiertes Sammelpaket für Sensor und Display"
             echo "- \`*-firmware.bin\`: rohe Firmware, nur für Nachbauten mit eigenem Schlüssel"
             echo "- \`SHA256SUMS\`: Prüfsummen der Firmware-Dateien"
             echo
