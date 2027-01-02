@@ -31,9 +31,9 @@ Temperatur und die Neigung beim Aufstellen. Ohne Cloud, ohne Internet, ohne Kont
   Für „innen“ lässt sich ein zweiter Klimasensor direkt am Display anschließen.
 - **Nivellieren:** Das Display zeigt, wie schief der Wohnwagen steht und wie viele Millimeter du an welcher Seite
   auffahren musst.
-- **Ladesteuerung** (optional, Vorabversion 2.7.0): schaltet das Ladegerät über einen eigenen Shelly-Plug nach dem
+- **Ladesteuerung** (optional, Vorabversion 2.7.2): schaltet das Ladegerät über einen eigenen Shelly-Plug nach dem
   Ladestand, mit Profilen, Abfahrtsplanung, Notladung und Kältesperre. [Mehr dazu](docs/HANDBUCH.md#ladesteuerung)
-- **Klima-Automatik** (optional, Vorabversion 2.7.0): hält die Wunschtemperatur, indem das Display die Klimaanlage per
+- **Klima-Automatik** (optional, Vorabversion 2.7.2): hält die Wunschtemperatur, indem das Display die Klimaanlage per
   Infrarot bedient. Noch nicht an einer echten Anlage erprobt. [Mehr dazu](docs/HANDBUCH.md#klima-automatik)
 - **Warnungen:** zum Beispiel bei Kondensation (Tauwasser), niedrigem Gasstand oder schwacher Sensorbatterie.
 - **Verlauf:** Die Werte werden auf einer microSD-Karte gespeichert, so siehst du den Tagesverlauf.
@@ -97,7 +97,7 @@ Das meiste läuft am echten Gerät. Einiges ist noch nicht ausprobiert oder hat 
 | Batterie (JBD) mit Anmeldung | **Am Gerät erprobt** an einem BMS mit neuer Firmware (DGJBD 4.4): Das Display meldet sich wie die JBD-App an, Werkspasswort 123123; ein eigenes Passwort trägt man im BMS-Dialog ein |
 | Victron-Solarregler über Bluetooth | **Am Gerät erprobt** (Leistung, Strom und Batteriespannung). Die Panelspannung sendet der Regler per Bluetooth nicht, sie kommt nur über das Kabel |
 | Victron-Solarregler über Kabel (VE.Direct) | **Noch nicht getestet** |
-| Ladesteuerung (2.7.0): Shellys finden und zuordnen, Schalttest, Schalten nach Ladestand | **Am Gerät erprobt** |
+| Ladesteuerung (2.7.2): Shellys finden und zuordnen, Schalttest, Schalten nach Ladestand | **Am Gerät erprobt** |
 | Ladesteuerung: Notladung, Vollladung, Kältesperre, Abfahrt, Lade-Warnungen | **Noch nicht im Betrieb erlebt** (am Rechner geprüft) |
 | Klima-Automatik, CO2-Sensor | **Noch nicht getestet** |
 | Türkontakt | **Nur vorbereitet**, ohne Funktion |
@@ -136,7 +136,7 @@ durch alles Weitere:
 
 ### 4. Neue Versionen
 
-Der Web-Flasher installiert die letzte fertige Version. Vorabversionen wie 2.7.0 spielst du per Funkupdate mit dem
+Der Web-Flasher installiert die letzte fertige Version. Vorabversionen wie 2.7.2 spielst du per Funkupdate mit dem
 Sammelpaket `CaravanUpdate-….scu` aus den Releases ein.
 
 Neue Versionen stehen auf der Seite der [Releases](https://github.com/R3ape/smart-caravan/releases). Am

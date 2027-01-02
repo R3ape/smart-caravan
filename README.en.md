@@ -31,9 +31,9 @@ when you set it up. No cloud, no internet, no account.
   A second climate sensor can be connected directly to the display for "inside".
 - **Levelling:** the display shows how much the caravan is tilted and by how many millimetres you have to raise
   which side.
-- **Charge control** (optional, pre-release 2.7.0): switches the charger through its own Shelly plug according to the
+- **Charge control** (optional, pre-release 2.7.2): switches the charger through its own Shelly plug according to the
   state of charge, with profiles, departure planning, emergency charge and cold block. [More](docs/HANDBUCH.en.md#charge-control)
-- **Climate automation** (optional, pre-release 2.7.0): keeps your wanted temperature by operating the air conditioner
+- **Climate automation** (optional, pre-release 2.7.2): keeps your wanted temperature by operating the air conditioner
   over infrared. Not yet tried on a real unit. [More](docs/HANDBUCH.en.md#climate-automation)
 - **Warnings:** for example for condensation (dew), low gas level or a weak sensor battery.
 - **History:** the values are saved on a microSD card, so you can see the course of the day.
@@ -97,7 +97,7 @@ Most of it runs on the real device. Some parts have not been tried yet or have k
 | Battery (JBD) with login | **Tried on the device** with a BMS with new firmware (DGJBD 4.4): the display logs in like the JBD app, factory password 123123; a password of your own is entered in the BMS dialog |
 | Victron solar charger over Bluetooth | **Tried on the device** (power, current and battery voltage). The charger does not send the panel voltage over Bluetooth, it only comes over the cable |
 | Victron solar charger over cable (VE.Direct) | **Not tested yet** |
-| Charge control (2.7.0): finding and assigning the Shellys, switch test, switching by state of charge | **Tried on the device** |
+| Charge control (2.7.2): finding and assigning the Shellys, switch test, switching by state of charge | **Tried on the device** |
 | Charge control: emergency charge, full charge, cold block, departure, charging warnings | **Not yet seen in use** (checked on a computer) |
 | Climate automation, CO2 sensor | **Not tested yet** |
 | Door contact | **Prepared only**, no function |
@@ -135,7 +135,7 @@ Power both devices. The display shows the boot image and then the **setup wizard
 
 ### 4. New versions
 
-The web flasher installs the latest finished version. Install pre-releases such as 2.7.0 by wireless update with the
+The web flasher installs the latest finished version. Install pre-releases such as 2.7.2 by wireless update with the
 combined package `CaravanUpdate-….scu` from the releases.
 
 New versions are on the [releases](https://github.com/R3ape/smart-caravan/releases) page. The easiest way is to install
