@@ -1,2 +1,2 @@
 NSBluetoothAlwaysUsageDescription = "Maakt verbinding met het caravandisplay.";
-NSLocalNetworkUsageDescription = "Toont de webinterface van het caravandisplay op het lokale wifinetwerk.";
+NSLocalNetworkUsageDescription = "Leest waarden van het caravandisplay op het lokale wifinetwerk en wijzigt daar instellingen.";

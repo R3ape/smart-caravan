@@ -1,2 +1,2 @@
 NSBluetoothAlwaysUsageDescription = "Connects to the caravan display.";
-NSLocalNetworkUsageDescription = "Shows the web interface of the caravan display on the local Wi-Fi.";
+NSLocalNetworkUsageDescription = "Reads values from the caravan display on the local Wi-Fi and changes its settings.";
