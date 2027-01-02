@@ -197,7 +197,32 @@ static void fingerabdruck() {
   PRUEFE(signatur(l) == leer);                  // beendet
 }
 
+static void ladeRegeln() {
+  // Laedt nicht: nach einer Minute; ohne Plug bleibt es stehen, ohne Landstrom verfaellt es.
+  Liste l;
+  l.takt(Id::LadegeraetLaedtNicht, ladenLaedtNicht(true, true, true, false), 0, 0);
+  l.takt(Id::LadegeraetLaedtNicht, ladenLaedtNicht(true, true, true, false), 60000, 0);
+  PRUEFE(l.zustand(Id::LadegeraetLaedtNicht).stufe == Stufe::Warnung);
+  l.takt(Id::LadegeraetLaedtNicht, ladenLaedtNicht(true, false, false, false), 900000, 0);
+  PRUEFE(l.zustand(Id::LadegeraetLaedtNicht).aktiv());
+  l.takt(Id::LadegeraetLaedtNicht, ladenLaedtNicht(true, false, false, true), 901000, 0);
+  l.takt(Id::LadegeraetLaedtNicht, ladenLaedtNicht(true, false, false, true), 1201000, 0);
+  PRUEFE(!l.zustand(Id::LadegeraetLaedtNicht).aktiv());
+  // Plug offline: erst nach fuenf Minuten, nie ohne Landstrom, nie bei Profil "Aus".
+  Liste p;
+  p.takt(Id::LadeplugOffline, ladeplugOffline(true, false, false), 0, 0);
+  p.takt(Id::LadeplugOffline, ladeplugOffline(true, false, false), 299000, 0);
+  PRUEFE(!p.zustand(Id::LadeplugOffline).aktiv());
+  p.takt(Id::LadeplugOffline, ladeplugOffline(true, false, false), 300000, 0);
+  PRUEFE(p.zustand(Id::LadeplugOffline).stufe == Stufe::Hinweis);
+  PRUEFE(ladeplugOffline(true, false, true).stufe == Stufe::Keine);
+  PRUEFE(!ladeplugOffline(false, false, false).vorhanden);
+  PRUEFE(idAus("ladegeraet_laedt_nicht") == Id::LadegeraetLaedtNicht);
+  for (uint8_t i = 0; i < kAnzahl; ++i) PRUEFE(strlen(idText(static_cast<Id>(i))) < 28);   // passt in den Speicher
+}
+
 int main() {
+  ladeRegeln();
   fingerabdruck();
   lebenslauf();
   ueberlaufUndReihenfolge();

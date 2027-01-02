@@ -136,4 +136,24 @@ inline Eingang batterieReserve(float socProzent, float stromA, float reserveProz
   return e;
 }
 
+// ---- Ladesteuerung -----------------------------------------------------------
+// "Laedt nicht" meldet erst die Ladesteuerung selbst (nach 5 Minuten). Ist der Plug nicht
+// erreichbar, bleibt eine Meldung stehen - ausser es gibt gerade keinen Landstrom.
+inline warn::Eingang ladenLaedtNicht(bool eingerichtet, bool plugOnline, bool laedtNicht, bool ohneStrom) {
+  warn::Eingang e = eingang(kMin, kMin, kMin, 5 * kMin);
+  e.vorhanden = eingerichtet;
+  e.daten = plugOnline || ohneStrom;
+  if (plugOnline && laedtNicht) e.stufe = warn::Stufe::Warnung;
+  return e;
+}
+
+// Plug seit 5 Minuten weg, obwohl die Automatik ihn braucht. Ohne Landstrom ist das normal.
+inline warn::Eingang ladeplugOffline(bool automatikAktiv, bool plugOnline, bool ohneStrom) {
+  warn::Eingang e = eingang(5 * kMin, 5 * kMin, 5 * kMin, 30 * kSek);
+  e.vorhanden = automatikAktiv;
+  e.daten = true;
+  if (!plugOnline && !ohneStrom) e.stufe = warn::Stufe::Hinweis;
+  return e;
+}
+
 }  // namespace warnregel

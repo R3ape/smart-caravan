@@ -20,6 +20,7 @@ struct Einstellungen {
   float frostWarnungC = 3.0F;                    // massgebliche Temperatur
   float frostAlarmC = 1.0F;
   int absicherungA = warnregel::kAbsicherungStandard;
+  bool autark = false;                           // "Autarkes Stehen": Shelly offline ist keine Meldung
 };
 constexpr float kFrostMinC = -10.0F, kFrostMaxC = 10.0F;
 

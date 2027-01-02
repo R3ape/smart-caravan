@@ -49,9 +49,11 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 #include "Wetter.h"
 #include "Sonnenstand.h"
 #include "Verbrauch.h"
+#include "LadeSteuerung.h"
 #include "Warnzentrale.h"
 #include "ChecklisteSpeicher.h"
 #include "IrSteuerung.h"
+#include "KlimaSteuerung.h"
 #include "Testmodus.h"
 #include <new>
 #include "VanArt.h"
@@ -682,7 +684,7 @@ bool pollShelly() {
   bool ok = false, ampKnown = false; float w = 0, kwh = 0, volt = 0, amp = 0, freq = 0;
   uint8_t gen = 0;                 // 2 = Gen2/Plus/Pro, 1 = Gen1
   double rohZaehler = 0;           // Rohwert des Geraetezaehlers, VOR der Umrechnung
-  HTTPClient http; http.setConnectTimeout(500); http.setTimeout(900);
+  HTTPClient http; http.setConnectTimeout(900); http.setTimeout(1500);
   // Gen2/Plus/Pro: /rpc/Switch.GetStatus?id=0 -> apower/voltage/freq/aenergy.total
   // aenergy.total ist bei Gen2 in Wattstunden dokumentiert -> /1000 = kWh.
   if (http.begin(String("http://") + host + "/rpc/Switch.GetStatus?id=0")) {
@@ -909,7 +911,7 @@ static void tripVerbrauchTick() {
 }
 
 void sensorTask(void*) {
-  uint32_t lastCalibration = 0, lastShelly = 0, shellyInterval = 5000, lastShellyDetect = 0;
+  uint32_t lastCalibration = 0, lastShelly = 0, shellyInterval = 5000;
   uint32_t letzteAbbrueche = 0;
   bool lastConnected = false;
   for (;;) {
@@ -1005,18 +1007,16 @@ void sensorTask(void*) {
     if (g_shellyScanReq) {
       g_shellyScanReq = false;
       g_shellyScanBusy = true;
-      const String gefunden = deviceDetectShelly();
+      const String gefunden = deviceDetectShelly(true);
       portENTER_CRITICAL(&g_shellyMux);
       strncpy(g_shellyScanResult, gefunden.c_str(), sizeof(g_shellyScanResult) - 1);
       g_shellyScanResult[sizeof(g_shellyScanResult) - 1] = '\0';
       portEXIT_CRITICAL(&g_shellyMux);
       g_shellyScanBusy = false;
-      lastShellyDetect = millis();
-    } else if (deviceShellyHost().isEmpty() && WiFi.softAPgetStationNum() > 0 &&
-               (lastShellyDetect == 0 || millis() - lastShellyDetect > 60000)) {
-      lastShellyDetect = millis();
-      deviceDetectShelly();
     }
+    // Kein Shelly wird mehr von selbst eingetragen: die Rolle (Landstrom oder Ladegeraet) waehlt
+    // der Nutzer, sonst landet der Plug am Ladegeraet als Stromzaehler.
+    ladest::tick(snapshotTelemetry());   // Ladegeraet-Plug (eigener Shelly)
     if (millis() - lastShelly > shellyInterval) {
       const bool ok = pollShelly();
       // Backoff: bei Erfolg 4 s (die Lastwarnung braucht hoechstens 5 s alte Werte), sonst verdoppeln bis max. 60 s (offline Shelly
@@ -1026,6 +1026,27 @@ void sensorTask(void*) {
     }
     vTaskDelay(pdMS_TO_TICKS(500));
   }
+}
+
+// Stand der Klima-Automatik fuer die App (GET/PUT /api/climate).
+String klimaJson() {
+  const klimast::Status z = klimast::status();
+  const klima::Einstellung& e = klimast::einstellung();
+  StaticJsonDocument<512> doc;
+  doc["used"] = ir::genutzt();
+  doc["sending"] = ir::modus() == ir::Modus::Senden;
+  doc["learned"] = klimast::angelernt();
+  doc["on"] = z.an;
+  doc["state"] = static_cast<int>(z.lage);
+  doc["last_command"] = static_cast<int>(z.gesendet);
+  if (std::isfinite(z.innen)) doc["inside"] = z.innen; else doc["inside"] = nullptr;
+  if (std::isfinite(z.aussen)) doc["outside"] = z.aussen; else doc["outside"] = nullptr;
+  doc["night"] = z.nacht;
+  doc["target"] = e.wunsch; doc["heating"] = e.heizen;
+  doc["night_from"] = e.nachtVon; doc["night_to"] = e.nachtBis;
+  doc["night_level"] = e.nachtStufe; doc["day_level"] = e.tagStufe;
+  doc["recommended"] = klima::empfehlung(z.aussen, e.wunsch);
+  String out; serializeJson(doc, out); return out;
 }
 
 String combinedTelemetryJson() {
@@ -1094,7 +1115,7 @@ String combinedTelemetryJson() {
     r["seq"] = t.co2Seq;
   }
   doc["gas"]["known"] = t.gasKnown;
-  doc["api_level"] = 2;   // 2 = Warnungen, Checkliste, CO2, Landstrom-Last
+  doc["api_level"] = 3;   // 2 = Warnungen, Checkliste, CO2, Landstrom-Last; 3 = Ladesteuerung, Klima
   if (testmodus::stand().aktiv(millis())) doc["test_mode"] = true;
   doc["gas"]["percent"] = t.gasPercent;
   doc["gas"]["kg_known"] = t.gasKgKnown; doc["gas"]["kg"] = t.gasKg;
@@ -1729,8 +1750,9 @@ void deviceFactoryReset() {
   displayPrefs.clear();
   displayPrefs.end();
   warnz::loeschen();
+  ladest::loeschen();
   checkliste::loeschen();
-  ir::loeschen();
+  ir::loeschen(); klimast::loeschen();
   NimBLEDevice::deleteAllBonds();
   Serial.println("Werkseinstellungen hergestellt - Neustart");
   Serial.flush();
@@ -1913,6 +1935,7 @@ bool deviceSetShellyHost(const char* host) {
   String h = host ? host : "";
   h.trim();
   if (h.length() > 40) return false;  // grobe Plausibilitaet (IP/Hostname)
+  if (h.length() && ladest::istLadePlug(h.c_str())) return false;  // der Plug am Ladegeraet ist kein Landstromzaehler
   displayPrefs.putString("shellyHost", h);
   // shoreConfigured sofort spiegeln, damit der Status ohne Wartezeit stimmt.
   Telemetry n = snapshotTelemetry(); n.shoreConfigured = h.length() > 0; if (!n.shoreConfigured) n.shoreOnline = false; publishTelemetry(n);
@@ -1920,17 +1943,21 @@ bool deviceSetShellyHost(const char* host) {
 }
 
 // Laeuft NUR im sensorTask (ueber serviceShellyScan). Blockiert dort bewusst.
-String deviceDetectShelly() {
+String deviceDetectShelly(bool auchFeste) {
   const IPAddress ap = WiFi.softAPIP();
   const String base = String(ap[0]) + "." + ap[1] + "." + ap[2] + ".";
-  for (int i = 2; i <= 12; ++i) {
+  // Von Hand angestossen auch .200 bis .210 (feste Adressen); die Suche nebenbei bleibt kurz.
+  const int ende = auchFeste ? 210 : 12;
+  for (int i = 2; i <= ende; i = (i == 12 ? 200 : i + 1)) {
     const String ip = base + i;
+    if (ladest::istLadePlug(ip.c_str())) continue;
     HTTPClient http; http.setConnectTimeout(250); http.setTimeout(400);
     if (http.begin(String("http://") + ip + "/shelly")) {
       const int code = http.GET();
       if (code == 200) {
         const String b = http.getString();
         http.end();
+        if (ladest::istLadePlug(b.c_str())) continue;
         if (b.indexOf("mac") >= 0 || b.indexOf("\"gen\"") >= 0 || b.indexOf("model") >= 0 || b.indexOf("type") >= 0) {
           deviceSetShellyHost(ip.c_str());
           sysLog(LogLevel::Info, "SHELLY", "Automatisch gefunden: %s", ip.c_str());
@@ -2251,6 +2278,7 @@ String warnSettingsJson() {
   doc["frost_warn_c"] = e.frostWarnungC;
   doc["frost_alarm_c"] = e.frostAlarmC;
   doc["shore_fuse_a"] = e.absicherungA;
+  doc["off_grid"] = e.autark;
   String out; serializeJson(doc, out); return out;
 }
 
@@ -2688,7 +2716,7 @@ void beginWeb() {
     const Telemetry t = anzeigeTelemetry();
     const SystemStatusReport r = computeSystemStatus(t, deviceModulesMask(), millis());
     StaticJsonDocument<1280> doc;
-    doc["api_level"] = 2;
+    doc["api_level"] = 3;
     doc["overall"] = severityName(r.overall);
     doc["link"] = linkStateName(r.link);
     doc["sensor_age_ms"] = (r.sensorAgeMs == UINT32_MAX) ? -1 : (long)r.sensorAgeMs;
@@ -2704,6 +2732,65 @@ void beginWeb() {
       o["enabled"] = moduleEnabled(deviceModulesMask(), r.modules[i].id);
     }
     String out; serializeJson(doc, out); server.send(200, "application/json", out); });
+  // Ladesteuerung (Plug am Ladegeraet), geschuetzt wie die uebrige Konfiguration.
+  server.on("/api/charge", HTTP_GET, [] { server.send(200, "application/json", ladest::json()); });
+  server.on("/api/charge", HTTP_PUT, [] {
+    StaticJsonDocument<256> doc;
+    if (deserializeJson(doc, server.arg("plain"))) { server.send(400, "application/json", "{\"error\":\"bad json\"}"); return; }
+    if (doc.containsKey("min") || doc.containsKey("max")) { const ladest::Status z = ladest::status(); ladest::setzeEigenes(doc["min"] | z.eigenMin, doc["max"] | z.eigenMax); }
+    if (doc.containsKey("full_auto")) ladest::setzeVollAuto(doc["full_auto"]);
+    if (doc.containsKey("full_now")) ladest::setzeVollJetzt(doc["full_now"]);
+    if (doc.containsKey("departure") || doc.containsKey("departure_target")) {
+      const ladest::Status z = ladest::status();
+      const uint32_t ab = doc["departure"] | z.abfahrt;
+      const time_t uhr = time(nullptr);
+      if (ab && doc.containsKey("departure")) {
+        if (uhr < 1700000000) { server.send(409, "application/json", "{\"error\":\"clock not set\"}"); return; }
+        if (ab <= static_cast<uint32_t>(uhr) || ab > static_cast<uint32_t>(uhr) + 366UL * 86400UL) { server.send(422, "application/json", "{\"error\":\"departure out of range\"}"); return; }
+      }
+      ladest::setzeAbfahrt(ab, doc["departure_target"] | z.abfahrtZiel);
+    }
+    if (doc.containsKey("profile") && !ladest::setzeProfil(doc["profile"] | -1)) { server.send(422, "application/json", "{\"error\":\"run the switch test first\"}"); return; }
+    server.send(200, "application/json", ladest::json());
+  });
+  server.on("/api/charge/action", HTTP_POST, [] {
+    StaticJsonDocument<128> doc;
+    if (deserializeJson(doc, server.arg("plain"))) { server.send(400, "application/json", "{\"error\":\"bad json\"}"); return; }
+    const String was = doc["action"] | "";
+    bool ok = true;
+    if (was == "search") ladest::sucheAnfordern();
+    else if (was == "assign") ok = ladest::zuweisen(doc["host"] | "", doc["from_shore"] | false);
+    else if (was == "test") ok = ladest::testStarten();
+    else if (was == "confirm") ok = ladest::bestaetigen();
+    else if (was == "remove") ladest::entfernen();
+    else if (was == "shore") ok = ladest::setzeLandstrom(doc["host"] | "");
+    else ok = false;
+    server.send(ok ? 200 : 422, "application/json", ok ? ladest::json() : String("{\"error\":\"not possible\"}"));
+  });
+  server.on("/api/climate", HTTP_GET, [] { server.send(200, "application/json", klimaJson()); });
+  server.on("/api/climate", HTTP_PUT, [] {
+    StaticJsonDocument<256> doc;
+    if (deserializeJson(doc, server.arg("plain"))) { server.send(400, "application/json", "{\"error\":\"bad json\"}"); return; }
+    klima::Einstellung e = klimast::einstellung();
+    auto zahl = [&doc](const char* k, uint8_t& ziel, int min, int max) {
+      if (!doc.containsKey(k)) return true;
+      const int v = doc[k] | -1;
+      if (v < min || v > max) return false;
+      ziel = static_cast<uint8_t>(v);
+      return true;
+    };
+    if (!zahl("target", e.wunsch, klima::kWunschMin, klima::kWunschMax) || !zahl("night_from", e.nachtVon, 0, 23) ||
+        !zahl("night_to", e.nachtBis, 0, 23) || !zahl("night_level", e.nachtStufe, 1, 4) || !zahl("day_level", e.tagStufe, 1, 4)) {
+      server.send(422, "application/json", "{\"error\":\"value out of range\"}"); return;
+    }
+    if (doc.containsKey("heating")) e.heizen = doc["heating"];
+    const bool aendern = doc.containsKey("target") || doc.containsKey("night_from") || doc.containsKey("night_to") ||
+                         doc.containsKey("night_level") || doc.containsKey("day_level") || doc.containsKey("heating");
+    if (doc.containsKey("on") && doc["on"].as<bool>() && !ir::genutzt()) { server.send(409, "application/json", "{\"error\":\"climate control not in use\"}"); return; }
+    if (aendern) klimast::setze(e);
+    if (doc.containsKey("on")) klimast::schalte(doc["on"]);
+    server.send(200, "application/json", klimaJson());
+  });
   server.on("/api/warnings", HTTP_GET, [] { server.send(200, "application/json", warnz::json(anzeigeTelemetry())); });
   server.on("/api/warnings/ack", HTTP_POST, [] {
     StaticJsonDocument<128> doc;
@@ -2721,6 +2808,7 @@ void beginWeb() {
     e.frostWarnungC = doc["frost_warn_c"] | e.frostWarnungC;
     e.frostAlarmC = doc["frost_alarm_c"] | e.frostAlarmC;
     e.absicherungA = doc["shore_fuse_a"] | e.absicherungA;
+    e.autark = doc["off_grid"] | e.autark;
     if (!warnz::setzeEinstellungen(e)) { server.send(422, "application/json", "{\"error\":\"value out of range\"}"); return; }
     server.send(200, "application/json", warnSettingsJson());
   });
@@ -3800,8 +3888,9 @@ void setup() {
   // Deutschland inkl. Sommerzeit. Ermoeglicht spaeter die Auto-Abdunkelung.
   configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.google.com");
   warnz::begin();
+  ladest::begin();
   checkliste::begin();
-  ir::begin();
+  ir::begin(); klimast::begin();
   beginWeb();
   // Sensor-Gateway (BLE) im Safe-Mode NICHT starten -> isoliert die haeufigste
   // Absturzursache; Display/AP/Web/Diagnose bleiben erreichbar.
@@ -3845,7 +3934,7 @@ void loop() {
   wetterTick();                           // Druckverlauf fuer die Wettertendenz
   { static uint32_t warnTakt = 0;         // Warnliste, auch ohne Anzeige (Schnittstelle)
     if (millis() - warnTakt >= 1000) { warnTakt = millis(); warnz::tick(anzeigeTelemetry()); checkliste::tick(snapshotTelemetry()); } }
-  { static uint32_t irTakt = 0; if (millis() - irTakt >= 50) { irTakt = millis(); ir::tick(anzeigeTelemetry()); } }
+  { static uint32_t irTakt = 0; if (millis() - irTakt >= 50) { irTakt = millis(); ir::tick(anzeigeTelemetry()); klimast::tick(anzeigeTelemetry()); } }
 
   // Karte wieder anfahren, wenn der Sensortask es angefordert hat.
   // beginStorage() schaltet ueber den I2C-Portexpander, an dem auch der

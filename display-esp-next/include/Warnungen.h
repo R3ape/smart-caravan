@@ -14,6 +14,7 @@ enum class Id : uint8_t {
   Frost = 0, Landstrom, Co2, Feuchte, GasNiedrig, GasSensorBatterie, BatterieReserve, SensorOffline,
   ModulInnen, ModulAussen, ModulVorzelt, ModulWasser, ModulWaage, ModulBms, ModulVictron,
   ModulLandstrom, ModulGas,
+  LadegeraetLaedtNicht, LadeplugOffline,
   Anzahl
 };
 constexpr uint8_t kAnzahl = static_cast<uint8_t>(Id::Anzahl);
@@ -22,7 +23,8 @@ inline const char* idText(Id id) {
   static const char* const kId[kAnzahl] = {
       "frost", "landstrom_last", "co2", "feuchte", "gas_niedrig", "gas_sensor_batterie",
       "batterie_reserve", "sensor_offline", "modul_innen", "modul_aussen", "modul_vorzelt",
-      "modul_wasser", "modul_waage", "modul_bms", "modul_victron", "modul_landstrom", "modul_gas"};
+      "modul_wasser", "modul_waage", "modul_bms", "modul_victron", "modul_landstrom", "modul_gas",
+      "ladegeraet_laedt_nicht", "ladeplug_offline"};
   const uint8_t i = static_cast<uint8_t>(id);
   return i < kAnzahl ? kId[i] : "";
 }

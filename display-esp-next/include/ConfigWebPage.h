@@ -118,6 +118,31 @@ input[type=text],input[type=password],input[type=number],select{border-radius:14
   <div class="kv"><span>Firmware Display / Sensor</span><span id="stFw" class="val">?</span></div>
   <div class="kv" style="border:0"><span>Uptime / Heap</span><span id="stSys" class="val">?</span></div>
 </div></details>
+<details class="card" id="chargeCard"><summary><i class="ico" style="--c:#30d158;--b:rgba(48,209,88,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></i><span>Ladesteuerung</span></summary><div class="body">
+  <p class="hint">Ladegerät über einen eigenen Shelly-Plug schalten. Der Landstrom-Shelly wird nie geschaltet.</p>
+  <div class="kv"><span>Plug</span><b class="val" id="chHead">--</b></div>
+  <div class="kv" style="border:0"><span>Status</span><b class="val" id="chInfo">--</b></div>
+  <div id="chSetup">
+    <div class="row"><button class="btn cyan" onclick="chAct('search')">Plug suchen</button></div>
+    <div id="chFound"></div>
+  </div>
+  <div id="chTest">
+    <p class="hint">Schalttest: Das Ladegerät geht 8 Sekunden aus und wieder an.</p>
+    <div class="row"><button class="btn cyan" onclick="chAct('test')">Schalttest starten</button>
+      <button class="btn" id="chOk" onclick="chAct('confirm')">Ja, hat reagiert</button></div>
+  </div>
+  <div id="chRun">
+    <label class="f">Profil</label><select id="chProfile" onchange="chPut({profile:+this.value})">
+      <option value="0">Aus</option><option value="1">Standzeit (40-70 %)</option><option value="2">Reisebereit (70-100 %)</option>
+      <option value="3">Winter (40-60 %)</option><option value="4">Eigenes</option></select>
+    <div id="chOwn"><label class="f">Laden unter (%)</label><input type="number" id="chMin" min="10" max="90">
+      <label class="f">Abschalten bei (%)</label><input type="number" id="chMax" min="20" max="100">
+      <div class="row"><button class="btn" onclick="chPut({min:+$('chMin').value,max:+$('chMax').value})">Speichern</button></div></div>
+    <div class="row"><button class="btn" id="chFullAuto"></button><button class="btn" id="chFullNow"></button></div>
+  </div>
+  <div class="row"><button class="btn" id="chRemove" onclick="chAct('remove')">Plug entfernen</button></div>
+  <div id="chMsg" class="msg"></div>
+</div></details>
 
 <details class="card"><summary><i class="ico" style="--c:#ff9f0a;--b:rgba(255,159,10,.18)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/></svg></i><span>Modulstatus</span></summary><div class="body">
   <p class="hint">Zeigt je Modul, ob die Werte stimmen. Bei „Ungültig“ steht der Grund dabei, die Anzeigen zeigen dann „--“.</p>
@@ -610,6 +635,31 @@ $("historyCard").addEventListener("toggle",function(){if(this.open)loadHistory()
 function openAnchor(){var id=location.hash.slice(1);if(id==="historyCard"||id==="level")$(id).open=true}
 window.addEventListener("hashchange",openAnchor);openAnchor();
 buildMods();loadCfg();loadNet();loadSys();loadModSt();loadVic();loadTel();
+var chLast=null;
+var CH_GRUND=["Automatik aus","Keine Werte vom BMS - zur Sicherheit wird geladen","Notladung: Batterie fast leer","Lädt voll auf Wunsch","Regelmäßige Vollladung","Lädt bis zum oberen Ziel","Ladestand im Fenster","Ziel erreicht","Solar liefert, Netzladen wartet","Batterie zu kalt zum Laden","Bereit zur Abfahrt"];
+var CH_BEFUND=["","","Ladegerät arbeitet","Verbrauch höher als die Ladeleistung","Batterie voll","Ladegerät lädt nicht - bitte prüfen"];
+function chShow(d){chLast=d;var run=d.configured&&d.confirmed;
+ $("chSetup").style.display=d.configured?"none":"";$("chTest").style.display=d.configured&&!d.confirmed?"":"none";
+ $("chRun").style.display=run?"":"none";$("chRemove").style.display=d.configured?"":"none";$("chOk").style.display=d.test_done?"":"none";
+ $("chHead").textContent=!d.configured?"Noch kein Plug eingerichtet":d.wrong_device?"Unter der Adresse antwortet ein anderes Gerät":d.auth?"Der Plug ist passwortgeschützt":!d.online?"Plug nicht erreichbar (Landstrom?)":(d.on?"Ein":"Aus")+", "+Math.round(d.power)+" W";
+ $("chInfo").textContent=run?[d.soc===null?"--":Math.round(d.soc)+" %",CH_GRUND[d.reason],CH_BEFUND[d.finding]].filter(Boolean).join(" | "):"--";
+ var f=$("chFound");f.textContent="";
+ (d.found||[]).forEach(function(x){var r=document.createElement("div");r.className="row";var t=document.createElement("span");t.textContent=x.model+" "+x.host;r.appendChild(t);
+  var b=document.createElement("button");b.className="btn";b.textContent=!x.switchable?"nicht geeignet":x.shore?"Ist Landstrom":"Als Ladegerät";b.disabled=!x.switchable;
+  var l=document.createElement("button");l.className="btn";l.textContent="Als Landstrom";l.onclick=function(){chAct("shore",x.host)};r.appendChild(l);
+  b.onclick=function(){if(x.shore&&!confirm("Dieser Shelly ist als Landstrom eingetragen. Als Ladegerät wird er geschaltet und zählt nicht mehr als Landstrom. Fortfahren?"))return;chAct("assign",x.host,x.shore)};r.appendChild(b);f.appendChild(r)});
+ if(document.activeElement!==$("chProfile"))$("chProfile").value=d.profile;
+ $("chOwn").style.display=d.profile==4?"":"none";
+ if(document.activeElement!==$("chMin"))$("chMin").value=d.min;if(document.activeElement!==$("chMax"))$("chMax").value=d.max;
+ $("chFullAuto").textContent=d.full_auto?"Vollladung alle 3 Wochen: ein":"Vollladung alle 3 Wochen: aus";
+ $("chFullAuto").onclick=function(){chPut({full_auto:!d.full_auto})};
+ $("chFullNow").textContent=d.full_now?"Vollladen abbrechen":"Jetzt voll laden";
+ $("chFullNow").onclick=function(){chPut({full_now:!d.full_now})}}
+function chLoad(){if($("chargeCard").open)gj("/api/charge").then(chShow).catch(function(){})}
+function chAnswer(r){return r.json().then(function(d){if(r.ok){msg("chMsg","",1);chShow(d)}else msg("chMsg","Nicht möglich",0)})}
+function chPut(o){send("/api/charge",o).then(chAnswer).catch(function(){msg("chMsg","Nicht möglich",0)})}
+function chAct(a,h,l){send("/api/charge/action",{action:a,host:h||"",from_shore:!!l},"POST").then(chAnswer).catch(function(){msg("chMsg","Nicht möglich",0)})}
+$("chargeCard").addEventListener("toggle",chLoad);setInterval(chLoad,2000);
 setInterval(loadTel,2500);setInterval(loadSys,8000);
 </script>
 </body></html>

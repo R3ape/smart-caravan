@@ -1,9 +1,11 @@
+#include "LadeSteuerung.h"
 #include "KnausUi.h"
 #include "GasBatterie.h"
 #include "Achse.h"
 #include "Warnzentrale.h"
 #include "ChecklisteSpeicher.h"
 #include "IrSteuerung.h"
+#include "KlimaSteuerung.h"
 #include "Testmodus.h"
 #include "Drehung.h"
 #include "GasVerbrauch.h"
@@ -284,6 +286,8 @@ static lv_obj_t* mkAction(lv_obj_t* parent, const char* text, int32_t x, int32_t
                           const char* toastMsg, lv_event_cb_t cb = nullptr, void* ud = nullptr);
 
 // ============================ Aufbau ============================
+namespace { void pfeileAnlegen(); }   // Pfeiltasten zum Scrollen, weiter unten
+
 void KnausUi::begin() {
   uiFont14 = lv_font_montserrat_14; uiFont14.fallback = &umlaut_font_14;
   uiFont16 = lv_font_montserrat_16; uiFont16.fallback = &umlaut_font_16;
@@ -386,6 +390,7 @@ void KnausUi::begin() {
   // Setup-Wizard-Overlay: nach den Seiten, aber vor dem Toast anlegen, damit es
   // ueber der Navigation liegt und Toasts trotzdem sichtbar bleiben.
   buildWizard(screen);
+  pfeileAnlegen();
   buildOtaOverlay(screen);   // ueber Wizard und Navigation, unter dem Toast
 
   // Toast (unten mittig)
@@ -637,11 +642,85 @@ static lv_obj_t* mkModal(lv_obj_t* screen) {
   return m;
 }
 
+// ------------------------- Pfeiltasten zum Scrollen -------------------------
+// Ein Paar fuer die ganze Oberflaeche, auf der obersten Ebene: Es gehoert immer zu dem gerade
+// sichtbaren Bereich, dessen Inhalt nicht auf den Bildschirm passt (Seite, Dialog, Assistent).
+// Damit braucht kein Bereich eigene Knoepfe, und lv_obj_clean() laesst keine Zeiger zurueck.
+namespace {
+lv_obj_t* g_pfeil[2] = {nullptr, nullptr};   // 0 = hoch, 1 = runter
+
+void sucheScroller(lv_obj_t* o, lv_obj_t*& best, int32_t& flaeche) {
+  if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+  if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) && lv_obj_get_height(o) >= 150 &&
+      (lv_obj_get_scroll_top(o) > 6 || lv_obj_get_scroll_bottom(o) > 6)) {
+    const int32_t a = lv_obj_get_width(o) * lv_obj_get_height(o);
+    if (a > flaeche) { best = o; flaeche = a; }
+  }
+  const uint32_t n = lv_obj_get_child_count(o);
+  for (uint32_t i = 0; i < n; ++i) sucheScroller(lv_obj_get_child(o, i), best, flaeche);
+}
+
+// Von oben nach unten: eine bildschirmfuellende Ebene (Dialog, Assistent) verdeckt alles darunter.
+lv_obj_t* aktiverScroller() {
+  lv_obj_t* schirm = lv_screen_active();
+  const int32_t w = lv_obj_get_width(schirm), h = lv_obj_get_height(schirm);
+  lv_obj_t* best = nullptr;
+  int32_t flaeche = 0;
+  for (int32_t i = static_cast<int32_t>(lv_obj_get_child_count(schirm)) - 1; i >= 0; --i) {
+    lv_obj_t* k = lv_obj_get_child(schirm, i);
+    if (lv_obj_has_flag(k, LV_OBJ_FLAG_HIDDEN)) continue;
+    sucheScroller(k, best, flaeche);
+    if (lv_obj_get_width(k) >= w && lv_obj_get_height(k) >= h && lv_obj_get_style_bg_opa(k, LV_PART_MAIN) > 0) break;
+  }
+  return best;
+}
+
+void pfeileNachfuehren(lv_timer_t*) {
+  lv_obj_t* o = aktiverScroller();
+  lv_area_t a = {};
+  if (o) lv_obj_get_coords(o, &a);
+  const int32_t bw = lv_obj_get_width(lv_screen_active());
+  for (int i = 0; i < 2; ++i) {
+    const bool noetig = o && (i ? lv_obj_get_scroll_bottom(o) : lv_obj_get_scroll_top(o)) > 6;
+    if (!noetig) { lv_obj_add_flag(g_pfeil[i], LV_OBJ_FLAG_HIDDEN); continue; }
+    int32_t x = a.x2 - 19;                       // halb im Rand, damit Knoepfe frei bleiben
+    if (x > bw - 40) x = bw - 40;
+    const int32_t y = i ? a.y2 - 72 : a.y1;
+    if (lv_obj_get_x(g_pfeil[i]) != x || lv_obj_get_y(g_pfeil[i]) != y) lv_obj_set_pos(g_pfeil[i], x, y);
+    lv_obj_remove_flag(g_pfeil[i], LV_OBJ_FLAG_HIDDEN);
+  }
+}
+
+void pfeilGedrueckt(lv_event_t* e) {
+  lv_obj_t* o = aktiverScroller();
+  if (!o) return;
+  const int32_t weg = lv_obj_get_height(o) * 2 / 3;
+  lv_obj_scroll_by_bounded(o, 0, lv_event_get_user_data(e) ? -weg : weg, LV_ANIM_ON);
+}
+
+void pfeileAnlegen() {
+  for (int i = 0; i < 2; ++i) {
+    lv_obj_t* k = mkBox(lv_layer_top(), 0, 0, 40, 72, BLUE, 12, BLUE);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_ext_click_area(k, 10);
+    lv_obj_add_event_cb(k, pfeilGedrueckt, LV_EVENT_CLICKED, i ? k : nullptr);
+    lv_obj_t* l = lv_label_create(k);
+    lv_label_set_text(l, i ? LV_SYMBOL_DOWN : LV_SYMBOL_UP);
+    lv_obj_set_style_text_color(l, lv_color_hex(0xffffff), 0);
+    lv_obj_set_style_text_font(l, &lv_font_montserrat_32, 0);
+    lv_obj_center(l);
+    g_pfeil[i] = k;
+  }
+  lv_timer_create(pfeileNachfuehren, 250, nullptr);
+}
+}  // namespace
+
 // ------------------------- Ausrichtung -------------------------
 // Vier Knoepfe: Quer, Hochkant 90, Quer 180, Hochkant 270. Die gespeicherte Wahl ist
 // markiert; sie gilt nach dem naechsten Neustart (Puffer und Aufloesung stehen beim
 // Start fest).
-void KnausUi::addOrientRow(lv_obj_t* p, int32_t x, int32_t y, int32_t breite) {
+void KnausUi::addOrientRow(lv_obj_t* p, int32_t x, int32_t y, int32_t breite, int satz) {
   static const char* namen[4] = {"Quer", "Hochkant 90\xC2\xB0", "Quer 180\xC2\xB0", "Hochkant 270\xC2\xB0"};
   const bool zwei = breite < 560;   // schmal (Hochkant): 2 x 2, sonst eine Reihe
   const int32_t abstand = 12, bh = 56;
@@ -649,9 +728,9 @@ void KnausUi::addOrientRow(lv_obj_t* p, int32_t x, int32_t y, int32_t breite) {
   const int gewaehlt = deviceSavedOrientation();
   for (int i = 0; i < 4; ++i) {
     const int32_t bx = x + (zwei ? (i % 2) : i) * (bw + abstand), by = y + (zwei ? (i / 2) * (bh + abstand) : 0);
-    orientBtn_[i] = mkAction(p, namen[i], bx, by, bw, bh, nullptr, onOrient, this);
-    lv_obj_set_user_data(orientBtn_[i], (void*)(intptr_t)i);
-    if (i == gewaehlt) lv_obj_set_style_bg_color(orientBtn_[i], lv_color_hex(SELECTED), 0);
+    orientBtn_[satz][i] = mkAction(p, namen[i], bx, by, bw, bh, nullptr, onOrient, this);
+    lv_obj_set_user_data(orientBtn_[satz][i], (void*)(intptr_t)i);
+    if (i == gewaehlt) lv_obj_set_style_bg_color(orientBtn_[satz][i], lv_color_hex(SELECTED), 0);
   }
 }
 
@@ -665,7 +744,9 @@ void KnausUi::setOrientation(int o) {
   const bool war = (o == deviceSavedOrientation());
   deviceSetOrientation(o);
   for (int i = 0; i < 4; ++i)
-    if (orientBtn_[i]) lv_obj_set_style_bg_color(orientBtn_[i], lv_color_hex(i == o ? SELECTED : PANEL2), 0);
+    for (int s = 0; s < 2; ++s)
+      if (orientBtn_[s][i] && lv_obj_is_valid(orientBtn_[s][i]))
+        lv_obj_set_style_bg_color(orientBtn_[s][i], lv_color_hex(i == o ? SELECTED : PANEL2), 0);
   if (o == deviceActiveOrientation()) { showToast(war ? "Ausrichtung unver\xC3\xA4ndert" : "Ausrichtung bleibt wie aktuell"); return; }
   showToast("Ausrichtung gespeichert - Display startet neu");
   deviceRequestRestart(1800);
@@ -718,9 +799,15 @@ void KnausUi::buildPortrait(lv_obj_t* screen) {
   lv_obj_set_style_border_width(bar, 0, 0);
   pageTitle_ = mkLabel(bar, "Alles im Blick", 20, 12, TXT, &lv_font_montserrat_32);
   pageSubtitle_ = mkLabel(bar, "", 21, 43, MUTED, &uiFont14);
-  buildWarnBadge(bar, 228, 11, 76);
-  date_ = mkLabel(bar, "--.--.----", 312, 20, MUTED, &uiFont14);
-  clock_ = mkLabel(bar, "--:--", 490, 12, TXT, &uiFont24);
+  buildWarnBadge(bar, 346, 11, 76);
+  date_ = mkLabel(bar, "--.--.----", 424, 44, MUTED, &uiFont14);
+  lv_obj_set_width(date_, 164);
+  lv_obj_set_style_text_align(date_, LV_TEXT_ALIGN_RIGHT, 0);
+  clock_ = mkLabel(bar, "--:--", 428, 10, TXT, &uiFont24);
+  lv_obj_set_width(clock_, 160);
+  lv_obj_set_style_text_align(clock_, LV_TEXT_ALIGN_RIGHT, 0);
+  lv_obj_set_width(pageSubtitle_, 320);
+  lv_label_set_long_mode(pageSubtitle_, LV_LABEL_LONG_MODE_DOTS);
 
   // Navigation unten
   lv_obj_t* nav = mkBox(screen, 0, 1024 - NAV, W, NAV, RAIL, 0, LINE);
@@ -1760,11 +1847,13 @@ void KnausUi::buildViewHome(lv_obj_t* page, bool pt) {
     lv_obj_set_parent(coHoehe_, kl); setBox(coHoehe_, 24, kh - 32, kw - 48);
     lv_obj_set_style_text_align(coHoehe_, LV_TEXT_ALIGN_LEFT, 0);
   }
-  homeAc_ = mkAction(kl, "Klima", kw - 120, 10, 108, 44, nullptr, onAcOpen, this);
+  // Neben der Ueberschrift ist nur in der breiten Karte Platz (vor dem Pfeil), sonst unten rechts.
+  homeAc_ = mkAction(kl, "Klima", pt ? kw - 164 : kw - 120, pt ? 10 : kh - 56, 108, 44, nullptr, onAcOpen, this);
   lv_obj_add_flag(homeAc_, LV_OBJ_FLAG_HIDDEN);   // erst bei "Senden" und angelerntem Befehl
-  homeCo2_ = mkLabel(kl, "", kw - 24 - 150, kh - 32, MUTED, &uiFont16);
+  // Quer steht CO2 ueber der Hoehe, damit es den Knopf nicht beruehrt.
+  homeCo2_ = mkLabel(kl, "", pt ? kw - 24 - 150 : 24, pt ? kh - 32 : kh - 56, MUTED, &uiFont16);
   lv_obj_set_width(homeCo2_, 150);
-  lv_obj_set_style_text_align(homeCo2_, LV_TEXT_ALIGN_RIGHT, 0);
+  lv_obj_set_style_text_align(homeCo2_, pt ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT, 0);
   layoutClimate();
 
   // Energie als Streifen
@@ -1917,6 +2006,12 @@ void KnausUi::buildViewEnergy(lv_obj_t* page, bool pt) {
   lv_obj_add_flag(eNodeShore_, LV_OBJ_FLAG_CLICKABLE);   // Antippen: Auslastung und Absicherung
   lv_obj_add_event_cb(eNodeShore_, onShoreOpen, LV_EVENT_CLICKED, this);
   if (eBmsRuntime_) { lv_obj_set_parent(eBmsRuntime_, flow); setBox(eBmsRuntime_, fw - 24 - 284, 20); }
+  eLadeModus_ = mkLabel(flow, "", 24, fh - 74, MUTED, &uiFont14);
+  lv_obj_set_width(eLadeModus_, cxb - 90);
+  lv_label_set_long_mode(eLadeModus_, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_add_flag(eLadeModus_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_ext_click_area(eLadeModus_, 12);
+  lv_obj_add_event_cb(eLadeModus_, onLadeOpen, LV_EVENT_CLICKED, this);
 
   // Werte
   const int32_t vx = pt ? 16 : 612, vy = pt ? 360 : 0, vw = pt ? 568 : 372, vh = pt ? 300 : 330;
@@ -2047,8 +2142,8 @@ void KnausUi::openVacationModal() {
 void KnausUi::buildSettings(lv_obj_t* page) {
   // Aufgeraeumt wie auf dem Handy: eine Einstiegsliste, jede Zeile oeffnet eine
   // Unterseite mit hoechstens fuenf Eintraegen; "< Zurueck" fuehrt zur Liste.
-  static const char* titles[kSetCats] = {"Helligkeit und Abdunkeln", "Sprache und Ausrichtung", "Sensoren",
-                                         "Zubeh\xC3\xB6r und Zuordnung", "WLAN und Handy", "Energie",
+  static const char* titles[kSetCats] = {"Helligkeit und Abdunkeln", "Sprache und Ausrichtung", "Sensoren und Klima",
+                                         "Zubeh\xC3\xB6r und Zuordnung", "WLAN und Handy", "Energie und Laden",
                                          "Ger\xC3\xA4t und Diagnose", "Wartung"};
   setHub_ = panelT(page, 101, 8, 644, 503, nullptr);
   if (g_neuerLook) {
@@ -2341,8 +2436,8 @@ void KnausUi::buildSettings(lv_obj_t* page) {
       lv_obj_set_style_bg_color(vBtn_[i], lv_color_hex(i == victronSel_ ? SELECTED : PANEL2), 0);
     }
     k = karte(5, RH);
-    kopf(k, "Landstrom (Shelly)", "Steckdose im AP-Netz automatisch finden");
-    knopf(k, "Shelly automatisch suchen", 0, 1, onShellyDetect);
+    kopf(k, "Shellys", "Landstrom und Ladeger\xC3\xA4t zuordnen");
+    knopf(k, "Shelly ausw\xC3\xA4hlen", 0, 1, onShellyOpen);
     k = karte(5, RH);
     kopf(k, "Strompreis", "Preis pro kWh f\xC3\xBCr die Landstromkosten");
     priceCurLbl_ = mkLabel(k, "-- EUR/kWh", pt ? W - IN - 220 : W - IN - 280 - 12 - 200, pt ? 16 : 32, TXT, &uiFont20);
@@ -2351,6 +2446,9 @@ void KnausUi::buildSettings(lv_obj_t* page) {
     k = karte(5, RH);
     kopf(k, "Warnungen", "Frost und Absicherung am Stellplatz");
     knopf(k, "Einstellen", 0, 1, onWarnSettings);
+    k = karte(5, RH);
+    kopf(k, "Ladesteuerung", "Ladeger\xC3\xA4t \xC3\xBC" "ber eigenen Shelly-Plug");
+    knopf(k, "\xC3\x96" "ffnen", 0, 1, onLadeOpen);
   }
 
   // ---------- Unterseite 6: Geraet und Diagnose (nur Anzeige) ----------
@@ -2494,11 +2592,11 @@ void KnausUi::refreshHubStatus() {
   set(1, b);
   int n = deviceInnenModus() != 0 ? 1 : 0;
   for (int i = 0; i < 4; ++i) if (sensorOn_[i]) ++n;
-  snprintf(b, sizeof(b), tr("%d aktiv"), n);
+  snprintf(b, sizeof(b), tr("%d aktiv, CO2, Klimaanlage"), n);
   set(2, b);
   set(3, tr("BLE, BMS, Victron, F\xC3\xBChler, Gas"));
   set(4, tr("Eigenes Netz, externes Netz, Handy, Passwort"));
-  snprintf(b, sizeof(b), "%.2f EUR/kWh", (double)last_.energyPricePerKwh);
+  snprintf(b, sizeof(b), tr("Shellys, Laden, Warnungen, %.2f EUR/kWh"), (double)last_.energyPricePerKwh);
   comma(b);
   set(5, b);
   snprintf(b, sizeof(b), "Cockpit %s", FIRMWARE_VERSION);
@@ -2569,7 +2667,7 @@ void KnausUi::refreshSystemInfo() {
 void KnausUi::showPage(Page page) {
   active_ = page;
   static const char* titles[PAGE_COUNT] = {"Alles im Blick", "Ausrichten", "Wasser & Gas", "Energie", "Verlauf", "Einstellungen"};
-  static const char* subtitles[PAGE_COUNT] = {"Dein Wohnwagen auf einen Blick", "Zwei Schritte bis zur Waage", "Vorraete und Kalibrierung", "Batterie, Solar und Landstrom", "Die wichtigsten Werte ueber den Tag", "Geraete und System verwalten"};
+  static const char* subtitles[PAGE_COUNT] = {"Dein Wohnwagen auf einen Blick", "Zwei Schritte bis zur Waage", "Vorraete und Kalibrierung", "Batterie, Solar und Landstrom", "Die wichtigsten Werte ueber den Tag", "Ger\xC3\xA4te und System verwalten"};
   if (pageTitle_) {
     lv_label_set_text(pageTitle_, titles[page]);
     lv_obj_set_style_text_font(pageTitle_, page == HOME ? &lv_font_montserrat_32 : &uiFont24, 0);
@@ -2660,6 +2758,9 @@ void KnausUi::closeModal() {
   for (int i = 0; i < kModuleCount; ++i) { statusRowState_[i] = nullptr; statusRowMsg_[i] = nullptr; }
   // Wasser-Kalibrier-Zeiger invalidieren.
   periphOpen_ = false; periphVerify_ = false;
+  ladeOpen_ = false; ladeBody_ = ladeKopf_ = ladeInfo_ = nullptr;
+  shellyOpen_ = false; shellyBody_ = nullptr;
+  klimaBody_ = nullptr;
   periphVerifyLbl_ = nullptr; periphAcceptBtn_ = nullptr;
   romOpen_ = false; gasOpen_ = false; gasWartet_ = false;
   lernOpen_ = false; lernWartet_ = false; lernTimeout_ = false;
@@ -2675,6 +2776,7 @@ void KnausUi::closeModal() {
   climateOpen_ = false; climSrc_ = nullptr;
   warnOpen_ = false; warnList_ = nullptr; warnFoot_ = nullptr;
   for (auto& o : wsTank_) o = nullptr;
+  for (auto& o : wsAutark_) o = nullptr;
   for (auto& o : wsFrost_) o = nullptr;
   for (auto& o : wsFuse_) o = nullptr;
   shoreOpen_ = false; shA_ = shLimit_ = shFree_ = shBar_ = shNote_ = nullptr;
@@ -4394,17 +4496,6 @@ void KnausUi::onStopTrip(lv_event_t*) {
              "Urlaub beenden", onStopTripGo);
 }
 
-void KnausUi::onShellyDetect(lv_event_t*) {
-  showToast("Suche Shelly im Netz ...");
-  // Nur anstossen: die Suche laeuft im Hintergrundtask. Vorher blockierte sie
-  // hier bis zu sieben Sekunden im loop()-Task - Anzeige und Touch standen so
-  // lange still. Das Ergebnis holt sich update() ueber shellyScanTick().
-  deviceRequestShellyDetect();
-  showToast("Suche l\xC3\xA4uft ...");
-}
-
-// Aus KnausUi::update() gerufen: meldet das Ergebnis der Hintergrundsuche,
-// sobald sie fertig ist - genau einmal.
 void KnausUi::shellyScanTick() {
   const bool laeuft = deviceShellyDetectBusy();
   if (shellyScanWar_ && !laeuft) {
@@ -5467,6 +5558,10 @@ void KnausUi::update(const Telemetry& t) {
   if (modal_ && climateOpen_) refreshClimateModal(t);   // Wohnklima-Uebersicht live
   if (modal_ && innenOpen_) refreshInnenModal(t);        // Innen am Display live
   if (modal_ && phoneOpen_) refreshPhoneModal();         // Code und Restzeit
+  if (modal_ && ladeOpen_) refreshLadeModal();
+  refreshLadeModus();
+  if (modal_ && klimaBody_) refreshKlima();
+  if (modal_ && shellyOpen_) refreshShellyModal();
   if (modal_ && waterCalOpen_)
     wCalFmt(wCalMeasLbl_, "", (t.sensorOnline && !isnan(t.waterDistanceMm)) ? t.waterDistanceMm : NAN);
   // Waehrend der Wizard laeuft nur die Live-Status-Schritte auffrischen; die
@@ -6152,6 +6247,9 @@ void KnausUi::buildWizard(lv_obj_t* screen) {
   wizProgress_ = mkBar(wiz_, ox, 108, bw, 8, CYAN);
 
   wizBody_ = mkBox(wiz_, ox, 128, bw, g_hochkant ? 780 : 380, PANEL, 22, LINE);
+  lv_obj_add_flag(wizBody_, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(wizBody_, LV_DIR_VER);
+  mkAction(wiz_, "?", ox + bw - 56, 36, 56, 56, nullptr, onWizHelp, this);
 
   if (g_hochkant) {
     wizBack_ = mkAction(wiz_, "Zur\xC3\xBC" "ck", 20, 940, 150, 56, nullptr, onWizBack, this);
@@ -6192,19 +6290,75 @@ static const Module kWizModuleOrder[9] = {
     Module::Inside, Module::Outside, Module::Awning, Module::Water, Module::Level,
     Module::Bms,    Module::Victron, Module::Shore,  Module::Gas};
 
+// Schritte des Assistenten, gruppiert: Grundlagen, Verbindung, Ausstattung, Tanks und Sensoren,
+// Strom, Schluss. Die Reihenfolge ist zugleich die Anzeige.
+namespace {
+enum : int { kWsWillkommen = 1, kWsAnzeige, kWsWlan, kWsHandy, kWsModule, kWsZusatz, kWsSensorbox, kWsBms, kWsVictron,
+             kWsWasser, kWsGas, kWsFuehler, kWsWaage, kWsLandstrom, kWsLaden, kWsWarnungen, kWsAbschluss };
+
+// Kurzanleitung hinter dem "?", in der Reihenfolge der Schritte.
+static const char* const kWizHilfe[] = {
+    "Du wirst Schritt f\303\274r Schritt durch die Einrichtung gef\303\274hrt.\n\"Weiter\" speichert, \"\303\234berspringen\" l\303\244sst einen Schritt aus, \"Zur\303\274ck\" geht einen Schritt zur\303\274ck.\nAlles l\303\244sst sich sp\303\244ter in den Einstellungen \303\244ndern.",
+    "Helligkeit mit dem Schieber einstellen.\nSprache oder Ausrichtung \303\244ndern: Das Display startet danach neu. Den Assistenten findest du dann unter Einstellungen > Wartung.",
+    "Das Display hat ein eigenes WLAN. In dieses kommen Handy, Laptop und die Shellys.\nName und Passwort stehen auf der ersten Karte - du brauchst sie sp\303\244ter f\303\274r die Shellys.\nDas externe WLAN ist freiwillig.",
+    "1. App auf dem Handy installieren und Bluetooth einschalten.\n2. Hier \"Handy koppeln\" tippen.\n3. In der App das Display w\303\244hlen und den angezeigten Code eingeben.",
+    "Schalte nur ein, was wirklich verbaut ist.\nF\303\274r ausgeschaltete Module werden die folgenden Schritte \303\274bersprungen.",
+    "Schalte ein, was du zus\303\244tzlich verbaut hast, und tippe dann \"Einstellen\".\nCO2 geht erst, wenn die Sensor-Box verbunden ist.\nDie Klimaanlage braucht den IR-Anschluss am Display.",
+    "Sensor-Box mit Strom versorgen und in die N\303\244he des Displays stellen.\n\"Ger\303\244te suchen\" tippen und die Box ausw\303\244hlen. Steht dort schon \"verbunden\", ist nichts zu tun.",
+    "\"BMS suchen\" tippen und deine Batterie ausw\303\244hlen.\nDie Hersteller-App auf dem Handy vorher schlie\303\237en - ein BMS l\303\244sst meist nur eine Verbindung zu.",
+    "\"Victron suchen\" tippen und den Regler w\303\244hlen.\nDen Schl\303\274ssel findest du in VictronConnect unter Produktinfo > Instant readout details.",
+    "1. Tankvolumen in Litern eingeben.\n2. Tank ganz leeren, \"Leer messen\".\n3. Tank ganz f\303\274llen, \"Voll messen\".\n4. Speichern.",
+    "W\303\244hle die Messart, die du verbaut hast.\nWaage: Leergewicht der Flasche eintragen (steht auf der Flasche).\nMopeka oder Senso4s: Sensor an der Flasche ausw\303\244hlen.",
+    "\"F\303\274hler zuordnen\" tippen.\nEinen F\303\274hler in die Hand nehmen: Der Wert, der steigt, geh\303\266rt zu ihm. Dann \"Au\303\237en\" oder den zweiten Platz w\303\244hlen.",
+    "1. Fahrzeugma\303\237e eingeben.\n2. Wohnwagen mit einer Wasserwaage genau eben stellen.\n3. \"Als Referenz setzen\" tippen.",
+    "Shelly ins WLAN des Displays bringen:\n1. Shelly einstecken. Er \303\266ffnet ein eigenes WLAN \"Shelly...\".\n2. Handy mit diesem WLAN verbinden, im Browser 192.168.33.1 \303\266ffnen.\n3. Unter Wi-Fi Name und Passwort des Display-WLANs eintragen.\n4. Dort \"Static IP\" w\303\244hlen: IP 192.168.4.201, Netzmaske 255.255.255.0, Gateway 192.168.4.1.\n5. Kein Passwort auf dem Shelly setzen.\n6. Hier \"Shelly ausw\303\244hlen\" und beim Ger\303\244t \"Landstrom\".",
+    "Du brauchst einen zweiten Shelly-Plug nur am Ladeger\303\244t.\n1. Plug einstecken, Handy mit dessen WLAN \"Shelly...\" verbinden, 192.168.33.1 \303\266ffnen.\n2. Unter Wi-Fi das Display-WLAN eintragen.\n3. \"Static IP\": 192.168.4.200, Netzmaske 255.255.255.0, Gateway 192.168.4.1. Kein Passwort setzen.\n4. Ladeger\303\244t in den Plug stecken.\n5. \"Shelly ausw\303\244hlen\", beim Plug \"Ladeger\303\244t\", Schalttest, Profil w\303\244hlen.",
+    "Liegt der Wassertank au\303\237en, warnt das Display fr\303\274her vor Frost.\nDie Absicherung ist der Wert der Sicherung am Stellplatz, meist auf dem Stromkasten.",
+    "Hier siehst du, welche Module Werte liefern.\n+ in Ordnung, ! bitte pr\303\274fen, - keine Daten.\n\"Abschlie\303\237en\" beendet den Assistenten.",
+};
+static_assert(sizeof(kWizHilfe) / sizeof(kWizHilfe[0]) == 17, "je Schritt ein Text");
+
+// Schritte fuer nicht verbaute Module werden uebersprungen.
+bool wizSchrittNoetig(int s, uint16_t m) {
+  switch (s) {
+    case kWsBms:
+    case kWsLaden:     return moduleEnabled(m, Module::Bms);
+    case kWsVictron:   return moduleEnabled(m, Module::Victron);
+    case kWsWasser:    return moduleEnabled(m, Module::Water);
+    case kWsGas:       return moduleEnabled(m, Module::Gas);
+    case kWsFuehler:   return moduleEnabled(m, Module::Outside) || moduleEnabled(m, Module::Awning);
+    case kWsWaage:     return moduleEnabled(m, Module::Level);
+    case kWsLandstrom: return moduleEnabled(m, Module::Shore);
+    default:           return true;
+  }
+}
+}  // namespace
+
+// Naechster sichtbarer Schritt in Richtung r (+1/-1), 0 = keiner.
+int KnausUi::wizNachbar(int step, int r) const {
+  const uint16_t m = deviceModulesMask();
+  for (int s = step + r; s >= 1 && s <= kWizSteps; s += r)
+    if (wizSchrittNoetig(s, m)) return s;
+  return 0;
+}
+
 void KnausUi::wizShowStep(int step) {
   if (step < 1) step = 1;
   if (step > kWizSteps) step = kWizSteps;
+  if (!wizSchrittNoetig(step, deviceModulesMask())) { const int n = wizNachbar(step, 1); step = n ? n : kWizSteps; }
   wizStep_ = step;
   deviceSetSetupStep(step);  // Fortschritt persistieren (abbruchfest)
 
-  // Chrome aktualisieren
-  char sl[32]; snprintf(sl, sizeof(sl), tr("Schritt %d von %d"), step, kWizSteps);
+  // Gezaehlt werden nur die sichtbaren Schritte.
+  int nr = 0, von = 0;
+  for (int s = 1; s <= kWizSteps; ++s)
+    if (wizSchrittNoetig(s, deviceModulesMask())) { ++von; if (s <= step) ++nr; }
+  char sl[32]; snprintf(sl, sizeof(sl), tr("Schritt %d von %d"), nr, von);
   lv_label_set_text(wizStepLbl_, sl);
-  setBarPct(wizProgress_, wizBarW_, (step - 1) * 100.0f / (kWizSteps - 1));
+  setBarPct(wizProgress_, wizBarW_, von > 1 ? (nr - 1) * 100.0f / (von - 1) : 100.0f);
 
-  // Footer: Zurueck ab Schritt 2, Skip nur bei optionalen Schritten, Next-Text.
-  const bool skippable = (step == 3 || (step >= 5 && step <= 10) || step == 12);
+  // Footer: Zurueck ab Schritt 2, Ueberspringen nur bei optionalen Schritten.
+  const bool skippable = step == kWsWlan || step == kWsHandy || (step >= kWsSensorbox && step <= kWsWarnungen);
   if (step <= 1) lv_obj_add_flag(wizBack_, LV_OBJ_FLAG_HIDDEN); else lv_obj_remove_flag(wizBack_, LV_OBJ_FLAG_HIDDEN);
   if (skippable) lv_obj_remove_flag(wizSkip_, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(wizSkip_, LV_OBJ_FLAG_HIDDEN);
   lv_obj_t* nlbl = lv_obj_get_child(wizNext_, 0);
@@ -6212,24 +6366,72 @@ void KnausUi::wizShowStep(int step) {
 
   // Body leeren + Zeiger invalidieren (Kinder wurden geloescht)
   lv_obj_clean(wizBody_);
-  wizLive_ = nullptr; wizPriceTA_ = nullptr; wizBrightSlider_ = nullptr;
+  lv_obj_scroll_to_y(wizBody_, 0, LV_ANIM_OFF);
+  wizLive_ = nullptr; wizBrightSlider_ = nullptr;
   for (int i = 0; i < 9; ++i) wizSw_[i] = nullptr;
 
   lv_obj_t* b = wizBody_;
+  const bool pt = g_hochkant;
+  const int32_t KW = (pt ? 560 : 944) - 32, IN = 20, KB = 300;
+  int32_t cy = 14;
+
+  // Karte wie in den Einstellungen: Titel, Erklaerung, Knoepfe (quer rechts, hochkant darunter).
+  struct Kn { const char* text; lv_event_cb_t cb; void* ud; };
+  auto karte = [&](const char* titel, const char* hint, std::initializer_list<Kn> knoepfe, int liveZeilen = 0) {
+    const int n = static_cast<int>(knoepfe.size());
+    const int32_t knBreite = (!pt && n) ? KB + IN : 0;
+    const int32_t tw = KW - 2 * IN - knBreite;
+    lv_obj_t* k = mkBox(b, 16, cy, KW, 60, WELL, 16, LINE);
+    lv_obj_remove_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    int32_t y = 14;
+    auto absatz = [&](const char* text, uint32_t farbe, const lv_font_t* f) {
+      lv_obj_t* l = mkLabel(k, text, IN, y, farbe, f);
+      lv_obj_set_width(l, tw);
+      lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+      lv_obj_update_layout(l);
+      y += lv_obj_get_height(l) + 8;
+      return l;
+    };
+    if (titel) absatz(titel, TXT, &uiFont18);
+    if (hint) absatz(hint, MUTED, &uiFont14);
+    if (liveZeilen) {
+      wizLive_ = mkLabel(k, "...", IN, y, TXT, &uiFont16);
+      lv_obj_set_width(wizLive_, tw);
+      lv_label_set_long_mode(wizLive_, LV_LABEL_LONG_MODE_WRAP);
+      y += liveZeilen * lv_font_get_line_height(&uiFont16) + 6;
+    }
+    int32_t by = pt ? y + 4 : 14;
+    for (const Kn& kn : knoepfe) {
+      mkAction(k, kn.text, pt ? IN : KW - IN - KB, by, pt ? KW - 2 * IN : KB, 56, nullptr, kn.cb, kn.ud);
+      by += 66;
+    }
+    int32_t h = y + 6;
+    if (n && by + 4 > h) h = by + 4;
+    lv_obj_set_height(k, h);
+    cy += h + 10;
+    return k;
+  };
+  // Karte, in die eine fertige Knopfreihe gesetzt wird.
+  auto reihe = [&](const char* titel, int32_t h) {
+    lv_obj_t* k = mkBox(b, 16, cy, KW, h, WELL, 16, LINE);
+    lv_obj_remove_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    mkLabel(k, titel, IN, 14, TXT, &uiFont18);
+    cy += h + 10;
+    return k;
+  };
+
   switch (step) {
-    case 1:  // Willkommen
+    case kWsWillkommen:
       lv_label_set_text(wizTitle_, "Willkommen bei Smart Caravan");
-      mkLabel(b, "Dieser Assistent richtet die wichtigsten Komponenten deines", 28, 34, TXT, &uiFont20);
-      mkLabel(b, "Wohnwagens gemeinsam ein.", 28, 62, TXT, &uiFont20);
-      mkLabel(b, "Du kannst jeden Schritt sp\xC3\xA4ter in den Einstellungen \xC3\xA4ndern", 28, 120, MUTED, &uiFont16);
-      mkLabel(b, "und den Assistenten jederzeit erneut starten.", 28, 144, MUTED, &uiFont16);
-      mkLabel(b, "Tippe auf \"Weiter\", um zu beginnen.", 28, 200, CYAN, &uiFont18);
+      karte("Dieser Assistent richtet die wichtigsten Komponenten deines Wohnwagens gemeinsam ein.",
+            "Du kannst jeden Schritt sp\xC3\xA4ter in den Einstellungen \xC3\xA4ndern und den Assistenten jederzeit erneut starten.", {});
+      karte("Tippe auf \"Weiter\", um zu beginnen.", "Oben rechts erkl\xC3\xA4rt das ? jeden Schritt.", {});
       break;
-    case 2: {  // System / Grundeinstellungen
-      lv_label_set_text(wizTitle_, "Grundeinstellungen");
-      mkLabel(b, "Displayhelligkeit", 28, 28, TXT, &uiFont18);
-      wizBrightSlider_ = lv_slider_create(b);
-      lv_obj_set_pos(wizBrightSlider_, 28, 62); lv_obj_set_size(wizBrightSlider_, 620, 16);
+    case kWsAnzeige: {
+      lv_label_set_text(wizTitle_, "Anzeige");
+      lv_obj_t* k = reihe("Displayhelligkeit", 96);
+      wizBrightSlider_ = lv_slider_create(k);
+      lv_obj_set_pos(wizBrightSlider_, IN + 8, 58); lv_obj_set_size(wizBrightSlider_, KW - 2 * IN - 16, 16);
       lv_slider_set_range(wizBrightSlider_, 6, 100);
       lv_slider_set_value(wizBrightSlider_, deviceLoadBrightness(), LV_ANIM_OFF);
       lv_obj_set_style_bg_color(wizBrightSlider_, lv_color_hex(PANEL2), LV_PART_MAIN);
@@ -6237,239 +6439,168 @@ void KnausUi::wizShowStep(int step) {
       lv_obj_set_style_bg_color(wizBrightSlider_, lv_color_hex(0xffffff), LV_PART_KNOB);
       lv_obj_set_style_pad_all(wizBrightSlider_, 10, LV_PART_KNOB);
       lv_obj_add_event_cb(wizBrightSlider_, onWizBright, LV_EVENT_VALUE_CHANGED, this);
-      mkLabel(b, "Sprache", 28, 112, TXT, &uiFont18);
-      addLangRow(b, 28, 142, 620, 1);
-      mkLabel(b, "Einheiten: metrisch (Liter, \xC2\xB0""C, kg)", 28, 204, TXT, &uiFont16);
-            break;
-    }
-    case 3: {  // WLAN
-      lv_label_set_text(wizTitle_, "WLAN");
-      char ap[80]; snprintf(ap, sizeof(ap), tr("Eigener Access Point: %s"), deviceApSsid().c_str());
-      mkLabel(b, ap, 28, 28, TXT, &uiFont18);
-      {
-        const String pw = deviceApPassword();
-        char pl[96];
-        if (pw.length()) snprintf(pl, sizeof(pl), tr("WLAN-Passwort: %s"), pw.c_str());
-        else snprintf(pl, sizeof(pl), "%s", tr("Der Access Point ist offen (ohne Passwort)."));
-        mkLabel(b, pl, 28, 104, CYAN, &uiFont16);
-      }
-      mkLabel(b, deviceApActive()
-                 ? "Der Access Point laeuft, auch ohne externes WLAN."
-                 : "Der Access Point konnte nicht gestartet werden.",
-              28, 66, deviceApActive() ? MUTED : AMBER, &uiFont14);
-      mkLabel(b, "Der Sensor haengt an Bluetooth und ist davon nicht betroffen.",
-              28, 88, MUTED, &uiFont14);
-      mkAction(b, "AP-Name / Passwort \xC3\xA4ndern", 28, 128, 320, 56, nullptr, onApOpen, this);
-      mkAction(b, "Externes WLAN verbinden", 28, 200, 320, 56, nullptr, onWifiOpen, this);
-      // Zugriffsschutz gehoert thematisch hierher (Zugang) und wird bewusst nur
-      // lokal gesetzt - deshalb im Assistenten statt in der Weboberflaeche.
-      mkAction(b, deviceWebPasswordSet() ? "Passwort \xC3\xA4ndern" : "Einstellungen sch\xC3\xBCtzen",
-               396, 128, 320, 56, nullptr, onSecurityOpen, this);
-      mkLabel(b, deviceWebPasswordSet()
-                 ? "Konfigurationsseite ist passwortgesch\xC3\xBCtzt."
-                 : "Ohne Passwort ist die Web-Konfiguration gesperrt.",
-              396, 192, deviceWebPasswordSet() ? MUTED : AMBER, &uiFont14);
-      mkLabel(b, deviceWebPasswordSet()
-                 ? "\"\xC3\x9C" "berspringen\" ist m\xC3\xB6glich."
-                 : "Die Wasserwaage bleibt im eigenen WLAN erreichbar.",
-              28, 254, MUTED, &uiFont14);
+      k = reihe("Sprache", 116);
+      addLangRow(k, IN, 48, KW - 2 * IN, 1);
+      k = reihe("Ausrichtung", pt ? 190 : 124);
+      addOrientRow(k, IN, 50, KW - 2 * IN, 1);
       break;
     }
-    case 4: {  // Module aktivieren
+    case kWsWlan: {
+      lv_label_set_text(wizTitle_, "WLAN und Zugang");
+      char ap[200];
+      const String pw = deviceApPassword();
+      if (pw.length()) snprintf(ap, sizeof(ap), "%s: %s\n%s: %s", tr("Name"), deviceApSsid().c_str(), tr("Passwort"), pw.c_str());
+      else snprintf(ap, sizeof(ap), "%s: %s\n%s", tr("Name"), deviceApSsid().c_str(), tr("Der Access Point ist offen (ohne Passwort)."));
+      karte("Eigenes WLAN des Displays", ap, {{"AP-Name / Passwort \xC3\xA4ndern", onApOpen, this}});
+      karte("Externes WLAN", "Optional: mit dem Camping-WLAN verbinden.", {{"Externes WLAN verbinden", onWifiOpen, this}});
+      // Zugriffsschutz wird bewusst nur lokal gesetzt - deshalb hier und nicht in der Weboberflaeche.
+      karte("Einstellungen sch\xC3\xBCtzen",
+            deviceWebPasswordSet() ? "Konfigurationsseite ist passwortgesch\xC3\xBCtzt."
+                                   : "Ohne Passwort ist die Web-Konfiguration gesperrt.",
+            {{deviceWebPasswordSet() ? "Passwort \xC3\xA4ndern" : "Einstellungen sch\xC3\xBCtzen", onSecurityOpen, this}});
+      break;
+    }
+    case kWsHandy:
+      lv_label_set_text(wizTitle_, "Handy-App");
+      karte("Mit der Handy-App brauchst du kein WLAN: Sie verbindet sich per Bluetooth.",
+            "Koppeln geht jetzt oder sp\xC3\xA4ter unter Einstellungen > WLAN und Handy.",
+            {{"Handy koppeln", onPhoneOpen, this}}, 2);
+      break;
+    case kWsModule: {
       lv_label_set_text(wizTitle_, "Sensoren & Module");
-      mkLabel(b, "Aktiviere nur, was tats\xC3\xA4""chlich verbaut ist. Deaktivierte", 28, 20, MUTED, &uiFont14);
-      mkLabel(b, "Module erscheinen nicht im Dashboard und melden keine Fehler.", 28, 42, MUTED, &uiFont14);
+      karte("Aktiviere nur, was tats\xC3\xA4""chlich verbaut ist.",
+            "Deaktivierte Module erscheinen nicht im Dashboard, melden keine Fehler und ihr Schritt wird hier \xC3\xBC" "bersprungen.", {});
       for (int i = 0; i < 9; ++i) {
-        const int col = g_hochkant ? 0 : i / 5;   // Querformat: 2 Spalten, Hochkant: 1 Spalte
-        const int row = g_hochkant ? i : i % 5;
-        const int x = 28 + col * 470;
-        const int y = 78 + row * (g_hochkant ? 54 : 58);
-        if (g_neuerLook) {
-          lv_obj_t* kz = mkBox(b, x - 14, y - 6, g_hochkant ? 532 : 458, g_hochkant ? 46 : 48, WELL, 16, WELL);
-          lv_obj_remove_flag(kz, LV_OBJ_FLAG_CLICKABLE);
-        }
+        const int col = pt ? 0 : i / 5;
+        const int row = pt ? i : i % 5;
+        const int x = 30 + col * 460;
+        const int y = cy + 6 + row * (pt ? 54 : 56);
+        lv_obj_t* kz = mkBox(b, x - 14, y - 6, pt ? 528 : 452, 46, WELL, 16, LINE);
+        lv_obj_remove_flag(kz, LV_OBJ_FLAG_CLICKABLE);
         mkLabel(b, moduleName(kWizModuleOrder[i]), x, y + 6, TXT, &uiFont16);
         const bool on = moduleEnabled(wizModules_, kWizModuleOrder[i]);
-        wizSw_[i] = mkSwitch(b, x + (g_hochkant ? 450 : 360), y, on);
+        wizSw_[i] = mkSwitch(b, x + (pt ? 440 : 356), y, on);
         lv_obj_add_flag(wizSw_[i], LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_user_data(wizSw_[i], (void*)(intptr_t)i);
         lv_obj_add_event_cb(wizSw_[i], onWizModuleToggle, LV_EVENT_CLICKED, this);
       }
       break;
     }
-    case 5:  // BLE-Geraete (Sensor-Hub koppeln)
-      lv_label_set_text(wizTitle_, "BLE-Ger\xC3\xA4te");
-      // Live-Status: zeigt vor dem Suchen an, ob der Sensor-Hub schon verbunden ist.
-      wizLive_ = mkLabel(b, "...", 28, 24, GREEN, &uiFont18);
-      lv_label_set_long_mode(wizLive_, LV_LABEL_LONG_MODE_WRAP);
-      lv_obj_set_width(wizLive_, 880);
-      mkLabel(b, "Falls noch nicht gekoppelt, hier suchen (l\xC3\xA4uft im Hintergrund):", 28, 92, MUTED, &uiFont14);
-      mkAction(b, "Ger\xC3\xA4te suchen", 28, 122, 260, 56, nullptr, onScanBle, this);
-      mkLabel(b, "BMS und Victron werden in den n\xC3\xA4" "chsten beiden Schritten", 28, 206, MUTED, &uiFont14);
-      mkLabel(b, "zugeordnet - oder sp\xC3\xA4ter unter Einstellungen > Sensoren.", 28, 228, MUTED, &uiFont14);
+    case kWsZusatz: {
+      lv_label_set_text(wizTitle_, "Zusatzsensoren");
+      const char* titel[3] = {"Innensensor am Display", "CO2-Sensor", "Klimaanlage (Infrarot)"};
+      const char* was[3] = {"BME280 oder BMP280 am I2C-Anschluss des Displays.",
+                            "SCD41 an der Sensor-Box. Die Box muss daf\xC3\xBCr verbunden sein.",
+                            "Anlernen und Senden \xC3\xBC" "ber den Anschluss GPIO des Displays."};
+      const bool an[3] = {deviceInnenModus() != 0, last_.co2Mode == 0, ir::genutzt()};
+      const lv_event_cb_t ziel[3] = {onInnenOpen, onCo2Open, onAcSettings};
+      for (int i = 0; i < 3; ++i) {
+        lv_obj_t* k = reihe(titel[i], pt ? 180 : 100);
+        lv_obj_t* h = mkLabel(k, was[i], IN, 46, MUTED, &uiFont14);
+        lv_obj_set_width(h, pt ? KW - 2 * IN : KW - 360);
+        lv_label_set_long_mode(h, LV_LABEL_LONG_MODE_WRAP);
+        lv_obj_t* sw = mkSwitch(k, KW - IN - (pt ? 60 : 270), pt ? 14 : 34, an[i]);
+        lv_obj_add_flag(sw, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_ext_click_area(sw, 14);
+        lv_obj_set_user_data(sw, (void*)(intptr_t)i);
+        lv_obj_add_event_cb(sw, onZusatzSwitch, LV_EVENT_CLICKED, this);
+        mkAction(k, "Einstellen", pt ? IN : KW - IN - 170, pt ? 112 : 22, pt ? KW - 2 * IN : 170, 56, nullptr, ziel[i], this);
+      }
       break;
-    case 6:  // JBD-BMS
+    }
+    case kWsSensorbox:
+      lv_label_set_text(wizTitle_, "Sensor-Box");
+      karte("Verbindung zur Sensor-Box", "Sie wird per Bluetooth gekoppelt. Die Suche l\xC3\xA4uft im Hintergrund.",
+            {{"Ger\xC3\xA4te suchen", onScanBle, this}}, 2);
+      break;
+    case kWsBms:
       lv_label_set_text(wizTitle_, "Batterie / JBD-BMS");
-      wizLive_ = mkLabel(b, "Pr\xC3\xBC" "fe Verbindung ...", 28, 28, TXT, &uiFont18);
-      lv_label_set_long_mode(wizLive_, LV_LABEL_LONG_MODE_WRAP);
-      lv_obj_set_width(wizLive_, 880);
-      mkAction(b, "BMS suchen", 28, 120, 260, 56, nullptr, onPeriphBms, this);
-      mkLabel(b, "Der Sensor-ESP sucht, nicht das Display - das dauert ein paar Sekunden.",
-              28, 190, MUTED, &uiFont14);
-      mkLabel(b, "Kein BMS? Diesen Schritt \xC3\xBC" "berspringen.", 28, 300, MUTED, &uiFont14);
+      karte("Batterie zuordnen", "Die Sensor-Box sucht, nicht das Display - das dauert ein paar Sekunden.",
+            {{"BMS suchen", onPeriphBms, this}}, 3);
       break;
-    case 7:  // Victron
+    case kWsVictron:
       lv_label_set_text(wizTitle_, "Victron Solar");
-      wizLive_ = mkLabel(b, "Pr\xC3\xBC" "fe Verbindung ...", 28, 28, TXT, &uiFont18);
-      lv_label_set_long_mode(wizLive_, LV_LABEL_LONG_MODE_WRAP);
-      lv_obj_set_width(wizLive_, 880);
-      mkAction(b, "Victron suchen", 28, 120, 260, 56, nullptr, onPeriphVictron, this);
-      mkLabel(b, "Fuer Instant Readout wird zusaetzlich der Schl\xC3\xBCssel aus der",
-              28, 190, MUTED, &uiFont14);
-      mkLabel(b, "VictronConnect-App gebraucht (Produktinfo > Instant readout details).",
-              28, 212, MUTED, &uiFont14);
-      mkLabel(b, "Kein Victron? Diesen Schritt \xC3\xBC" "berspringen.", 28, 300, MUTED, &uiFont14);
+      karte("Solarregler zuordnen", "F\xC3\xBCr Bluetooth wird zus\xC3\xA4tzlich der Schl\xC3\xBCssel aus der VictronConnect-App gebraucht.",
+            {{"Victron suchen", onPeriphVictron, this}}, 3);
       break;
-    case 8: {  // Frischwassertank
+    case kWsWasser: {
       lv_label_set_text(wizTitle_, "Frischwassertank");
       char cap[64]; snprintf(cap, sizeof(cap), tr("Aktuelle Tankgr\xC3\xB6\xC3\x9F" "e: %.0f L"), (double)last_.tankCapacityL);
-      mkLabel(b, cap, 28, 22, TXT, &uiFont18);
-      mkLabel(b, "So kalibrierst du den Tank:", 28, 60, TXT, &uiFont16);
-      mkLabel(b, "1. Tankvolumen in Litern eingeben.", 28, 92, MUTED, &uiFont14);
-      mkLabel(b, "2. Tank vollst\xC3\xA4ndig leeren, dann \"Leer messen\" - der aktuell", 28, 116, MUTED, &uiFont14);
-      mkLabel(b, "   gemessene Abstand wird \xC3\xBC" "bernommen.", 28, 138, MUTED, &uiFont14);
-      mkLabel(b, "3. Tank vollst\xC3\xA4ndig f\xC3\xBCllen, dann \"Voll messen\".", 28, 164, MUTED, &uiFont14);
-      mkLabel(b, "4. Mit \"Speichern\" \xC3\xBC" "bernehmen.", 28, 188, MUTED, &uiFont14);
-      mkAction(b, "Tank kalibrieren", 28, 224, 260, 56, nullptr, onWaterCalOpen, this);
+      karte(cap, "Volumen eingeben, leer messen, voll messen, speichern.", {{"Tank kalibrieren", onWaterCalOpen, this}});
       break;
     }
-    case 9:  // Wasserwaage
-      lv_label_set_text(wizTitle_, "Digitale Wasserwaage");
-      wizLive_ = mkLabel(b, "Neigung ...", 28, 22, TXT, &uiFont18);
-      lv_label_set_long_mode(wizLive_, LV_LABEL_LONG_MODE_WRAP);
-      lv_obj_set_width(wizLive_, 880);
-      mkLabel(b, "Fahrzeugma\xC3\x9F" "e bestimmen, wie viel unterlegt / am St\xC3\xBCtzrad gedreht wird:", 28, 62, MUTED, &uiFont14);
-      mkAction(b, "Fahrzeugma\xC3\x9F" "e eingeben", 28, 90, 300, 56, nullptr, onLevelCalOpen, this);
-      mkLabel(b, "Danach eben ausrichten und die aktuelle Position als Nullpunkt setzen:", 28, 168, MUTED, &uiFont14);
-      mkAction(b, "Aktuelle Position als Referenz", 28, 196, 320, 56, nullptr, onZeroLevel, nullptr);
+    case kWsGas:
+      lv_label_set_text(wizTitle_, "Gasflasche");
+      karte("Gas messen", "W\xC3\xA4hle, womit gemessen wird: Waage, Mopeka oder Senso4s.", {{"Gas einrichten", onGasOpen, this}});
       break;
-    case 10: {  // Temperaturfuehler zuordnen
+    case kWsFuehler:
       lv_label_set_text(wizTitle_, "Temperaturf\xC3\xBChler");
-      mkLabel(b, "Ordne hier die Temperaturf\xC3\xBChler (DS18B20) zu.", 28, 20, MUTED, &uiFont14);
-      mkLabel(b, "Ein F\xC3\xBChler wird erkannt, indem du ihn anfasst: sein Wert steigt.", 28, 42, MUTED, &uiFont14);
-      wizLive_ = mkLabel(b, "...", 28, 84, TXT, &uiFont16);
-      lv_label_set_long_mode(wizLive_, LV_LABEL_LONG_MODE_WRAP);
-      lv_obj_set_width(wizLive_, g_hochkant ? 500 : 860);
-      mkAction(b, "F\xC3\xBChler zuordnen", 28, 188, 320, 56, nullptr, onRomOpen, this);
-      mkLabel(b, "\"\xC3\x9C" "berspringen\" ist m\xC3\xB6glich.", 28, 258, MUTED, &uiFont14);
+      karte("F\xC3\xBChler zuordnen", "Ein F\xC3\xBChler wird erkannt, indem du ihn anfasst: sein Wert steigt.",
+            {{"F\xC3\xBChler zuordnen", onRomOpen, this}}, 3);
       deviceRequestRomList();
       break;
-    }
-    case 11: {  // Landstrom / Strompreis
-      lv_label_set_text(wizTitle_, "Landstrom / Strompreis");
-      mkLabel(b, "Strompreis (EUR/kWh)", 28, 24, TXT, &uiFont18);
-      wizPriceTA_ = lv_textarea_create(b);
-      lv_textarea_set_one_line(wizPriceTA_, true);
-      lv_textarea_set_accepted_chars(wizPriceTA_, "0123456789.,");
-      lv_textarea_set_max_length(wizPriceTA_, 5);
-      char pr[12]; snprintf(pr, sizeof(pr), "%.2f", (double)last_.energyPricePerKwh); comma(pr);
-      lv_textarea_set_text(wizPriceTA_, pr);
-      lv_obj_set_pos(wizPriceTA_, 28, 58); lv_obj_set_size(wizPriceTA_, 220, 54);
-      lv_obj_set_style_text_font(wizPriceTA_, &uiFont20, 0);
-      lv_obj_t* kb = lv_keyboard_create(b);
-      lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_NUMBER);
-      lv_obj_set_size(kb, 900, 210); lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, -6);
-      lv_keyboard_set_textarea(kb, wizPriceTA_);
+    case kWsWaage:
+      lv_label_set_text(wizTitle_, "Digitale Wasserwaage");
+      karte("Fahrzeugma\xC3\x9F" "e", "Sie bestimmen, wie viel unterlegt oder am St\xC3\xBCtzrad gedreht wird.",
+            {{"Fahrzeugma\xC3\x9F" "e eingeben", onLevelCalOpen, this}});
+      karte("Nullpunkt", "Wohnwagen eben ausrichten und die aktuelle Position \xC3\xBC" "bernehmen.",
+            {{"Als Referenz setzen", onZeroLevel, nullptr}}, 1);
+      break;
+    case kWsLandstrom: {
+      lv_label_set_text(wizTitle_, "Landstrom");
+      karte("Stromz\xC3\xA4hler (Shelly)", "Der Shelly, \xC3\xBC" "ber den der gesamte Landstrom l\xC3\xA4uft.",
+            {{"Shelly ausw\xC3\xA4hlen", onShellyOpen, this}}, 2);
+      karte("Strompreis", "F\xC3\xBCr die Landstromkosten.", {{"Strompreis \xC3\xA4ndern", onPriceOpen, this}});
+      karte("Absicherung Stellplatz", "F\xC3\xBCr die Warnung bei zu hoher Last.", {{"Absicherung w\xC3\xA4hlen", onShoreOpen, this}});
       break;
     }
-    case 12: {  // Handy-App ueber Bluetooth koppeln
-      lv_label_set_text(wizTitle_, "Handy-App");
-      mkLabel(b, "Mit der Handy-App brauchst du kein WLAN: Sie verbindet sich per Bluetooth.", 28, 24, TXT, &uiFont18);
-      mkLabel(b, "Koppeln geht jetzt oder sp\xC3\xA4ter unter Einstellungen > WLAN und Handy.", 28, 56, MUTED, &uiFont14);
-      wizLive_ = mkLabel(b, "...", 28, 100, TXT, &uiFont16);
-      mkAction(b, "Handy koppeln", 28, 150, 320, 56, nullptr, onPhoneOpen, this);
-      mkLabel(b, "\"\xC3\x9C" "berspringen\" ist m\xC3\xB6glich.", 28, 220, MUTED, &uiFont14);
+    case kWsLaden:
+      lv_label_set_text(wizTitle_, "Ladesteuerung");
+      karte("Ladeger\xC3\xA4t automatisch schalten (optional)",
+            "Braucht einen eigenen Shelly-Plug nur am Ladeger\xC3\xA4t. Ohne ihn diesen Schritt \xC3\xBC" "berspringen.",
+            {{"Ladesteuerung einrichten", onLadeOpen, this}}, 2);
       break;
-    }
-    case 13:  // Abschluss / Zusammenfassung
+    case kWsWarnungen:
+      lv_label_set_text(wizTitle_, "Warnungen");
+      karte("Frost, Tank und Absicherung", "Liegt der Wassertank innen oder au\xC3\x9F" "en, und ab welcher Temperatur soll gewarnt werden?",
+            {{"Einstellen", onWarnSettings, this}}, 2);
+      break;
+    case kWsAbschluss:
       lv_label_set_text(wizTitle_, "Abschluss");
-      mkLabel(b, "\xC3\x9C" "bersicht der aktiven Komponenten:", 28, 20, TXT, &uiFont18);
-      wizLive_ = mkLabel(b, "...", 28, 58, TXT, &uiFont16);
-      lv_label_set_long_mode(wizLive_, LV_LABEL_LONG_MODE_WRAP);
-      lv_obj_set_width(wizLive_, 880);
+      karte("\xC3\x9C" "bersicht der aktiven Komponenten", nullptr, {}, 11);
       break;
     default: break;
   }
   wizRefreshLive();
-  if (g_hochkant && step != 4) wizReflowHochkant();
 }
 
-// Hochkant: Der Inhalt eines Schrittes ist fuer 944 Pixel Breite mit festen Zeilenumbruechen
-// gebaut. Hier werden zusammengehoerende Textzeilen wieder zu einem Absatz verbunden und
-// alles von oben nach unten in die schmale Spalte gesetzt (Abstaende bleiben erhalten).
-void KnausUi::wizReflowHochkant() {
-  constexpr int INNER = 504, MAXC = 40;
-  lv_obj_t* body = wizBody_;
-  struct E { lv_obj_t* o; int x, y, h; bool label; };
-  E e[MAXC];
-  int n = 0;
-  const uint32_t cc = lv_obj_get_child_count(body);
-  lv_obj_update_layout(body);
-  for (uint32_t i = 0; i < cc && n < MAXC; ++i) {
-    lv_obj_t* c = lv_obj_get_child(body, i);
-    if (lv_obj_get_class(c) == &lv_keyboard_class) {   // Tastatur: schmal, unten
-      lv_obj_set_size(c, 540, 260); lv_obj_align(c, LV_ALIGN_BOTTOM_MID, 0, -6); continue;
-    }
-    e[n++] = {c, lv_obj_get_style_x(c, LV_PART_MAIN), lv_obj_get_style_y(c, LV_PART_MAIN),
-              lv_obj_get_height(c), lv_obj_check_type(c, &lv_label_class)};
+void KnausUi::onZusatzSwitch(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  lv_obj_t* sw = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+  const int i = (int)(intptr_t)lv_obj_get_user_data(sw);
+  bool an = false;
+  if (i == 0) {
+    deviceSetInnenAn(deviceInnenModus() == 0);
+    self->refreshInnenSub();
+    an = deviceInnenModus() != 0;
+  } else if (i == 1) {
+    const bool war = self->last_.co2Mode == 0;
+    an = !war;
+    if (!deviceCo2Config(war, self->last_.co2Asc != 0)) { showToast("Sensor-Box nicht erreichbar"); an = war; }
+    else self->last_.co2Mode = an ? 0 : 1;   // bis die Sensor-Box den neuen Stand meldet
+  } else {
+    ir::setzeGenutzt(!ir::genutzt());
+    an = ir::genutzt();
   }
-  for (int i = 1; i < n; ++i) {   // nach y, dann x sortieren
-    E t = e[i]; int j = i - 1;
-    while (j >= 0 && (e[j].y > t.y || (e[j].y == t.y && e[j].x > t.x))) { e[j + 1] = e[j]; --j; }
-    e[j + 1] = t;
-  }
-  // Folgezeilen (gleiche Schrift und Farbe, gleicher Rand, kleiner Abstand) anhaengen.
-  for (int i = 1; i < n; ++i) {
-    E& a = e[i - 1]; E& b = e[i];
-    if (!a.label || !b.label || a.o == wizLive_ || b.o == wizLive_) continue;
-    const int dy = b.y - a.y;
-    if (b.x != a.x || dy <= 0 || dy > 30) continue;
-    if (lv_obj_get_style_text_font(a.o, LV_PART_MAIN) != lv_obj_get_style_text_font(b.o, LV_PART_MAIN)) continue;
-    if (lv_color_to_u32(lv_obj_get_style_text_color(a.o, LV_PART_MAIN)) !=
-        lv_color_to_u32(lv_obj_get_style_text_color(b.o, LV_PART_MAIN))) continue;
-    const char* bt = lv_label_get_text(b.o);
-    if (!bt || !*bt) continue;
-    const char* z = bt; while (*z == ' ') ++z;
-    if (z[0] >= '0' && z[0] <= '9' && z[1] == '.') continue;   // neuer nummerierter Punkt
-    char buf[300];
-    snprintf(buf, sizeof(buf), "%s %s", lv_label_get_text(a.o), z);
-    lv_label_set_text(a.o, buf);
-    a.h = b.y + b.h - a.y;   // Unterkante der angehaengten Zeile merken (Abstand zum Folgenden)
-    lv_obj_delete(b.o);
-    for (int k = i; k < n - 1; ++k) e[k] = e[k + 1];
-    --n; --i;
-  }
-  int cur = n ? e[0].y : 20, prevBottom = cur;
-  for (int i = 0; i < n; ++i) {
-    lv_obj_t* o = e[i].o;
-    if (e[i].label) { lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_WRAP); lv_obj_set_width(o, INNER); }
-    else if (lv_obj_get_width(o) > INNER) lv_obj_set_width(o, INNER);
-    if (o == wizLive_) lv_obj_set_style_min_height(o, 56, 0);
-    int gap = e[i].y - prevBottom; if (i == 0) gap = 0; else if (gap < 8) gap = 8; else if (gap > 30) gap = 30;
-    cur += gap;
-    lv_obj_set_pos(o, 28, cur);
-    lv_obj_update_layout(body);
-    cur += lv_obj_get_height(o);
-    prevBottom = e[i].y + e[i].h;
-  }
+  setSwitchState(sw, an);
 }
 
 bool KnausUi::wizCommitStep(int step) {
   switch (step) {
-    case 2:  // Helligkeit persistieren (live bereits angewandt)
+    case kWsAnzeige:  // Helligkeit persistieren (live bereits angewandt)
       if (wizBrightSlider_) deviceSaveDisplay((int)lv_slider_get_value(wizBrightSlider_), deviceLoadNight());
       return true;
-    case 4:  // Modul-Maske speichern + Uebersicht-Sichtbarkeit angleichen
+    case kWsModule:   // Modul-Maske speichern + Uebersicht-Sichtbarkeit angleichen
       deviceSetModulesMask(wizModules_);
       sensorOn_[0] = moduleEnabled(wizModules_, Module::Inside);
       sensorOn_[1] = moduleEnabled(wizModules_, Module::Outside);
@@ -6477,17 +6608,6 @@ bool KnausUi::wizCommitStep(int step) {
       sensorOn_[3] = moduleEnabled(wizModules_, Module::Gas);
       applySensorVisibility();
       return true;
-    case 11: {  // Strompreis validieren + speichern
-      if (!wizPriceTA_) return true;
-      char v[16]; snprintf(v, sizeof(v), "%s", lv_textarea_get_text(wizPriceTA_));
-      for (char* p = v; *p; ++p) if (*p == ',') *p = '.';
-      const float price = atof(v);
-      if (price <= 0 || price > 10 || !deviceSetEnergyPrice(price)) {
-        showToast("Strompreis 0,01 - 10,00 EUR/kWh");
-        return false;  // Schritt nicht verlassen
-      }
-      return true;
-    }
     default:
       return true;
   }
@@ -6498,11 +6618,11 @@ void KnausUi::wizRefreshLive() {
   const uint16_t mask = deviceModulesMask();
   const SystemStatusReport r = computeSystemStatus(last_, mask, millis());
   char t[220];
-  if (wizStep_ == 5) {  // Sensor-Hub-Kopplung: Status schon vor dem Suchen zeigen
+  if (wizStep_ == kWsSensorbox) {  // Sensor-Hub-Kopplung: Status schon vor dem Suchen zeigen
     if (last_.sensorOnline) snprintf(t, sizeof(t), "Sensor-Hub bereits verbunden - kein Suchen n\xC3\xB6tig.");
     else snprintf(t, sizeof(t), "Noch kein Sensor-Hub verbunden.");
     lv_obj_set_style_text_color(wizLive_, lv_color_hex(last_.sensorOnline ? GREEN : AMBER), 0);
-  } else if (wizStep_ == 6) {  // BMS
+  } else if (wizStep_ == kWsBms) {  // BMS
     const ModuleStatus& m = r.modules[(int)Module::Bms];
     if (m.state == ModState::Ok)
       snprintf(t, sizeof(t), tr("BMS verbunden\n%.2f V  |  %.0f %% SoC  |  %d Zellen"),
@@ -6510,7 +6630,7 @@ void KnausUi::wizRefreshLive() {
     else
       snprintf(t, sizeof(t), tr("BMS: %s\n(%s)"), modStateName(m.state), tr(m.message));
     comma(t);
-  } else if (wizStep_ == 7) {  // Victron
+  } else if (wizStep_ == kWsVictron) {  // Victron
     const ModuleStatus& m = r.modules[(int)Module::Victron];
     if (m.state == ModState::Ok)
       snprintf(t, sizeof(t), tr("Victron verbunden\n%.0f W Solar  |  %.1f V Batterie"),
@@ -6518,7 +6638,7 @@ void KnausUi::wizRefreshLive() {
     else
       snprintf(t, sizeof(t), tr("Victron: %s\n(%s)"), modStateName(m.state), tr(m.message));
     comma(t);
-  } else if (wizStep_ == 9) {  // Wasserwaage
+  } else if (wizStep_ == kWsWaage) {  // Wasserwaage
     const ModuleStatus& m = r.modules[(int)Module::Level];
     if (m.state == ModState::Ok)
       snprintf(t, sizeof(t), tr("Neigung: L/R %+.0f mm  |  V/H %+.0f mm"),
@@ -6526,7 +6646,7 @@ void KnausUi::wizRefreshLive() {
     else
       snprintf(t, sizeof(t), tr("Sensor: %s (%s)"), modStateName(m.state), m.message);
     comma(t);
-  } else if (wizStep_ == 10) {  // Temperaturfuehler
+  } else if (wizStep_ == kWsFuehler) {  // Temperaturfuehler
     DeviceRomSensor rs[8];
     const size_t n = deviceRomResults(rs, 8);
     bool aussen = false, vorzelt = false;
@@ -6534,12 +6654,12 @@ void KnausUi::wizRefreshLive() {
     snprintf(t, sizeof(t), tr("F\xC3\xBChler gefunden: %d\n%s: %s\n%s: %s"), (int)n,
              tr("Au\xC3\x9F" "en"), aussen ? tr("zugeordnet") : tr("nicht zugeordnet"),
              deviceAwningLabel() ? tr("Vorzelt") : tr("Innen 2"), vorzelt ? tr("zugeordnet") : tr("nicht zugeordnet"));
-  } else if (wizStep_ == 12) {  // Handy-App
+  } else if (wizStep_ == kWsHandy) {  // Handy-App
     const int n = phoneble::phoneCount();
     if (n > 0) snprintf(t, sizeof(t), tr("Gekoppelte Handys: %d"), n);
     else snprintf(t, sizeof(t), "%s", tr("Noch kein Handy gekoppelt."));
     lv_obj_set_style_text_color(wizLive_, lv_color_hex(n > 0 ? GREEN : AMBER), 0);
-  } else if (wizStep_ == 13) {  // Zusammenfassung
+  } else if (wizStep_ == kWsAbschluss) {  // Zusammenfassung
     int n = 0;
     n += snprintf(t + n, sizeof(t) - n, tr("Gesamtstatus: %s\n"), severityName(r.overall));
     for (int i = 0; i < 9 && n < (int)sizeof(t) - 40; ++i) {
@@ -6550,6 +6670,23 @@ void KnausUi::wizRefreshLive() {
                     (m.state == ModState::Ok ? "+" : m.severity == Severity::Warning ? "!" : "-"),
                     moduleName(id));
     }
+  } else if (wizStep_ == kWsLandstrom) {
+    const String h = deviceShellyHost();
+    if (h.length()) snprintf(t, sizeof(t), tr("Shelly: %s"), h.c_str());
+    else snprintf(t, sizeof(t), "%s", tr("Noch kein Shelly eingetragen."));
+    const size_t n = strlen(t);
+    char pr[64];
+    snprintf(pr, sizeof(pr), tr("Strompreis: %.2f EUR/kWh"), (double)last_.energyPricePerKwh);
+    comma(pr);
+    snprintf(t + n, sizeof(t) - n, "\n%s", pr);
+  } else if (wizStep_ == kWsLaden) {
+    const ladest::Status l = ladest::status();
+    if (!l.eingerichtet) snprintf(t, sizeof(t), "%s", tr("Noch kein Plug eingerichtet"));
+    else snprintf(t, sizeof(t), "%s\n%s", l.ip, tr(l.bestaetigt ? "Eingerichtet und getestet" : "Schalttest fehlt noch"));
+  } else if (wizStep_ == kWsWarnungen) {
+    const warnz::Einstellungen& w = warnz::einstellungen();
+    snprintf(t, sizeof(t), tr("Tank: %s\nAlarm ab %.0f \xC2\xB0""C, %d A"), tr(w.tankAussen ? "Au\xC3\x9F" "en" : "Innen"),
+             (double)w.frostAlarmC, w.absicherungA);
   } else {
     return;
   }
@@ -6562,15 +6699,18 @@ void KnausUi::onWizNext(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
   if (s->wizStep_ >= kWizSteps) { s->wizFinish(); return; }
   if (!s->wizCommitStep(s->wizStep_)) return;   // Validierung fehlgeschlagen -> bleiben
-  s->wizShowStep(s->wizStep_ + 1);
+  const int n = s->wizNachbar(s->wizStep_, 1);
+  s->wizShowStep(n ? n : kWizSteps);
 }
 void KnausUi::onWizBack(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
-  if (s->wizStep_ > 1) s->wizShowStep(s->wizStep_ - 1);
+  const int n = s->wizNachbar(s->wizStep_, -1);
+  if (n) s->wizShowStep(n);
 }
 void KnausUi::onWizSkip(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
-  if (s->wizStep_ < kWizSteps) s->wizShowStep(s->wizStep_ + 1);
+  const int n = s->wizNachbar(s->wizStep_, 1);
+  if (n) s->wizShowStep(n);
 }
 void KnausUi::onWizModuleToggle(lv_event_t* e) {
   auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
@@ -6836,6 +6976,8 @@ void KnausUi::showWarnSettings() {
   const warnz::Einstellungen& e = warnz::einstellungen();
   for (int i = 0; i < 2; ++i)
     if (wsTank_[i]) lv_obj_set_style_bg_color(wsTank_[i], lv_color_hex((i == 1) == e.tankAussen ? SELECTED : PANEL2), 0);
+  for (int i = 0; i < 2; ++i)
+    if (wsAutark_[i]) lv_obj_set_style_bg_color(wsAutark_[i], lv_color_hex((i == 1) == e.autark ? SELECTED : PANEL2), 0);
   for (int i = 0; i < 5; ++i)
     if (wsFuse_[i]) lv_obj_set_style_bg_color(wsFuse_[i],
         lv_color_hex(warnregel::kAbsicherungen[i] == e.absicherungA ? SELECTED : PANEL2), 0);
@@ -6851,6 +6993,14 @@ void KnausUi::onTankPlace(lv_event_t* e) {
   auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
   warnz::Einstellungen w = warnz::einstellungen();
   w.tankAussen = lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e))) != nullptr;
+  warnz::setzeEinstellungen(w);
+  self->showWarnSettings();
+}
+
+void KnausUi::onAutark(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  warnz::Einstellungen w = warnz::einstellungen();
+  w.autark = lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e))) != nullptr;
   warnz::setzeEinstellungen(w);
   self->showWarnSettings();
 }
@@ -6883,8 +7033,8 @@ void KnausUi::openWarnSettings() {
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
   lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
-  const int32_t W = g_hochkant ? 560 : 800, H = 440;
-  lv_obj_t* p = mkBox(modal_, g_hochkant ? 20 : 112, g_hochkant ? 240 : 80, W, H, PANEL, 22, LINE);
+  const int32_t W = g_hochkant ? 560 : 800, H = 520;
+  lv_obj_t* p = mkBox(modal_, g_hochkant ? 20 : 112, g_hochkant ? 220 : 40, W, H, PANEL, 22, LINE);
   lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
   mkLabel(p, "Warnungen einstellen", 24, 16, TXT, &uiFont24);
   mkAction(p, "X", W - 64, 7, 48, 48, nullptr, onCloseModal, this);
@@ -6907,7 +7057,469 @@ void KnausUi::openWarnSettings() {
   }
   mkLabel(p, "Absicherung Stellplatz", 24, 326, TXT, &uiFont18);
   addFuseRow(p, 360, W - 48);
+  mkLabel(p, "Autarkes Stehen", 24, 440, TXT, &uiFont18);
+  lv_obj_t* hint = mkLabel(p, "Keine Meldung, wenn ein Shelly fehlt", 24, 468, MUTED, &uiFont14);
+  lv_obj_set_width(hint, W - 24 - 2 * 130 - 40);
+  for (int i = 0; i < 2; ++i) {
+    wsAutark_[i] = mkAction(p, i ? "An" : "Aus", W - 24 - 2 * 130 - 10 + i * 140, 440, 130, 52, nullptr, onAutark, this);
+    lv_obj_set_user_data(wsAutark_[i], (void*)(intptr_t)i);
+  }
   showWarnSettings();
+}
+
+// ---- Kurzanleitung ("?") --------------------------------------------------
+// Eigene Ebene ueber Assistent oder Dialog: Schliessen laesst beides, wie es war.
+void KnausUi::openHilfe(const char* titel, const char* text) {
+  if (hilfe_) return;
+  hilfe_ = mkBox(lv_screen_active(), 0, 0, g_hochkant ? 600 : 1024, g_hochkant ? 1024 : 600, 0x000000, 0, 0x000000);
+  lv_obj_set_style_bg_opa(hilfe_, LV_OPA_70, 0);
+  lv_obj_add_flag(hilfe_, LV_OBJ_FLAG_CLICKABLE);
+  const int32_t W = g_hochkant ? 560 : 800, H = g_hochkant ? 760 : 520;
+  lv_obj_t* p = mkBox(hilfe_, g_hochkant ? 20 : 112, g_hochkant ? 130 : 40, W, H, PANEL, 22, LINE);
+  mkLabel(p, "Kurzanleitung", 24, 14, CYAN, &uiFont16);
+  mkLabel(p, titel, 24, 38, TXT, &uiFont24);
+  mkAction(p, "X", W - 72, 10, 56, 56, nullptr, onHilfeZu, this);
+  lv_obj_t* box = mkBox(p, 16, 84, W - 32, H - 100, WELL, 14, LINE);
+  lv_obj_add_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(box, LV_DIR_VER);
+  lv_obj_t* l = mkLabel(box, text, 18, 16, TXT, &uiFont18);
+  lv_obj_set_width(l, W - 32 - 36);
+  lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_set_style_text_line_space(l, 6, 0);
+}
+void KnausUi::onHilfeZu(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  if (s->hilfe_) lv_obj_delete_async(s->hilfe_);
+  s->hilfe_ = nullptr;
+}
+void KnausUi::onWizHelp(lv_event_t* e) {
+  auto* s = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const int i = s->wizStep_ - 1;
+  if (i >= 0 && i < kWizSteps) s->openHilfe(lv_label_get_text(s->wizTitle_), kWizHilfe[i]);
+}
+void KnausUi::onLadeHelp(lv_event_t* e) {
+  static_cast<KnausUi*>(lv_event_get_user_data(e))->openHilfe("Ladesteuerung", kWizHilfe[kWsLaden - 1]);
+}
+
+// ---- Shellys zuordnen: Landstrom und Ladegeraet ----------------------------
+namespace {
+enum : int { kShSuchen = 1, kShLandWeg, kShLadeWeg, kShSchalttest, kShLand = 20, kShLade = 40 };
+
+uint32_t shellyKennung() {
+  const ladest::Status s = ladest::status();
+  ladest::Fund f[ladest::kMaxFunde];
+  const int n = ladest::funde(f, ladest::kMaxFunde);
+  uint32_t k = 2166136261U;
+  auto misch = [&k](uint32_t v) { k = (k ^ v) * 16777619U; };
+  auto text = [&](const char* c) { for (; *c; ++c) misch(static_cast<uint8_t>(*c)); misch(0); };
+  misch(s.sucht); misch(s.eingerichtet); misch(s.bestaetigt); misch(n);
+  misch(WiFi.softAPgetStationNum());
+  text(s.ip); text(deviceShellyHost().c_str());
+  for (int i = 0; i < n; ++i) { text(f[i].ip); text(f[i].id); }
+  return k ? k : 1;
+}
+}  // namespace
+
+void KnausUi::onShellyOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openShellyModal(); }
+
+void KnausUi::openShellyModal() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  const int32_t W = g_hochkant ? 560 : 800, H = g_hochkant ? 760 : 540;
+  lv_obj_t* p = mkBox(modal_, g_hochkant ? 20 : 112, g_hochkant ? 130 : 30, W, H, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Shellys zuordnen", 24, 16, TXT, &uiFont24);
+  mkAction(p, "X", W - 64, 7, 48, 48, nullptr, onCloseModal, this);
+  mkAction(p, "?", W - 120, 7, 48, 48, nullptr, onLadeHelp, this);
+  shellyBody_ = mkBox(p, 16, 64, W - 32, H - 80, WELL, 14, LINE);
+  lv_obj_add_flag(shellyBody_, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(shellyBody_, LV_DIR_VER);
+  shellyOpen_ = true;
+  shellyStand_ = 0;
+  ladest::sucheAnfordern();
+  refreshShellyModal();
+}
+
+void KnausUi::refreshShellyModal() {
+  if (!shellyBody_) return;
+  const uint32_t k = shellyKennung();
+  if (k != shellyStand_) { shellyStand_ = k; buildShellyBody(); }
+}
+
+// Wird nur aus refreshShellyModal() gerufen - nie aus einem Knopf, der dabei geloescht wuerde.
+void KnausUi::buildShellyBody() {
+  lv_obj_clean(shellyBody_);
+  const ladest::Status s = ladest::status();
+  const String land = deviceShellyHost();
+  const int32_t W = (g_hochkant ? 560 : 800) - 32;
+  auto knopf = [&](const char* txt, int32_t x, int32_t y, int32_t w, int code, bool an) {
+    lv_obj_t* k = mkAction(shellyBody_, txt, x, y, w, 52, nullptr, onShellyRolle, this);
+    lv_obj_set_user_data(k, (void*)(intptr_t)code);
+    if (an) lv_obj_set_style_bg_color(k, lv_color_hex(SELECTED), 0);
+  };
+  char z[96];
+  snprintf(z, sizeof(z), tr("Landstrom: %s"), land.length() ? land.c_str() : tr("keiner"));
+  mkLabel(shellyBody_, z, 16, 26, TXT, &uiFont18);
+  if (land.length()) knopf("Abw\xC3\xA4hlen", W - 176, 10, 160, kShLandWeg, false);
+  snprintf(z, sizeof(z), tr("Ladeger\xC3\xA4t: %s"), s.eingerichtet ? s.ip : tr("keiner"));
+  mkLabel(shellyBody_, z, 16, 88, TXT, &uiFont18);
+  if (s.eingerichtet) knopf("Abw\xC3\xA4hlen", W - 176, 72, 160, kShLadeWeg, false);
+  knopf(s.sucht ? "Suche l\xC3\xA4uft ..." : "Neu suchen", 16, 136, 260, kShSuchen, false);
+  if (s.eingerichtet && !s.bestaetigt) knopf("Weiter zum Schalttest", 288, 136, 300, kShSchalttest, true);
+
+  ladest::Fund f[ladest::kMaxFunde];
+  const int n = ladest::funde(f, ladest::kMaxFunde);
+  int32_t y = 204;
+  if (!n && !s.sucht) {
+    mkLabel(shellyBody_, "Kein Shelly gefunden", 16, y, MUTED, &uiFont16);
+    // Sagt, wo zu suchen ist: Sind die Shellys ueberhaupt in diesem WLAN?
+    const int dran = WiFi.softAPgetStationNum();
+    snprintf(z, sizeof(z), tr("Ger\xC3\xA4te im WLAN des Displays: %d"), dran);
+    mkLabel(shellyBody_, z, 16, y + 30, dran ? TXT : AMBER, &uiFont16);
+    lv_obj_t* h = mkLabel(shellyBody_, dran ? "Verbunden, aber keiner antwortet als Shelly. Gleich noch einmal suchen."
+                                           : "Kein Ger\xC3\xA4t verbunden. Shellys in das WLAN des Displays bringen.",
+                          16, y + 60, MUTED, &uiFont16);
+    lv_obj_set_width(h, W - 32);
+    lv_label_set_long_mode(h, LV_LABEL_LONG_MODE_WRAP);
+  }
+  for (int i = 0; i < n; ++i) {
+    snprintf(z, sizeof(z), "%s   %s", f[i].typ, f[i].ip);
+    mkLabel(shellyBody_, z, 16, y + (g_hochkant ? 4 : 16), TXT, &uiFont18);
+    const int32_t by = g_hochkant ? y + 34 : y, bw = g_hochkant ? 240 : 170;
+    const int32_t x1 = g_hochkant ? 16 : W - 16 - 2 * bw - 10;
+    const bool istLand = land == f[i].ip, istLade = s.eingerichtet && strcmp(s.ip, f[i].ip) == 0;
+    knopf("Landstrom", x1, by, bw, kShLand + i, istLand);
+    if (f[i].schaltbar) knopf("Ladeger\xC3\xA4t", x1 + bw + 10, by, bw, kShLade + i, istLade);
+    y += g_hochkant ? 100 : 62;
+  }
+}
+
+void KnausUi::onShellyRolle(lv_event_t* e) {
+  const int code = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e)));
+  ladest::Fund f[ladest::kMaxFunde];
+  const int n = ladest::funde(f, ladest::kMaxFunde);
+  const ladest::Status s = ladest::status();
+  if (code == kShSuchen) { if (!s.sucht) ladest::sucheAnfordern(); }
+  else if (code == kShLandWeg) ladest::setzeLandstrom("");
+  else if (code == kShLadeWeg) ladest::entfernen();
+  else if (code == kShSchalttest) {
+    lv_async_call([](void* u) { static_cast<KnausUi*>(u)->openLadeModal(); }, lv_event_get_user_data(e));
+  } else if (code >= kShLade && code - kShLade < n) {
+    const ladest::Fund& g = f[code - kShLade];
+    // Nochmal antippen waehlt ab.
+    if (s.eingerichtet && strcmp(s.ip, g.ip) == 0) ladest::entfernen();
+    else if (!ladest::zuweisen(g.ip, true)) showToast("Nicht m\xC3\xB6glich");
+  } else if (code >= kShLand && code - kShLand < n) {
+    const ladest::Fund& g = f[code - kShLand];
+    if (!ladest::setzeLandstrom(deviceShellyHost() == g.ip ? "" : g.ip)) showToast("Nicht m\xC3\xB6glich");
+  }
+}
+
+// ---- Ladesteuerung: Plug am Ladegeraet -------------------------------------
+namespace {
+enum : int { kLadeSuchen = 1, kLadeTest, kLadeBestaetigen, kLadeEntfernen, kLadeVollAuto, kLadeVollJetzt,
+             kLadeMinTief, kLadeMinHoch, kLadeMaxTief, kLadeMaxHoch, kLadeAuswahl,
+             kLadeAbfAn, kLadeAbfAus, kLadeZielM, kLadeZielP, kLadeProfil = 40 };
+
+const char* ladeGrund(lade::Grund g) {
+  switch (g) {
+    case lade::Grund::Aus:          return "Automatik aus";
+    case lade::Grund::KeineDaten:   return "Keine Werte vom BMS - zur Sicherheit wird geladen";
+    case lade::Grund::Notladung:    return "Notladung: Batterie fast leer";
+    case lade::Grund::VollJetzt:    return "L\xC3\xA4" "dt voll auf Wunsch";
+    case lade::Grund::Vollladung:   return "Regelm\xC3\xA4\xC3\x9F" "ige Vollladung";
+    case lade::Grund::UnterMinimum: return "L\xC3\xA4" "dt bis zum oberen Ziel";
+    case lade::Grund::ImFenster:    return "Ladestand im Fenster";
+    case lade::Grund::ObenErreicht: return "Ziel erreicht";
+    case lade::Grund::SolarReicht:  return "Solar liefert, Netzladen wartet";
+    case lade::Grund::ZuKalt:       return "Batterie zu kalt zum Laden";
+    case lade::Grund::Abfahrt:      return "Bereit zur Abfahrt";
+  }
+  return "";
+}
+const char* ladeBefund(lade::Befund b) {
+  switch (b) {
+    case lade::Befund::Laedt:                return "Ladeger\xC3\xA4t arbeitet";
+    case lade::Befund::VerbrauchFrisstAlles: return "Verbrauch h\xC3\xB6her als die Ladeleistung";
+    case lade::Befund::Fertig:               return "Batterie voll";
+    case lade::Befund::LaedtNicht:           return "Ladeger\xC3\xA4t l\xC3\xA4" "dt nicht - bitte pr\xC3\xBC" "fen";
+    default:                                 return "";
+  }
+}
+// "morgen 09:00" bzw. "05.01. 09:00", auf volle Viertelstunden gerundet.
+void ladeZeitpunkt(uint32_t epoche, char* ziel, size_t n) {
+  const time_t t = static_cast<time_t>((epoche + 450) / 900 * 900), jetzt = time(nullptr), morgen = jetzt + 86400;
+  struct tm a, h, m;
+  localtime_r(&t, &a); localtime_r(&jetzt, &h); localtime_r(&morgen, &m);
+  if (a.tm_yday == h.tm_yday && a.tm_year == h.tm_year) snprintf(ziel, n, "%s %02d:%02d", tr("heute"), a.tm_hour, a.tm_min);
+  else if (a.tm_yday == m.tm_yday && a.tm_year == m.tm_year) snprintf(ziel, n, "%s %02d:%02d", tr("morgen"), a.tm_hour, a.tm_min);
+  else snprintf(ziel, n, "%02d.%02d. %02d:%02d", a.tm_mday, a.tm_mon + 1, a.tm_hour, a.tm_min);
+}
+uint32_t ladeKennung(const ladest::Status& s) {
+  ladest::Fund f[ladest::kMaxFunde];
+  const int n = ladest::funde(f, ladest::kMaxFunde);
+  uint32_t k = 2166136261U;
+  auto misch = [&k](uint32_t v) { k = (k ^ v) * 16777619U; };
+  misch(s.eingerichtet); misch(s.bestaetigt); misch(s.sucht); misch(s.testet); misch(s.testFertig);
+  misch(static_cast<uint32_t>(s.profil)); misch(s.eigenMin); misch(s.eigenMax); misch(s.vollAuto); misch(s.vollJetzt); misch(n); misch(s.abfahrt); misch(s.abfahrtZiel);
+  for (int i = 0; i < n; ++i) for (const char* c = f[i].id; *c; ++c) misch(*c);
+  return k ? k : 1;
+}
+}  // namespace
+
+void KnausUi::refreshLadeModus() {
+  if (!eLadeModus_) return;
+  const ladest::Status s = ladest::status();
+  char t[160] = "";
+  if (s.eingerichtet && s.bestaetigt) {
+    static const char* name[5] = {"Aus", "Standzeit", "Reisebereit", "Winter", "Eigenes"};
+    const int p = static_cast<int>(s.profil);
+    const char* zustand = !s.online ? "Plug nicht erreichbar" : s.plugAn ? "l\xC3\xA4" "dt" : "pausiert";
+    snprintf(t, sizeof(t), "%s %s\n%s", tr("Laden:"), tr(name[p >= 0 && p < 5 ? p : 0]), tr(zustand));
+    if (s.online && !s.plugAn && s.ladenAb) {
+      char wann[32];
+      ladeZeitpunkt(s.ladenAb, wann, sizeof(wann));
+      snprintf(t + strlen(t), sizeof(t) - strlen(t), tr("\nbis ca. %s"), wann);
+    } else if (s.online && !s.plugAn && s.profil != lade::Profil::Aus && s.grund != lade::Grund::ZuKalt) {
+      const lade::Fenster f = lade::fensterFuer(s.profil, {s.eigenMin, s.eigenMax});
+      snprintf(t + strlen(t), sizeof(t) - strlen(t), tr("\nbis unter %u %%"), f.min);
+    }
+  }
+  textWennAnders(eLadeModus_, t);
+}
+
+void KnausUi::openAbfahrtModal() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  const int32_t W = 480, H = 520;
+  lv_obj_t* p = mkBox(modal_, ((g_hochkant ? 600 : 1024) - W) / 2, g_hochkant ? 250 : 40, W, H, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Abfahrt", 24, 16, TXT, &uiFont24);
+  mkAction(p, "X", W - 64, 7, 48, 48, nullptr, [](lv_event_t* e) {
+    lv_async_call([](void* u) { static_cast<KnausUi*>(u)->openLadeModal(); }, lv_event_get_user_data(e));
+  }, this);
+  mkLabel(p, "Tag . Monat     Stunde : Minute", 24, 66, MUTED, &uiFont16);
+  abfFeld_ = mkLabel(p, "", 24, 90, CYAN, &lv_font_montserrat_32);
+  abfEingabe_[0] = '\0';
+  static const char* taste[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "<", "0", "OK"};
+  for (int i = 0; i < 12; ++i) {
+    lv_obj_t* k = mkAction(p, taste[i], 24 + (i % 3) * 148, 146 + (i / 3) * 90, 136, 78, nullptr, onAbfahrtTaste, this);
+    lv_obj_set_user_data(k, (void*)(intptr_t)i);
+    if (lv_obj_t* l = lv_obj_get_child(k, 0)) lv_obj_set_style_text_font(l, &lv_font_montserrat_32, 0);
+    if (i == 11) lv_obj_set_style_bg_color(k, lv_color_hex(SELECTED), 0);
+  }
+  zeigeAbfahrtEingabe();
+}
+
+void KnausUi::zeigeAbfahrtEingabe() {
+  char z[9] = {'_', '_', '_', '_', '_', '_', '_', '_', 0};
+  memcpy(z, abfEingabe_, strlen(abfEingabe_));
+  char t[32];
+  snprintf(t, sizeof(t), "%c%c.%c%c.     %c%c:%c%c", z[0], z[1], z[2], z[3], z[4], z[5], z[6], z[7]);
+  if (abfFeld_) lv_label_set_text(abfFeld_, t);
+}
+
+void KnausUi::onAbfahrtTaste(lv_event_t* e) {
+  auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
+  const int i = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+  size_t n = strlen(self->abfEingabe_);
+  if (i == 9) { if (n) self->abfEingabe_[n - 1] = '\0'; }
+  else if (i == 11) {
+    const uint32_t zeit = lade::abfahrtAus(self->abfEingabe_, time(nullptr));
+    if (!zeit) { showToast("Datum oder Uhrzeit ung\xC3\xBCltig"); return; }
+    ladest::setzeAbfahrt(zeit, ladest::status().abfahrtZiel);
+    lv_async_call([](void* u) { static_cast<KnausUi*>(u)->openLadeModal(); }, self);
+    return;
+  } else if (n < 8) {
+    self->abfEingabe_[n] = i == 10 ? '0' : static_cast<char>('1' + i);
+    self->abfEingabe_[n + 1] = '\0';
+  }
+  self->zeigeAbfahrtEingabe();
+}
+
+void KnausUi::onLadeOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openLadeModal(); }
+
+void KnausUi::openLadeModal() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  const int32_t W = g_hochkant ? 560 : 800, H = g_hochkant ? 760 : 540;
+  lv_obj_t* p = mkBox(modal_, g_hochkant ? 20 : 112, g_hochkant ? 130 : 30, W, H, PANEL, 22, LINE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+  mkLabel(p, "Ladesteuerung", 24, 16, TXT, &uiFont24);
+  mkAction(p, "X", W - 64, 7, 48, 48, nullptr, onCloseModal, this);
+  mkAction(p, "?", W - 120, 7, 48, 48, nullptr, onLadeHelp, this);
+  ladeKopf_ = mkLabel(p, "", 24, 66, TXT, &uiFont20);
+  ladeInfo_ = mkLabel(p, "", 24, 98, MUTED, &uiFont16);
+  lv_obj_set_width(ladeKopf_, W - 48); lv_obj_set_width(ladeInfo_, W - 48);
+  lv_label_set_long_mode(ladeInfo_, LV_LABEL_LONG_MODE_WRAP);
+  ladeBody_ = mkBox(p, 16, 150, W - 32, H - 166, WELL, 14, LINE);
+  lv_obj_add_flag(ladeBody_, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(ladeBody_, LV_DIR_VER);
+  ladeOpen_ = true;
+  ladeStand_ = 0;
+  refreshLadeModal();
+}
+
+void KnausUi::refreshLadeModal() {
+  if (!ladeBody_) return;
+  const ladest::Status s = ladest::status();
+  char a[128] = "", b[192] = "";
+  if (!s.eingerichtet) snprintf(a, sizeof(a), "%s", tr("Noch kein Plug eingerichtet"));
+  else if (s.falschesGeraet) snprintf(a, sizeof(a), "%s", tr("Unter der Adresse antwortet ein anderes Ger\xC3\xA4t"));
+  else if (s.passwort) snprintf(a, sizeof(a), "%s", tr("Der Plug ist passwortgesch\xC3\xBCtzt"));
+  else if (!s.online) snprintf(a, sizeof(a), "%s", tr("Plug nicht erreichbar (Landstrom?)"));
+  else { snprintf(a, sizeof(a), tr(s.plugAn ? "Ladeger\xC3\xA4t ein, %.0f W" : "Ladeger\xC3\xA4t aus, %.0f W"), static_cast<double>(s.watt)); }
+  textWennAnders(ladeKopf_, a);
+  if (s.eingerichtet && s.bestaetigt) {
+    const char* bef = ladeBefund(s.befund);
+    char soc[16] = "--";
+    if (s.bmsGueltig) snprintf(soc, sizeof(soc), "%.0f %%", static_cast<double>(s.soc));
+    snprintf(b, sizeof(b), "%s  |  %s%s%s", soc, tr(ladeGrund(s.grund)), bef[0] ? "  |  " : "", bef[0] ? tr(bef) : "");
+    if (s.ladenAb && !s.plugAn) {
+      char wann[32];
+      ladeZeitpunkt(s.ladenAb, wann, sizeof(wann));
+      snprintf(b + strlen(b), sizeof(b) - strlen(b), tr("  |  L\xC3\xA4" "dt voraussichtlich %s"), wann);
+    }
+  }
+  textWennAnders(ladeInfo_, b);
+  const uint32_t k = ladeKennung(s);
+  if (k != ladeStand_) { ladeStand_ = k; buildLadeBody(); }
+}
+
+// Wird nur aus refreshLadeModal() gerufen - nie aus einem Knopf, der dabei geloescht wuerde.
+void KnausUi::buildLadeBody() {
+  lv_obj_clean(ladeBody_);
+  const ladest::Status s = ladest::status();
+  const int32_t W = (g_hochkant ? 560 : 800) - 32, IW = W - 32;
+  auto knopf = [&](const char* txt, int32_t x, int32_t y, int32_t w, int code, bool an) {
+    lv_obj_t* k = mkAction(ladeBody_, txt, x, y, w, 56, nullptr, onLade, this);
+    lv_obj_set_user_data(k, (void*)(intptr_t)code);
+    if (an) lv_obj_set_style_bg_color(k, lv_color_hex(SELECTED), 0);
+    return k;
+  };
+  auto hinweis = [&](const char* txt, int32_t y) {
+    lv_obj_t* l = mkLabel(ladeBody_, txt, 16, y, MUTED, &uiFont16);
+    lv_obj_set_width(l, IW);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+  };
+  if (!s.eingerichtet) {
+    hinweis("Den Shelly-Plug am Ladeger\xC3\xA4t in das WLAN des Displays bringen, dann suchen.", 12);
+    knopf("Shelly ausw\xC3\xA4hlen", 16, 66, 300, kLadeAuswahl, false);
+    return;
+  }
+  char z[96]; snprintf(z, sizeof(z), "%s   %s", s.typ, s.ip);
+  mkLabel(ladeBody_, z, 16, 12, MUTED, &uiFont16);
+  if (!s.bestaetigt) {
+    hinweis("Schalttest: Das Ladeger\xC3\xA4t geht 8 Sekunden aus und wieder an.", 42);
+    knopf(s.testet ? "Test l\xC3\xA4uft ..." : "Schalttest starten", 16, 92, 260, kLadeTest, false);
+    if (s.testFertig) {
+      hinweis("Hat das Ladeger\xC3\xA4t aus- und wieder eingeschaltet?", 166);
+      knopf("Ja, hat reagiert", 16, 200, 260, kLadeBestaetigen, true);
+    }
+    knopf("Plug entfernen", 16, 280, 260, kLadeEntfernen, false);
+    return;
+  }
+  static const char* name[5] = {"Aus", "Standzeit", "Reisebereit", "Winter", "Eigenes"};
+  const int spalten = g_hochkant ? 3 : 5;
+  const int32_t bw = (IW - (spalten - 1) * 8) / spalten;
+  for (int i = 0; i < 5; ++i)
+    knopf(name[i], 16 + (i % spalten) * (bw + 8), 44 + (i / spalten) * 64, bw, kLadeProfil + i,
+          static_cast<int>(s.profil) == i);
+  int32_t y = g_hochkant ? 180 : 116;
+  if (s.profil == lade::Profil::Aus) {
+    hinweis("Automatik aus: Das Ladeger\xC3\xA4t bleibt eingeschaltet.", y);
+  } else {
+    const lade::Fenster f = lade::fensterFuer(s.profil, {s.eigenMin, s.eigenMax});
+    snprintf(z, sizeof(z), tr("L\xC3\xA4" "dt unter %u %%, schaltet bei %u %% ab"), f.min, f.max);
+    mkLabel(ladeBody_, z, 16, y, TXT, &uiFont18);
+  }
+  y += 36;
+  if (s.profil == lade::Profil::Eigenes) {
+    static const char* was[2] = {"Laden unter", "Abschalten bei"};
+    for (int i = 0; i < 2; ++i) {
+      const int32_t yy = y + i * 64;
+      mkLabel(ladeBody_, was[i], 16, yy + 18, TXT, &uiFont18);
+      knopf("-", W - 16 - 56 - 100 - 56, yy, 56, i ? kLadeMaxTief : kLadeMinTief, false);
+      snprintf(z, sizeof(z), "%u %%", i ? s.eigenMax : s.eigenMin);
+      lv_obj_t* v = mkLabel(ladeBody_, z, W - 16 - 56 - 100, yy + 16, TXT, &uiFont20);
+      lv_obj_set_width(v, 100);
+      lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_CENTER, 0);
+      knopf("+", W - 16 - 56, yy, 56, i ? kLadeMaxHoch : kLadeMinHoch, false);
+    }
+    y += 136;
+  }
+  const int32_t hw = (IW - 8) / 2;
+  knopf(s.vollAuto ? "Vollladung alle 3 Wochen: ein" : "Vollladung alle 3 Wochen: aus", 16, y, hw, kLadeVollAuto, s.vollAuto);
+  knopf("Jetzt voll laden", 24 + hw, y, hw, kLadeVollJetzt, s.vollJetzt);
+  y += 66;
+  snprintf(z, sizeof(z), tr("Letzte Vollladung vor %u Tagen"), s.tageSeitVoll);
+  mkLabel(ladeBody_, z, 16, y, MUTED, &uiFont14);
+  y += 30;
+  // Abfahrtsplanung: bis zu diesem Zeitpunkt soll der Ladestand erreicht sein.
+  const time_t uhr = time(nullptr);
+  if (s.profil != lade::Profil::Aus) {
+    mkLabel(ladeBody_, "Abfahrt planen", 16, y + 6, TXT, &uiFont18);
+    y += 36;
+    if (uhr < 1700000000) {
+      hinweis("Ohne Uhrzeit nicht m\xC3\xB6glich.", y);
+      y += 40;
+    } else if (!s.abfahrt) {
+      knopf("Abfahrt festlegen", 16, y, 300, kLadeAbfAn, false);
+      y += 70;
+    } else {
+      const time_t t = static_cast<time_t>(s.abfahrt);
+      struct tm tmv; localtime_r(&t, &tmv);
+      char wann[32];
+      strftime(wann, sizeof(wann), "%d.%m.  %H:%M", &tmv);
+      snprintf(z, sizeof(z), tr("%s Uhr, mindestens %u %%"), wann, s.abfahrtZiel);
+      mkLabel(ladeBody_, z, 16, y, CYAN, &uiFont20);
+      y += 38;
+      static const char* txt[4] = {"\xC3\x84ndern", "Ziel -", "Ziel +", "L\xC3\xB6schen"};
+      static const int code[4] = {kLadeAbfAn, kLadeZielM, kLadeZielP, kLadeAbfAus};
+      const int sp = g_hochkant ? 2 : 4;
+      const int32_t aw = (IW - (sp - 1) * 8) / sp;
+      for (int n = 0; n < 4; ++n) knopf(txt[n], 16 + (n % sp) * (aw + 8), y + (n / sp) * 64, aw, code[n], false);
+      y += ((4 + sp - 1) / sp) * 64 + 6;
+    }
+  }
+  knopf("Plug entfernen", 16, y, 260, kLadeEntfernen, false);
+}
+
+void KnausUi::onLade(lv_event_t* e) {
+  const int code = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e)));
+  const ladest::Status s = ladest::status();
+  // Der Dialogwechsel loescht den ausloesenden Knopf - deshalb erst nach dem Ereignis.
+  if (code == kLadeAuswahl) {
+    lv_async_call([](void* u) { static_cast<KnausUi*>(u)->openShellyModal(); }, lv_event_get_user_data(e));
+    return;
+  }
+  if (code >= kLadeProfil) { ladest::setzeProfil(code - kLadeProfil); return; }
+  switch (code) {
+    case kLadeAbfAn:
+      lv_async_call([](void* u) { static_cast<KnausUi*>(u)->openAbfahrtModal(); }, lv_event_get_user_data(e));
+      break;
+    case kLadeAbfAus:  ladest::setzeAbfahrt(0, s.abfahrtZiel); break;
+    case kLadeZielM:   ladest::setzeAbfahrt(s.abfahrt, s.abfahrtZiel - 5); break;
+    case kLadeZielP:   ladest::setzeAbfahrt(s.abfahrt, s.abfahrtZiel + 5); break;
+    case kLadeSuchen:      if (!s.sucht) ladest::sucheAnfordern(); break;
+    case kLadeTest:        if (!ladest::testStarten() && !s.testet) showToast("Plug nicht erreichbar"); break;
+    case kLadeBestaetigen: ladest::bestaetigen(); break;
+    case kLadeEntfernen:   ladest::entfernen(); break;
+    case kLadeVollAuto:    ladest::setzeVollAuto(!s.vollAuto); break;
+    case kLadeVollJetzt:   ladest::setzeVollJetzt(!s.vollJetzt); break;
+    case kLadeMinTief:     ladest::setzeEigenes(s.eigenMin - 5, s.eigenMax); break;
+    case kLadeMinHoch:     ladest::setzeEigenes(s.eigenMin + 5, s.eigenMax); break;
+    case kLadeMaxTief:     ladest::setzeEigenes(s.eigenMin, s.eigenMax - 5); break;
+    case kLadeMaxHoch:     ladest::setzeEigenes(s.eigenMin, s.eigenMax + 5); break;
+    default: break;
+  }
 }
 
 // ---- Landstrom: Auslastung --------------------------------------------------
@@ -7213,6 +7825,12 @@ void KnausUi::onCo2Calibrate(lv_event_t*) {
 namespace { ir::Modus g_acZielModus = ir::Modus::Aus; KnausUi* g_acUi = nullptr; int g_acZielSlot = -1; }
 
 void KnausUi::onAcOpen(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openAcPanel(); }
+static const char* const kAcHilfe =
+    "SO LERNST DU AN\nDie Fernbedienung schickt mit \"SET\" alles auf einmal: Modus, Temperatur und L\303\274fterstufe.\n1. Oben auf \"Anlernen\" tippen, Empf\303\244nger am Anschluss GPIO.\n2. Fernbedienung vom Display WEGDREHEN.\n3. Modus, 19 Grad und L\303\274fterstufe einstellen.\n4. Beim passenden Befehl auf \"Anlernen\" tippen.\n5. Auf den Empf\303\244nger richten, \"SET\" dr\303\274cken, auf Nachfrage noch einmal.\n\nDAS BRAUCHST DU\nK\303\274hlen Stufe 1, 2, 3: Modus K\303\274hlen, 19 Grad.\nL\303\274ften: Modus L\303\274ften.\nHeizen (nur mit Heizung): Modus Heizen, 26 Grad.\n\n\"AUS\" GEHT ANDERS\nDie Ein/Aus-Taste schickt abwechselnd aus und ein. Bei laufender Fernbedienung: auf den Empf\303\244nger richten, Ein/Aus. Wegdrehen, Ein/Aus (wieder an). Auf den Empf\303\244nger richten, Ein/Aus.\n\nDANACH\nSender anstecken, oben auf \"Senden\". Pr\303\274fen, ob \"K\303\274hlen Stufe 1\" die Anlage auch aus dem Stand-by einschaltet.\nMeldet das Display \"Aufnahmen weichen ab\", beide Male kurz hintereinander dr\303\274cken.";
+
+void KnausUi::onAcHelp(lv_event_t* e) {
+  static_cast<KnausUi*>(lv_event_get_user_data(e))->openHilfe("Klimaanlage anlernen", kAcHilfe);
+}
 void KnausUi::onAcSettings(lv_event_t* e) { static_cast<KnausUi*>(lv_event_get_user_data(e))->openAcSettings(); }
 
 // Gemeinsamer Rahmen der drei Dialoge.
@@ -7225,7 +7843,7 @@ static lv_obj_t* acRahmen(lv_obj_t* modal, const char* titel, int32_t W, int32_t
   return p;
 }
 
-void KnausUi::openAcPanel() {
+void KnausUi::openAcHand() {
   closeModal();
   modal_ = mkModal(lv_screen_active());
   lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
@@ -7254,9 +7872,168 @@ void KnausUi::openAcPanel() {
   refreshAc();
 }
 
+namespace {
+enum : int { kKlAn = 1, kKlWunschM, kKlWunschP, kKlNachtM, kKlNachtP, kKlTagM, kKlTagP, kKlVonM, kKlVonP, kKlBisM, kKlBisP,
+             kKlHeizen, kKlHand, kKlEinrichten, kKlUebernehmen };
+
+const char* klimaBefehlText(klima::Befehl b) {
+  switch (b) {
+    case klima::Befehl::Aus:      return "Anlage aus";
+    case klima::Befehl::Kuehlen1: return "K\xC3\xBChlen Stufe 1";
+    case klima::Befehl::Kuehlen2: return "K\xC3\xBChlen Stufe 2";
+    case klima::Befehl::Kuehlen3: return "K\xC3\xBChlen Stufe 3";
+    case klima::Befehl::Kuehlen4: return "K\xC3\xBChlen Stufe 4";
+    case klima::Befehl::Heizen:   return "Heizen";
+    case klima::Befehl::Lueften:  return "L\xC3\xBC" "ften";
+    default:                      return "wartet";
+  }
+}
+}  // namespace
+
+void KnausUi::openAcPanel() {
+  closeModal();
+  modal_ = mkModal(lv_screen_active());
+  lv_obj_set_style_bg_opa(modal_, LV_OPA_60, 0);
+  lv_obj_add_flag(modal_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(modal_, onCloseModal, LV_EVENT_CLICKED, this);
+  const int32_t W = g_hochkant ? 560 : 800, H = g_hochkant ? 760 : 540;
+  lv_obj_t* p = acRahmen(modal_, "Klimaanlage", W, H, onCloseModal, this);
+  klimaBody_ = mkBox(p, 16, 64, W - 32, H - 80, WELL, 14, LINE);
+  lv_obj_add_flag(klimaBody_, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(klimaBody_, LV_DIR_VER);
+  klimaStand_ = 0;
+  refreshKlima();
+}
+
+void KnausUi::refreshKlima() {
+  if (!klimaBody_) return;
+  const klimast::Status s = klimast::status();
+  const klima::Einstellung& e = klimast::einstellung();
+  uint32_t k = 2166136261U;
+  auto misch = [&k](uint32_t v) { k = (k ^ v) * 16777619U; };
+  misch(s.an); misch(static_cast<uint32_t>(s.lage)); misch(static_cast<uint32_t>(s.gesendet) + 2); misch(s.nacht);
+  misch(std::isfinite(s.innen) ? static_cast<uint32_t>(s.innen * 10 + 1000) : 0);
+  misch(std::isfinite(s.aussen) ? static_cast<uint32_t>(s.aussen * 10 + 1000) : 0);
+  misch(e.wunsch); misch(e.heizen); misch(e.nachtVon); misch(e.nachtBis); misch(e.nachtStufe); misch(e.tagStufe);
+  if (!k) k = 1;
+  if (k != klimaStand_) { klimaStand_ = k; buildKlimaBody(); }
+}
+
+// Wird nur aus refreshKlima() gerufen - nie aus einem Knopf, der dabei geloescht wuerde.
+void KnausUi::buildKlimaBody() {
+  const int32_t oben = lv_obj_get_scroll_y(klimaBody_);
+  lv_obj_clean(klimaBody_);
+  const klimast::Status s = klimast::status();
+  const klima::Einstellung& e = klimast::einstellung();
+  const int32_t W = (g_hochkant ? 560 : 800) - 32, IW = W - 32;
+  auto knopf = [&](const char* txt, int32_t x, int32_t y, int32_t w, int code, bool an) {
+    lv_obj_t* b = mkAction(klimaBody_, txt, x, y, w, 56, nullptr, onKlima, this);
+    lv_obj_set_user_data(b, (void*)(intptr_t)code);
+    if (an) lv_obj_set_style_bg_color(b, lv_color_hex(SELECTED), 0);
+  };
+  auto zeile = [&](const char* txt, int32_t y, uint32_t farbe, const lv_font_t* f) {
+    lv_obj_t* l = mkLabel(klimaBody_, txt, 16, y, farbe, f);
+    lv_obj_set_width(l, IW);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+  };
+  auto stufe = [&](const char* name, const char* wert, int32_t y, int minus) {
+    mkLabel(klimaBody_, name, 16, y + 18, TXT, &uiFont18);
+    knopf("-", W - 16 - 56 - 110 - 56, y, 56, minus, false);
+    lv_obj_t* v = mkLabel(klimaBody_, wert, W - 16 - 56 - 110, y + 16, TXT, &uiFont20);
+    lv_obj_set_width(v, 110);
+    lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_CENTER, 0);
+    knopf("+", W - 16 - 56, y, 56, minus + 1, false);
+  };
+
+  char z[160], w[16];
+  knopf(s.an ? "Automatik ein" : "Automatik aus", 16, 12, IW, kKlAn, s.an);
+  snprintf(w, sizeof(w), "%u \xC2\xB0""C", e.wunsch);
+  stufe("Wunschtemperatur", w, 80, kKlWunschM);
+
+  char innen[16] = "--", aussen[16] = "--";
+  if (std::isfinite(s.innen)) { snprintf(innen, sizeof(innen), "%.1f \xC2\xB0""C", static_cast<double>(s.innen)); comma(innen); }
+  if (std::isfinite(s.aussen)) { snprintf(aussen, sizeof(aussen), "%.0f \xC2\xB0""C", static_cast<double>(s.aussen)); }
+  snprintf(z, sizeof(z), tr("Innen %s   |   Au\xC3\x9F" "en %s"), innen, aussen);
+  zeile(z, 146, TXT, &uiFont18);
+
+  const char* lage = "";
+  uint32_t farbe = CYAN;
+  switch (s.lage) {
+    case klimast::Lage::Aus:            lage = "Automatik aus"; farbe = MUTED; break;
+    case klimast::Lage::KeinSenden:     lage = "IR steht nicht auf \"Senden\" - bitte einrichten"; farbe = AMBER; break;
+    case klimast::Lage::NichtAngelernt: lage = "Bitte zuerst \"Aus\" und mindestens eine K\xC3\xBChlstufe anlernen"; farbe = AMBER; break;
+    case klimast::Lage::KeinLandstrom:  lage = "Kein Landstrom - Automatik wartet"; farbe = AMBER; break;
+    case klimast::Lage::KeinWert:       lage = "Keine Innentemperatur"; farbe = AMBER; break;
+    case klimast::Lage::Laeuft:         lage = klimaBefehlText(s.gesendet); break;
+    case klimast::Lage::LandstromKnapp: lage = "Landstrom reicht gerade nicht - Automatik wartet"; farbe = AMBER; break;
+  }
+  snprintf(z, sizeof(z), "%s%s", tr(lage), s.nacht ? tr("  (Nachtruhe)") : "");
+  zeile(z, 176, farbe, &uiFont18);
+
+  int32_t y = 212;
+  const int rat = klima::empfehlung(s.aussen, e.wunsch);
+  if (rat) {
+    snprintf(z, sizeof(z), tr("Drau\xC3\x9F" "en ist es sehr hei\xC3\x9F. Empfehlung: %d \xC2\xB0""C - schont Strom und Kreislauf. Rollos schlie\xC3\x9F" "en."), rat);
+    zeile(z, y, AMBER, &uiFont16);
+    snprintf(z, sizeof(z), tr("%d \xC2\xB0""C \xC3\xBC" "bernehmen"), rat);
+    knopf(z, 16, y + 52, 300, kKlUebernehmen, false);
+    y += 120;
+  } else if (std::isfinite(s.aussen) && s.aussen < klima::kAussenZuKalt) {
+    zeile("Unter 16 \xC2\xB0""C au\xC3\x9F" "en k\xC3\xBChlt die Anlage nicht.", y, MUTED, &uiFont16);
+    y += 36;
+  }
+
+  snprintf(w, sizeof(w), tr("Stufe %u"), e.tagStufe);
+  stufe("Tags h\xC3\xB6" "chstens", w, y, kKlTagM); y += 64;
+  snprintf(w, sizeof(w), tr("Stufe %u"), e.nachtStufe);
+  stufe("Nachts h\xC3\xB6" "chstens", w, y, kKlNachtM); y += 64;
+  snprintf(w, sizeof(w), "%u:00", e.nachtVon);
+  stufe("Nachtruhe ab", w, y, kKlVonM); y += 64;
+  snprintf(w, sizeof(w), "%u:00", e.nachtBis);
+  stufe("Nachtruhe bis", w, y, kKlBisM); y += 70;
+  knopf(e.heizen ? "Heizung vorhanden: ja" : "Heizung vorhanden: nein", 16, y, IW, kKlHeizen, e.heizen); y += 66;
+  const int32_t hw = (IW - 8) / 2;
+  knopf("Von Hand senden", 16, y, hw, kKlHand, false);
+  knopf("Einrichten / Anlernen", 24 + hw, y, hw, kKlEinrichten, false);
+  lv_obj_update_layout(klimaBody_);
+  lv_obj_scroll_to_y(klimaBody_, oben, LV_ANIM_OFF);
+}
+
+void KnausUi::onKlima(lv_event_t* ev) {
+  const int code = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_current_target(ev)));
+  klima::Einstellung e = klimast::einstellung();
+  switch (code) {
+    case kKlAn:      klimast::schalte(!klimast::status().an); return;
+    case kKlHand:
+      lv_async_call([](void* u) { static_cast<KnausUi*>(u)->openAcHand(); }, lv_event_get_user_data(ev));
+      return;
+    case kKlEinrichten:
+      lv_async_call([](void* u) { static_cast<KnausUi*>(u)->openAcSettings(); }, lv_event_get_user_data(ev));
+      return;
+    case kKlWunschM: --e.wunsch; break;
+    case kKlWunschP: ++e.wunsch; break;
+    case kKlUebernehmen: {
+      const int rat = klima::empfehlung(klimast::status().aussen, e.wunsch);
+      if (rat) e.wunsch = static_cast<uint8_t>(rat);
+      break;
+    }
+    case kKlTagM:    if (e.tagStufe > 1) --e.tagStufe; break;
+    case kKlTagP:    ++e.tagStufe; break;
+    case kKlNachtM:  if (e.nachtStufe > 1) --e.nachtStufe; break;
+    case kKlNachtP:  ++e.nachtStufe; break;
+    case kKlVonM:    e.nachtVon = (e.nachtVon + 23) % 24; break;
+    case kKlVonP:    e.nachtVon = (e.nachtVon + 1) % 24; break;
+    case kKlBisM:    e.nachtBis = (e.nachtBis + 23) % 24; break;
+    case kKlBisP:    e.nachtBis = (e.nachtBis + 1) % 24; break;
+    case kKlHeizen:  e.heizen = !e.heizen; break;
+    default: break;
+  }
+  klimast::setze(e);
+}
+
 void KnausUi::refreshAc() {
   if (homeAc_) {
-    const bool zeigen = ir::modus() == ir::Modus::Senden && ir::anzahlBelegt() > 0;
+    const bool zeigen = ir::genutzt();
     if (zeigen) lv_obj_remove_flag(homeAc_, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(homeAc_, LV_OBJ_FLAG_HIDDEN);
   }
   if (!modal_ || !acDialog_) return;
@@ -7265,7 +8042,7 @@ void KnausUi::refreshAc() {
     acVersion_ = ir::version();
     const char* s = "";
     switch (ir::lernStand()) {
-      case ir::Lernen::Erste: s = "Fernbedienung auf den Empf\xC3\xA4nger richten und die Taste dr\xC3\xBC" "cken."; break;
+      case ir::Lernen::Erste: s = "Fernbedienung auf den Empf\xC3\xA4nger richten und \"SET\" dr\xC3\xBC" "cken. Hilfe: ?"; break;
       case ir::Lernen::Zweite: s = "Erkannt. Jetzt dieselbe Taste noch einmal dr\xC3\xBC" "cken."; break;
       case ir::Lernen::Gespeichert: s = "Gespeichert."; break;
       case ir::Lernen::Abweichung: s = "Die beiden Aufnahmen weichen ab. Bitte wiederholen."; break;
@@ -7310,6 +8087,7 @@ void KnausUi::acSenden(int slot) {
 }
 
 void KnausUi::onAcSend(lv_event_t* e) {
+  klimast::handbetrieb();   // wer selbst sendet, uebernimmt
   auto* self = static_cast<KnausUi*>(lv_event_get_user_data(e));
   const int slot = (int)(intptr_t)lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
   const float frei = warnz::landstromFreiW(self->last_);
@@ -7334,6 +8112,7 @@ void KnausUi::openAcSettings() {
   const int32_t W = g_hochkant ? 568 : 960, H = g_hochkant ? 940 : 560;
   lv_obj_t* p = acRahmen(modal_, "Klimaanlage (Infrarot)", W, H, onCloseModal, this);
   static const char* modi[3] = {"Aus", "Anlernen", "Senden"};
+  mkAction(p, "?", W - 120, 7, 48, 48, nullptr, onAcHelp, this);
   const int32_t mw = (W - 48 - 24) / 3;
   for (int i = 0; i < 3; ++i) {
     lv_obj_t* b = mkAction(p, modi[i], 24 + i * (mw + 12), 64, mw, 52, nullptr, onAcMode, this);
@@ -7344,9 +8123,9 @@ void KnausUi::openAcSettings() {
   const int werte[3] = {ir::bedarfW(), ir::reaktionW(), ir::traegerKHz()};
   static const char* wn[3] = {"Bedarf der Anlage", "Reaktion ab", "Tr\xC3\xA4ger"};
   for (int i = 0; i < 3; ++i) {
-    const int32_t x = g_hochkant ? 24 : 24 + i * 308, y = g_hochkant ? 128 + i * 60 : 128;
-    mkLabel(p, wn[i], x, y + 14, MUTED, &uiFont16);
-    const int32_t bx = g_hochkant ? W - 24 - 190 : x + 132;
+    const int32_t x = g_hochkant ? 24 : 24 + i * 308, y = g_hochkant ? 128 + i * 60 : 150;
+    mkLabel(p, wn[i], x, g_hochkant ? y + 13 : 124, TXT, &uiFont18);
+    const int32_t bx = g_hochkant ? W - 24 - 190 : x + 20;
     lv_obj_t* m = mkAction(p, "-", bx, y, 46, 46, nullptr, onAcStep, this);
     lv_obj_set_user_data(m, (void*)(intptr_t)(2 * i));
     char b[16]; snprintf(b, sizeof(b), i == 2 ? "%d kHz" : "%d W", werte[i]);
@@ -7355,7 +8134,7 @@ void KnausUi::openAcSettings() {
     lv_obj_t* pl = mkAction(p, "+", bx + 132, y, 46, 46, nullptr, onAcStep, this);
     lv_obj_set_user_data(pl, (void*)(intptr_t)(2 * i + 1));
   }
-  const int32_t ly = g_hochkant ? 316 : 188;
+  const int32_t ly = g_hochkant ? 316 : 210;
   lv_obj_t* box = mkBox(p, 12, ly, W - 24, H - ly - 72, WELL, 14, LINE);
   lv_obj_add_flag(box, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_scroll_dir(box, LV_DIR_VER);
@@ -7441,6 +8220,7 @@ void KnausUi::openAcLearn(int slot) {
   const int32_t W = g_hochkant ? 560 : 700, H = 320;
   const String n = ir::name(slot);
   lv_obj_t* p = acRahmen(modal_, n.c_str(), W, H, onAcSettings, this);
+  mkAction(p, "?", W - 120, 7, 48, 48, nullptr, onAcHelp, this);
   acInfo_ = mkLabel(p, "", 24, 84, TXT, &uiFont18);
   lv_obj_set_width(acInfo_, W - 48);
   lv_label_set_long_mode(acInfo_, LV_LABEL_LONG_MODE_WRAP);

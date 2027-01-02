@@ -78,6 +78,8 @@ const char* modStateName(ModState s);   // kurzer Statustext (DE)
 const char* severityName(Severity s);   // "OK"/"Info"/"Warnung"/"Fehler"/"Kritisch"
 const char* linkStateName(LinkState s);
 
+// Autarkes Stehen: ein nicht erreichbarer Landstrom-Shelly ist dann nur ein Hinweis.
+void setzeShellyOptional(bool an);
 // Kern: leitet aus Telemetrie + Aktiv-Maske + aktueller Zeit den Gesamtstatus ab.
 // nowMs = millis(). enabledMask = deviceModulesMask().
 SystemStatusReport computeSystemStatus(const Telemetry& t, uint16_t enabledMask, uint32_t nowMs);

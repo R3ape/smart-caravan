@@ -276,7 +276,7 @@ class KnausUi {
   bool portrait_ = false;            // Hochkant-Oberflaeche aktiv
   lv_obj_t* landPages_[PAGE_COUNT]{};  // Querformat-Seiten (bei Hochkant versteckt)
   lv_obj_t* langBtn_[2][3]{};        // Sprachwahl: [0] Einstellungen, [1] Assistent
-  lv_obj_t* orientBtn_[4]{};         // Knoepfe der Ausrichtungswahl
+  lv_obj_t* orientBtn_[2][4]{};         // Knoepfe der Ausrichtungswahl
   lv_obj_t* gasPctOv_ = nullptr;
   lv_obj_t* gasRangeOv_ = nullptr;
   lv_obj_t* gasFill_ = nullptr;
@@ -386,7 +386,7 @@ class KnausUi {
   // Schritt persistiert (deviceSetSetupStep), sodass ein Stromausfall den
   // Assistenten an derselben Stelle fortsetzen kann. setupCompleted wird erst
   // ganz am Ende gesetzt.
-  static constexpr int kWizSteps = 13;   // 1=Willkommen ... 10=Temperaturfuehler, 11=Strompreis, 12=Handy-App, 13=Abschluss
+  static constexpr int kWizSteps = 17;   // Reihenfolge siehe kWs... in KnausUi.cpp
   lv_obj_t* wiz_ = nullptr;
   lv_obj_t* wizTitle_ = nullptr;
   lv_obj_t* wizStepLbl_ = nullptr;
@@ -397,7 +397,6 @@ class KnausUi {
   lv_obj_t* wizNext_ = nullptr;
   lv_obj_t* wizSkip_ = nullptr;
   lv_obj_t* wizLive_ = nullptr;          // Live-Status (BMS/Victron/Level/Abschluss)
-  lv_obj_t* wizPriceTA_ = nullptr;       // Strompreis-Eingabe
   lv_obj_t* wizBrightSlider_ = nullptr;
   lv_obj_t* wizSw_[9] = {};              // Modul-Schalter (Schritt "Module")
   int wizStep_ = 1;
@@ -438,6 +437,7 @@ class KnausUi {
 
   // --- Einstellungen der Warnungen und Landstrom-Popup ---
   lv_obj_t* wsTank_[2] = {};
+  lv_obj_t* wsAutark_[2] = {};
   lv_obj_t* wsFrost_[3] = {};
   lv_obj_t* wsFuse_[5] = {};
   bool shoreOpen_ = false;
@@ -450,6 +450,40 @@ class KnausUi {
   void showWarnSettings();
   void refreshShoreModal(const Telemetry& t);
   static void onWarnSettings(lv_event_t* e);
+  static void onAutark(lv_event_t* e);
+  // Ladesteuerung (Plug am Ladegeraet)
+  void openShellyModal();
+  void openAcHand();                        // einzelne Befehle von Hand
+  void buildKlimaBody();
+  void refreshKlima();
+  static void onKlima(lv_event_t* e);
+  lv_obj_t* klimaBody_ = nullptr;
+  uint32_t klimaStand_ = 0;
+  void openAbfahrtModal();                  // Datum und Uhrzeit ueber Ziffernfeld
+  void zeigeAbfahrtEingabe();
+  static void onAbfahrtTaste(lv_event_t* e);
+  char abfEingabe_[9] = "";
+  lv_obj_t* abfFeld_ = nullptr;
+  void refreshLadeModus();                  // dezente Zeile auf der Energie-Seite
+  lv_obj_t* eLadeModus_ = nullptr;
+  static void onZusatzSwitch(lv_event_t* e);
+  void refreshShellyModal();
+  void buildShellyBody();
+  static void onShellyOpen(lv_event_t* e);
+  static void onShellyRolle(lv_event_t* e);
+  bool shellyOpen_ = false;
+  lv_obj_t* shellyBody_ = nullptr;
+  uint32_t shellyStand_ = 0;
+  void openLadeModal();
+  void refreshLadeModal();
+  void buildLadeBody();
+  static void onLadeOpen(lv_event_t* e);
+  static void onLade(lv_event_t* e);
+  bool ladeOpen_ = false;
+  lv_obj_t* ladeBody_ = nullptr;
+  lv_obj_t* ladeKopf_ = nullptr;
+  lv_obj_t* ladeInfo_ = nullptr;
+  uint32_t ladeStand_ = 0;             // Kennung dessen, was der Rumpf gerade zeigt
   static void onShoreOpen(lv_event_t* e);
   static void onTankPlace(lv_event_t* e);
   static void onFrostStep(lv_event_t* e);
@@ -583,13 +617,20 @@ class KnausUi {
   void senso4sErgebnis(uint8_t code);     // Meldung nach einer Verbindungsaktion
   void senso4sFelderFuellen();            // Felder und Nutzung aus dem Bericht des Sensors
   void addGasSourceRow(lv_obj_t* panel);
-  void addOrientRow(lv_obj_t* panel, int32_t x, int32_t y, int32_t breite);
+  void addOrientRow(lv_obj_t* panel, int32_t x, int32_t y, int32_t breite, int satz = 0);
   void setOrientation(int ausrichtung);
   void addLangRow(lv_obj_t* panel, int32_t x, int32_t y, int32_t breite, int satz);
   void setLanguage(int sprache);
   void buildPortrait(lv_obj_t* screen);
   void buildHomePortrait(lv_obj_t* page);
-  void wizReflowHochkant();
+  int wizNachbar(int step, int richtung) const;
+  // Kurzanleitung ("?") ueber Assistent oder Dialog
+  void openHilfe(const char* titel, const char* text);
+  static void onWizHelp(lv_event_t* e);
+  static void onLadeHelp(lv_event_t* e);
+  static void onAcHelp(lv_event_t* e);
+  static void onHilfeZu(lv_event_t* e);
+  lv_obj_t* hilfe_ = nullptr;
   void portraitLevel(lv_obj_t* page);
   void portraitWater(lv_obj_t* page);
   void portraitEnergy(lv_obj_t* page);
@@ -671,7 +712,6 @@ class KnausUi {
   static void onTripPriceGo(lv_event_t* e);       // neuen Preis speichern und starten
   void openTripStartModal(bool aendern);
   static void onStopTrip(lv_event_t* e);
-  static void onShellyDetect(lv_event_t* e);      // Shelly im AP-Subnetz suchen
   static void onKbFocus(lv_event_t* e);  // Keyboard folgt fokussiertem Feld
   static void onWifiOpen(lv_event_t* e);
   static void onWifiPick(lv_event_t* e);

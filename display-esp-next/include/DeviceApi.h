@@ -163,7 +163,7 @@ String deviceShellyHost();
 bool deviceSetShellyHost(const char* host);
 // Sucht im AP-Subnetz (192.168.4.2..12) nach einem Shelly (/shelly), speichert
 // ihn bei Fund und gibt die IP zurueck (leer = nichts gefunden). Blockiert kurz.
-String deviceDetectShelly();   // blockierend - NUR aus dem Hintergrundtask
+String deviceDetectShelly(bool auchFeste = false);   // blockierend - NUR aus dem Hintergrundtask
 // Nicht blockierende Schnittstelle fuer UI und Web:
 void deviceRequestShellyDetect();
 bool deviceShellyDetectBusy();

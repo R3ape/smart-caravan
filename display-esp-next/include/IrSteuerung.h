@@ -18,6 +18,8 @@ enum class Senden : uint8_t { Ok, NichtBereit, Gesperrt, Leer, Fehler };
 void begin();
 void tick(const Telemetry& t);
 
+bool genutzt();                    // Klimaanlage per IR vorhanden (Wahl im Assistenten)
+void setzeGenutzt(bool an);
 Modus modus();
 void setzeModus(Modus m);          // die Rueckfrage zum Umstecken stellt die Oberflaeche
 

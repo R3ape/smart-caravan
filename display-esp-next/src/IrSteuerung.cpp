@@ -37,8 +37,8 @@ struct Kopf { uint32_t kennung; uint32_t traegerHz; uint32_t n; };
 constexpr uint32_t kKennung = 0x31435249;      // "IRC1"
 
 const char* const kNamen[ir::kVorgaben] = {
-    "Aus", "K\xC3\xBChlen 20 \xC2\xB0""C", "K\xC3\xBChlen 22 \xC2\xB0""C", "K\xC3\xBChlen 24 \xC2\xB0""C",
-    "Heizen 20 \xC2\xB0""C", "Heizen 22 \xC2\xB0""C", "L\xC3\xBC" "ften"};
+    "Aus", "K\xC3\xBChlen Stufe 1", "K\xC3\xBChlen Stufe 2", "K\xC3\xBChlen Stufe 3",
+    "Heizen", "K\xC3\xBChlen Stufe 4", "L\xC3\xBC" "ften"};   // Reihenfolge wie klima::Befehl
 
 String pfad(int slot) { return String("/ir/") + slot + ".bin"; }
 String nameKey(int slot) { return String("n") + slot; }
@@ -154,6 +154,16 @@ void tick(const Telemetry& t) {
   g_beob.takt(millis(), g_leistung, static_cast<float>(g_schwelle));
   lernTakt();
   if (g_txAn && (rmtTransmitCompleted(kPin) || millis() - g_txSeit > 3000)) pinRuhe();
+}
+
+bool genutzt() {
+  if (g_offen && g_pref.isKey("an")) return g_pref.getBool("an", false);
+  return modus() != Modus::Aus || anzahlBelegt() > 0;
+}
+
+void setzeGenutzt(bool an) {
+  if (g_offen) g_pref.putBool("an", an);
+  if (!an) setzeModus(Modus::Aus);
 }
 
 Modus modus() { return g_modus; }

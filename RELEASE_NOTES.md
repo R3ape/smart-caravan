@@ -1,33 +1,35 @@
-> **Vorabversion (Pre-Release) zum Ausprobieren.** CO2-Sensor (SCD41) und Infrarot-Steuerung sind noch **nicht** an echter Hardware geprüft. Wer auf Nummer sicher gehen will, bleibt bei 2.2.5.
+> **Vorabversion (Pre-Release) zum Ausprobieren.** Die Ladesteuerung **schaltet dein Ladegerät** und ist noch neu. Die Klima-Automatik ist noch **nicht** an einer echten Klimaanlage geprüft. Wer auf Nummer sicher gehen will, bleibt bei 2.2.5.
 
-### Neu in 2.3.3
-- **Verlauf mit Skalen:** links die Werte mit Einheit, unten die Uhrzeit (Heute) oder das Datum (7 Tage).
-- **Warnungen per Bluetooth:** Das Display meldet Änderungen der Warnliste selbst an die Handy-App. Die App muss das unterstützen.
+### Neu seit 2.3.3
 
-### Behoben in 2.3.3
-- Das Display konnte beim Verbinden eines Handys neu starten. Davon ist vermutlich auch 2.3.2 betroffen.
-- Ein zweites Handy konnte das Display nicht finden, solange schon eines verbunden war.
-- „Wetter: schnell schlechter“ war in der Übersicht abgeschnitten.
-- Eine Meldung im Gas-Dialog zeigte statt „übernehmen“ falsche Zeichen.
+**Ladesteuerung (optional)**
+- Das Cockpit schaltet das 230-V-Ladegerät über einen eigenen Shelly-Plug nach dem Ladestand. Profile: Aus, Standzeit (40–70 %), Reisebereit (70–100 %), Winter (40–60 %) und Eigenes.
+- Abfahrt planen: Datum, Uhrzeit und gewünschten Ladestand eingeben, geladen wird rechtzeitig vorher.
+- Anzeige, bis wann voraussichtlich pausiert wird.
+- Sicherheit: Notladung unter 12,4 V oder 3,0 V je Zelle, Laden ohne BMS-Werte, regelmäßige Vollladung alle 21 Tage (abschaltbar) und keine Ladung unter 1 °C Batterietemperatur.
 
-### Was seit 2.2.5 passiert ist
-**2.3.0** (Teststand, nicht veröffentlicht)
-- Warnliste mit Quittieren für Gas, Wasser, Batterie, Frost und Landstrom, Schwellen am Display einstellbar
-- Checkliste für Abfahrt und Ankunft
-- CO2 in der Sensorbox (SCD41, optional) mit Warnstufen und Verlauf
-- Infrarot-Fernbedienung (optional, GPIO 6 am Display) zum Anlernen und Senden
-- Testmodus, um Warnungen ohne Hardware zu prüfen (siebenmal auf das Symbol neben „Gerät und Diagnose“ tippen)
-- Für Apps: `api_level` 2 und `/api/warnings`, beschrieben in `APP-INTEGRATION.md`
+**Klima-Automatik (optional, Infrarot)**
+- Wunschtemperatur einstellen, das Cockpit wählt Lüfterstufe und Modus, nachts leiser. Gedacht für die Dometic FreshJet, mit Anleitung zum Anlernen am Display.
 
-**2.3.1** (Teststand, nicht veröffentlicht)
-- Neustart beim Öffnen des Verlaufs behoben
-- Der Systemstatus oben rechts steckt jetzt im Warnsymbol
+**Bedienung**
+- Shellys selbst zuordnen (Ladegerät oder Landstromzähler), Suche findet sie zuverlässiger.
+- Pfeiltasten zum Scrollen, Assistent neu gruppiert mit Kurzanleitung (?) je Schritt und Auswahl der Zusatzsensoren.
 
-**2.3.2** (Vorabversion)
-- Kein „Anmelden“-Fenster (Captive Portal) mehr beim Verbinden mit dem Caravan-WLAN. Die Oberfläche erreichst du unter `http://192.168.4.1`. Meldet das Handy „kein Internet“, die Verbindung beibehalten.
+**Warnungen**
+- Neu: „Ladegerät lädt nicht“ und „Lade-Plug nicht erreichbar“.
+- **Autarkes Stehen** (Warndreieck → Einstellungen): Ein fehlender Shelly wird nicht mehr gemeldet.
+
+**Für die Handy-App**
+- Ladesteuerung und Klima sind über die App bedienbar (ab App 1.8.0).
+
+### Das brauchst du für die Ladesteuerung
+- Ein **eigener** Shelly-Plug (Gen2 oder neuer, z. B. Plug M Gen3) nur für das Ladegerät, mit fester IP-Adresse im WLAN des Displays und ohne Passwort.
+- Batteriewerte vom JBD-BMS.
+- Ein Ladegerät, das nach Stromausfall von selbst im LiFePO4-Programm startet.
+- Nach der Einrichtung den Schalttest machen, erst dann lässt sich ein Profil wählen.
 
 ### Hinweise
-- Cockpit 2.3.3 und Sensor 1.21.0. Zum Aktualisieren genügt `CaravanUpdate-2.3.3.scu` (Sensor und Display zusammen). Der Sensor ist seit 2.3.0 unverändert.
-- Anschluss der neuen Teile: `ANSCHLUSS.md`. Testliste: `docs/PHASE-1-ABSCHLUSS.md`.
-- Am Gerät bestätigt: Verlauf mit Skalen, Handy verbinden und trennen ohne Neustart, Warnmeldung in der App, Betrieb ohne Captive Portal, Warnliste, Testmodus, Sensorwerte.
-- Noch offen: CO2-Sensor, Infrarot und ein zweites Handy gleichzeitig.
+- Cockpit 2.7.0 und Sensor 1.21.0 (seit 2.3.0 unverändert). Zum Aktualisieren genügt `CaravanUpdate-2.7.0.scu`.
+- Die Versionen 2.4 bis 2.6 waren Teststände und wurden nicht veröffentlicht.
+- Am Gerät bestätigt: Shellys finden und zuordnen, Schalttest, Ladesteuerung, Anzeige der Pause, Schalter „Autarkes Stehen“.
+- Noch offen: Notladung, Vollladung, Kältesperre und Abfahrt im echten Betrieb, die neuen Lade-Warnungen, Klima-Automatik, CO2-Sensor.

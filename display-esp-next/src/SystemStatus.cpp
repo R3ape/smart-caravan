@@ -8,6 +8,8 @@
 
 namespace {
 
+bool g_shellyOptional = false;
+
 // Hoeheren Schweregrad behalten (Ok < Info < Warning < Error < Critical).
 Severity worse(Severity a, Severity b) {
   return static_cast<uint8_t>(a) >= static_cast<uint8_t>(b) ? a : b;
@@ -140,6 +142,8 @@ const char* moduleName(Module m) {
   }
 }
 
+void setzeShellyOptional(bool an) { g_shellyOptional = an; }
+
 const char* modStateName(ModState s) {
   switch (s) {
     case ModState::Disabled:    return "Deaktiviert";
@@ -232,7 +236,8 @@ SystemStatusReport computeSystemStatus(const Telemetry& t, uint16_t enabledMask,
             s = why ? ModuleStatus{id, ModState::InvalidData, Severity::Warning, why}
                     : ModuleStatus{id, ModState::Ok, Severity::Ok, "OK"};
           } else {
-            s = {id, ModState::Offline, Severity::Warning, "nicht erreichbar"};
+            s = g_shellyOptional ? ModuleStatus{id, ModState::Offline, Severity::Info, "autarkes Stehen"}
+                                 : ModuleStatus{id, ModState::Offline, Severity::Warning, "nicht erreichbar"};
           }
           break;
         case Module::Gas:

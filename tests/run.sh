@@ -75,6 +75,8 @@ lauf test_testmodus
 lauf test_innen
 lauf test_wetter
 lauf test_achse
+lauf test_ladeautomatik
+lauf test_klimaauto
 lauf test_level_learning -I sensor-esp/include
 lauf test_mopeka -I sensor-esp/include
 lauf test_jbdauth -I sensor-esp/include

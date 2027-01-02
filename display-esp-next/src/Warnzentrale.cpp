@@ -12,6 +12,7 @@
 #include "Feuchte.h"
 #include "GasBatterie.h"
 #include "I18n.h"
+#include "LadeSteuerung.h"
 #include "SystemStatus.h"
 #include "Testmodus.h"
 #include "WarnRegeln.h"
@@ -32,11 +33,24 @@ warnz::Einstellungen g_einst;
 
 #pragma pack(push, 1)
 struct Satz {
+  char id[28];      // "ladegeraet_laedt_nicht" passt nicht in die fruehere Laenge 22
+  uint8_t stufe, quittiert;
+  uint32_t seq, start;
+};
+struct SatzAlt {    // Format bis Cockpit 2.6.1, Schluessel "merk"
   char id[22];
   uint8_t stufe, quittiert;
   uint32_t seq, start;
 };
 #pragma pack(pop)
+
+void erinnere(char* id, size_t n, uint8_t stufe, uint8_t quittiert, uint32_t seq, uint32_t start) {
+  id[n - 1] = '\0';
+  warn::Merker m;
+  m.stufe = stufe; m.quittiert = quittiert != 0;
+  m.seq = seq; m.startEpoch = start;
+  g_liste.erinnere(warn::idAus(id), m);
+}
 
 void sichern() {
   if (!g_offen || g_liste.version() == g_gespeichert) return;
@@ -54,10 +68,11 @@ void sichern() {
   }
   // Flash nur beschreiben, wenn sich der Inhalt wirklich geaendert hat.
   Satz alt[warn::kAnzahl];
-  const size_t altN = g_speicher.getBytes("merk", alt, sizeof(alt)) / sizeof(Satz);
+  const size_t altN = g_speicher.getBytes("merk2", alt, sizeof(alt)) / sizeof(Satz);
   if (altN != n || memcmp(alt, neu, n * sizeof(Satz)) != 0) {
-    if (n) g_speicher.putBytes("merk", neu, n * sizeof(Satz));
-    else g_speicher.remove("merk");
+    if (n) g_speicher.putBytes("merk2", neu, n * sizeof(Satz));
+    else g_speicher.remove("merk2");
+    g_speicher.remove("merk");
   }
   if (g_speicher.getUInt("seq", 1) != g_liste.naechsteSeq()) g_speicher.putUInt("seq", g_liste.naechsteSeq());
 }
@@ -113,7 +128,8 @@ Eingang regel(Id id, const Telemetry& t) {
     case Id::Landstrom: {
       // Nur warnen: der Shelly wird nie geschaltet.
       Eingang e = warnregel::landstrom(warnz::landstromStromA(t), g_einst.absicherungA, bisher);
-      e.vorhanden = t.shoreConfigured && eingeschaltet(Module::Shore);
+      // Autark ohne Landstrom gibt es nichts zu pruefen - auch kein "keine Daten".
+      e.vorhanden = t.shoreConfigured && eingeschaltet(Module::Shore) && !(g_einst.autark && !t.shoreOnline);
       return e;
     }
     case Id::Co2: {
@@ -161,6 +177,16 @@ Eingang regel(Id id, const Telemetry& t) {
       e.vorhanden = eingeschaltet(Module::Bms) && deviceBatteryReservePct() > 0;
       return e;
     }
+    case Id::LadegeraetLaedtNicht:
+    case Id::LadeplugOffline: {
+      const ladest::Status l = ladest::status();
+      const bool bereit = l.eingerichtet && l.bestaetigt;
+      // Kein Landstrom: laut Zaehler, oder der Nutzer steht autark.
+      const bool ohneStrom = g_einst.autark || (t.shoreConfigured && !t.shoreOnline);
+      if (id == Id::LadegeraetLaedtNicht)
+        return warnregel::ladenLaedtNicht(bereit, l.online, l.befund == lade::Befund::LaedtNicht, !l.online && ohneStrom);
+      return warnregel::ladeplugOffline(bereit && l.profil != lade::Profil::Aus, l.online, ohneStrom);
+    }
     case Id::SensorOffline: {
       Eingang e = eingang(30 * kSek, 30 * kSek, 30 * kSek, 5 * kSek);
       e.daten = true;
@@ -199,12 +225,14 @@ bool setzeEinstellungen(const Einstellungen& e) {
       e.frostAlarmC > e.frostWarnungC || !warnregel::absicherungGueltig(e.absicherungA))
     return false;
   g_einst = e;
+  setzeShellyOptional(e.autark);
   if (g_offen) {   // Preferences schreibt nur geaenderte Werte in den Flash
     g_speicher.putBool("tankAussen", e.tankAussen);
     g_speicher.putFloat("frostH", e.frostHinweisC);
     g_speicher.putFloat("frostW", e.frostWarnungC);
     g_speicher.putFloat("frostA", e.frostAlarmC);
     g_speicher.putInt("absA", e.absicherungA);
+    g_speicher.putBool("autark", e.autark);
   }
   return true;
 }
@@ -227,20 +255,22 @@ void begin() {
   g_einst.frostWarnungC = g_speicher.getFloat("frostW", g_einst.frostWarnungC);
   g_einst.frostAlarmC = g_speicher.getFloat("frostA", g_einst.frostAlarmC);
   g_einst.absicherungA = g_speicher.getInt("absA", g_einst.absicherungA);
+  g_einst.autark = g_speicher.getBool("autark", false);
+  setzeShellyOptional(g_einst.autark);
   g_listenId = g_speicher.getUInt("lid", 0);
   if (!g_listenId) {
     g_listenId = esp_random() | 1u;
     g_speicher.putUInt("lid", g_listenId);
   }
   g_liste.setzeNaechsteSeq(g_speicher.getUInt("seq", 1));
-  Satz alt[warn::kAnzahl];
-  const size_t n = g_speicher.getBytes("merk", alt, sizeof(alt)) / sizeof(Satz);
-  for (size_t i = 0; i < n; ++i) {
-    alt[i].id[sizeof(alt[i].id) - 1] = '\0';
-    warn::Merker m;
-    m.stufe = alt[i].stufe; m.quittiert = alt[i].quittiert != 0;
-    m.seq = alt[i].seq; m.startEpoch = alt[i].start;
-    g_liste.erinnere(warn::idAus(alt[i].id), m);
+  if (g_speicher.isKey("merk2")) {
+    Satz s[warn::kAnzahl];
+    const size_t n = g_speicher.getBytes("merk2", s, sizeof(s)) / sizeof(Satz);
+    for (size_t i = 0; i < n; ++i) erinnere(s[i].id, sizeof(s[i].id), s[i].stufe, s[i].quittiert, s[i].seq, s[i].start);
+  } else if (g_speicher.isKey("merk")) {
+    SatzAlt s[warn::kAnzahl];
+    const size_t n = g_speicher.getBytes("merk", s, sizeof(s)) / sizeof(SatzAlt);
+    for (size_t i = 0; i < n; ++i) erinnere(s[i].id, sizeof(s[i].id), s[i].stufe, s[i].quittiert, s[i].seq, s[i].start);
   }
 }
 
@@ -319,6 +349,8 @@ void text(Id id, const Telemetry& t, Text& o) {
     case Id::GasNiedrig: setze("Gasvorrat niedrig", "Gasflasche bald wechseln."); break;
     case Id::GasSensorBatterie: setze("Gassensor: Batterie schwach", "Batterie des Gassensors wechseln."); break;
     case Id::BatterieReserve: setze("Batterie: Reserve erreicht", "Verbraucher ausschalten oder laden."); break;
+    case Id::LadegeraetLaedtNicht: setze("Ladeger\xC3\xA4t l\xC3\xA4" "dt nicht", "Ladeger\xC3\xA4t, Kabel und Sicherung pr\xC3\xBC" "fen."); break;
+    case Id::LadeplugOffline: setze("Lade-Plug nicht erreichbar", "Shelly am Ladeger\xC3\xA4t pr\xC3\xBC" "fen."); break;
     case Id::SensorOffline: setze("Keine Verbindung zur Sensor-Box", "Stromversorgung der Sensor-Box pr\xC3\xBC" "fen."); break;
     default:
       if (id >= Id::ModulInnen && id <= Id::ModulGas) {
@@ -340,6 +372,8 @@ const char* kurzname(Id id) {
     case Id::GasSensorBatterie: return "Gassensor-Batterie";
     case Id::BatterieReserve: return "Batterie-Reserve";
     case Id::SensorOffline: return "Sensor-Box";
+    case Id::LadegeraetLaedtNicht: return "Ladeger\xC3\xA4t";
+    case Id::LadeplugOffline: return "Lade-Plug";
     default:
       if (id >= Id::ModulInnen && id <= Id::ModulGas)
         return moduleName(static_cast<Module>(static_cast<int>(id) - static_cast<int>(Id::ModulInnen)));
