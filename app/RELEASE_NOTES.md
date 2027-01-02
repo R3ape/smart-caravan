@@ -1,5 +1,33 @@
 # Caravan Cockpit – Handy-App
 
+## 1.8.0 (Android und iPhone)
+
+### Neu
+- **Ladesteuerung:** Profile, eigene Grenzen, Vollladung, Abfahrt planen und die Shellys einrichten.
+- **Klima-Automatik:** einschalten, Wunschtemperatur, Nachtruhe, Lüfterstufen und Heizung.
+- **Warnungen fürs Laden:** „Ladegerät lädt nicht“ und „Plug nicht erreichbar“, mit Mitteilung aufs Handy.
+- **Autarkes Stehen:** Schalter bei den Warn-Einstellungen. Dann gibt es keine Meldung, wenn ein Shelly fehlt.
+
+### Geändert
+- **Urlaub starten:** Wie am Display fragt die App, ob der Strompreis stimmt, und lässt ihn ändern.
+- **Setup → Batterie und Strom:** Gefundene Shellys lassen sich als Ladegerät oder Landstromzähler zuordnen.
+  Das ersetzt die alte Suche mit Adressfeld.
+- **Übersicht:** Klima steht unter den Kacheln, Laden und Abfahrts-Check ganz unten.
+
+### Behoben
+- Android: Die Zurück-Taste führt von Warnungen, Checkliste und den neuen Seiten zur Übersicht,
+  statt die App zu schließen.
+
+### Gut zu wissen
+- Ladesteuerung, Klima, die neuen Warnungen und die neue Shelly-Auswahl brauchen Cockpit 2.7.0. Das gibt es
+  zurzeit als Vorabversion: Unter Setup die Vorabversionen einblenden. Mit älterer Firmware bleibt alles wie bisher.
+
+### Erprobt
+- Ladesteuerung, die neuen Warnungen und die Shelly-Zuordnung sind am echten Display getestet.
+
+### Noch nicht erprobt
+- Die Klima-Automatik lief bisher nur im Demo-Modus, weil am Testwagen noch Sensoren fehlen.
+
 ## 1.7.1 (Android und iPhone)
 
 ### Neu

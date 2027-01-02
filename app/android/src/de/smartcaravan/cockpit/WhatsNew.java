@@ -9,13 +9,10 @@ import android.content.SharedPreferences;
  */
 final class WhatsNew {
     private static final String[] NEW = {
-            "Warnungen ganz oben in der Übersicht, mit Quittieren und Mitteilungen",
-            "Abfahrts-Checkliste",
-            "CO2-Wert, -Einstellungen und -Verlauf; Strom am Landstrom-Anschluss",
-            "Warnungen auch im Hintergrund, einschaltbar unter Setup",
-            "Wettertendenz farbig: besser grün, schlechter orange, schnell schlechter rot",
-            "Firmware-Vorabversionen zur Auswahl, einschaltbar unter Setup",
-            "Release Notes vor dem Laden ansehen",
+            "Ladesteuerung: Profile, Abfahrt, Vollladung und Einrichtung der Shellys",
+            "Klima-Automatik einstellen und einschalten",
+            "Beides als Karten in der Übersicht, ab Cockpit 2.7.0",
+            "Beim Urlaubsstart wird der Strompreis abgefragt",
     };
     private static final String[] FIXED = {};
 

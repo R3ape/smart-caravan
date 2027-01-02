@@ -39,6 +39,9 @@ final class SettingsPages {
         String awningName();
         void awningName(int value);
         JSONObject telemetry();
+        int apiLevel();
+        /** Shellys suchen und zuordnen, wie auf der Ladeseite (ab api_level 3). */
+        void shellys(LinearLayout into);
     }
 
     private static final int[] MODULE_BITS = {1, 2, 4, 8, 16, 32, 64, 128, 256};
@@ -293,6 +296,12 @@ final class SettingsPages {
                         "frost_alarm_c", (int) l), L.t("Gespeichert"), again);
             });
             LinearLayout shore = section(root, L.t("Landstrom"));
+            // Erst ab Cockpit 2.7.0.
+            if (w.has("off_grid")) {
+                toggle(shore, L.t("Autarkes Stehen"), w.optBoolean("off_grid"),
+                        on -> put("/api/config/warnings", json("off_grid", on), L.t("Gespeichert"), again));
+                shore.addView(Ui.text(a, L.t("Keine Meldung, wenn ein Shelly fehlt"), 13, R.color.muted, false));
+            }
             int[] fuses = {4, 6, 10, 13, 16};
             String[] names = new String[fuses.length];
             int current = -1;
@@ -754,12 +763,18 @@ final class SettingsPages {
 
             LinearLayout shelly = section(root, L.t("Landstrom (Shelly)"));
             TextView status = value(shelly, L.t("Status"), "–");
+            boolean choose = host.apiLevel() >= 3;
+            LinearLayout selection = Ui.column(a);
+            if (choose) root.addView(selection);
             screen.update = t -> {
+                if (choose) host.shellys(selection);
                 JSONObject s = t == null ? null : t.optJSONObject("shore");
                 if (s == null) return;
                 status.setText(s.optBoolean("online") ? Screens.fmt(s.optDouble("power"), 0, "W")
                         : s.optBoolean("configured") ? L.t("nicht erreichbar") : L.t("kein Gerät"));
             };
+            // Aeltere Firmware kennt nur eine Adresse.
+            if (choose) return;
             EditText address = field(shelly, L.t("Adresse des Shelly"), c.optString("shelly_host"),
                     InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             button(shelly, L.t("Automatisch suchen"), false, () -> {

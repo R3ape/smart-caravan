@@ -1,5 +1,7 @@
 package de.smartcaravan.cockpit;
 
+import android.text.method.DigitsKeyListener;
+import android.text.InputType;
 import android.app.Activity;
 import java.util.Locale;
 import java.util.Date;
@@ -144,6 +146,11 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     private int polls;
     private View updateDot;
     private Safety safety;
+    private Charge charger;
+    /** Ladesteuerung und Klima, null solange unbekannt. */
+    private JSONObject charge;
+    private JSONObject climate;
+    private long chargeAt;
     private JSONObject warnings;
     private JSONObject checklist;
     private long warningsAt;
@@ -164,6 +171,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         demoAwning = 1;
         screens = new Screens(this, this);
         safety = new Safety(this, this);
+        charger = new Charge(this, this);
         pendingAck = getIntent().getStringExtra(Alerts.EXTRA_ACK);
         getIntent().removeExtra(Alerts.EXTRA_ACK);
         settings = new SettingsPages(this, this);
@@ -250,6 +258,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
             if (overlay.getVisibility() != View.VISIBLE && web.canGoBack()) web.goBack();
             else closeWeb();
         } else if (topic >= 0) open(Screens.SETUP);
+        else if (page >= 0) open(Screens.OVERVIEW);
         else if (tab != Screens.OVERVIEW) open(Screens.OVERVIEW);
         else super.onBackPressed();
     }
@@ -373,6 +382,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     }
 
     private void showTopic() {
+        chargeAt = 0;
         screen = settings.build(topic);
         showSubPage(L.t("‹ Setup"), Screens.SETUP);
     }
@@ -381,9 +391,10 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     public void page(int which) {
         open(Screens.OVERVIEW);
         page = which;
-        screen = safety.build(which);
+        screen = which >= Charge.CHARGE ? charger.build(which) : safety.build(which);
         showSubPage(L.t("‹ Übersicht"), Screens.OVERVIEW);
         if (which == Safety.CHECKLIST) loadChecklist();
+        if (which >= Charge.CHARGE) chargeAt = 0;
     }
 
     private void showSubPage(String label, int parent) {
@@ -501,6 +512,8 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         if (!resumed || way == null || polling || webOpen) return;
         polling = true;
         final boolean modules = polls++ % 5 == 0;
+        // Alle 5 s und nur, solange Karten oder Seiten zu sehen sind.
+        final boolean watching = (tab == Screens.OVERVIEW || tab == Screens.SETUP && topic == 4) && System.currentTimeMillis() - chargeAt >= 4500;
         io.execute(() -> {
             JSONObject fresh = null;
             try {
@@ -524,6 +537,7 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
                 }
                 fresh = new JSONObject(way.get("/api/telemetry", null));
                 if (fresh.optInt("api_level") >= 2 && polls % 3 == 0) safetyData(way);
+                if (watching && fresh.optInt("api_level") >= 3) chargeData(way);
             } catch (Exception e) {
                 // Zaehlt unten als Fehlversuch.
             }
@@ -564,9 +578,118 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
         }
     }
 
+    /** Stand von Ladesteuerung und Klima; laeuft im Netz-Thread. */
+    private void chargeData(Api.Link way) {
+        String secret = password();
+        if (!demo && way == wifiLink && secret == null) return;
+        for (String path : new String[]{"/api/charge", "/api/climate"}) {
+            try {
+                JSONObject answer = new JSONObject(way.get(path, secret));
+                ui.post(() -> {
+                    if (way != link) return;
+                    if (path.endsWith("charge")) charge = answer;
+                    else climate = answer;
+                    chargeAt = System.currentTimeMillis();
+                    screen.update.accept(telemetry);
+                });
+            } catch (Exception e) {
+                // Beim naechsten Durchgang.
+            }
+        }
+    }
+
+    @Override
+    public JSONObject charge() {
+        return charge;
+    }
+
+    @Override
+    public JSONObject climate() {
+        return climate;
+    }
+
+    @Override
+    public boolean online() {
+        return link != null && failures < 3;
+    }
+
+    @Override
+    public void refresh() {
+        // Die offene Seite neu aufbauen, etwa um einen Schalter zurueckzusetzen.
+        if (page >= Charge.CHARGE) {
+            screen = charger.build(page);
+            showSubPage(L.t("‹ Übersicht"), Screens.OVERVIEW);
+        }
+    }
+
+    @Override
+    public void command(String method, String path, JSONObject body) {
+        command(method, path, body, true);
+    }
+
+    private void command(String method, String path, JSONObject body, boolean mayRetry) {
+        final Api.Link way = link;
+        final String secret = password();
+        if (way == null) {
+            message(L.t("Hat nicht geklappt"), L.t("Keine Verbindung zum Display"));
+            return;
+        }
+        io.execute(() -> {
+            try {
+                JSONObject answer = new JSONObject(way.send(method, path, body.toString(), secret));
+                ui.post(() -> {
+                    if (path.startsWith("/api/charge")) charge = answer;
+                    else climate = answer;
+                    screen.update.accept(telemetry);
+                });
+            } catch (Api.Unauthorized e) {
+                ui.post(() -> {
+                    logout();
+                    message(L.t("Hat nicht geklappt"), e.getMessage());
+                });
+            } catch (Api.Refused e) {
+                // 409 bei der Abfahrt: dem Display fehlt die Uhrzeit.
+                if (e.status == 409 && body.has("departure") && mayRetry) {
+                    try {
+                        way.send("PUT", "/api/time", "{\"epoch\":" + System.currentTimeMillis() / 1000 + "}", secret);
+                        ui.post(() -> command(method, path, body, false));
+                        return;
+                    } catch (Exception clock) {
+                        // Dann gilt die Meldung unten.
+                    }
+                }
+                ui.post(() -> refused(path, body, e));
+            } catch (Exception e) {
+                ui.post(() -> message(L.t("Hat nicht geklappt"), String.valueOf(e.getMessage())));
+            }
+        });
+    }
+
+    private void refused(String path, JSONObject body, Api.Refused e) {
+        String text = e.getMessage();
+        if (e.status == 409) {
+            text = L.t(path.endsWith("climate") ? "Die Klimasteuerung ist am Display nicht eingeschaltet."
+                    : "Dem Display fehlt die Uhrzeit.");
+        } else if (e.status == 422 && body.has("departure")) {
+            text = L.t("Die Abfahrt muss in der Zukunft liegen, höchstens ein Jahr voraus.");
+        } else if (e.status == 422 && body.has("profile")) {
+            text = L.t("Erst muss der Schalttest bestanden sein.");
+        } else if (e.status == 422 && path.endsWith("action")) {
+            text = L.t("Das geht gerade nicht.");
+        }
+        message(L.t("Hat nicht geklappt"), text);
+        chargeAt = 0;
+        refresh();
+    }
+
     private void loadChecklist() {
         final Api.Link way = link;
         if (way != null && loggedIn()) io.execute(() -> safetyData(way));
+    }
+
+    @Override
+    public void shellys(LinearLayout into) {
+        charger.shellyCard(into);
     }
 
     @Override
@@ -787,11 +910,63 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
 
     @Override
     public void trip(boolean start) {
-        withLogin(() -> confirm(start ? L.t("Urlaub starten") : L.t("Urlaub beenden"),
-                start ? L.t("Die Urlaubswerte für Strom, Wasser und Gas beginnen wieder bei null.")
-                        : L.t("Die Urlaubswerte bleiben stehen."), start ? L.t("Starten") : L.t("Beenden"),
-                () -> send(start ? "/api/trip/start" : "/api/trip/stop",
-                        start ? L.t("Urlaub gestartet") : L.t("Urlaub beendet"))));
+        withLogin(() -> {
+            if (start) askPrice();
+            else confirm(L.t("Urlaub beenden"), L.t("Die Urlaubswerte bleiben stehen."), L.t("Beenden"),
+                    () -> send("/api/trip/stop", L.t("Urlaub beendet")));
+        });
+    }
+
+    /** Wie am Display: vor dem Start fragen, ob der Strompreis fuer diesen Urlaub stimmt. */
+    private void askPrice() {
+        double price = telemetry == null ? Double.NaN : telemetry.optDouble("energy_price");
+        if (Double.isNaN(price) || price <= 0) {
+            enterPrice(price);
+            return;
+        }
+        Sheet sheet = new Sheet(this, L.t("Urlaub starten"), L.t("Ist der Strompreis für diesen Urlaub in Ordnung?"));
+        sheet.body.addView(Ui.text(this, L.t("{0} € je kWh", String.format(L.locale(), "%.2f", price)), 34,
+                R.color.text, true), Ui.wide(this, 12));
+        sheet.body.addView(Ui.text(this, L.t("Damit werden die Stromkosten dieses Urlaubs berechnet. Die Urlaubswerte beginnen wieder bei null."),
+                13, R.color.muted, false), Ui.wide(this, 8));
+        sheet.primary(L.t("Ja, Urlaub starten"), () -> {
+            sheet.dismiss();
+            send("/api/trip/start", L.t("Urlaub gestartet"));
+        }).secondary(L.t("Preis ändern"), () -> {
+            sheet.dismiss();
+            enterPrice(price);
+        }).cancel(L.t("Abbrechen")).show();
+    }
+
+    private void enterPrice(double price) {
+        Sheet sheet = new Sheet(this, L.t("Strompreis für diesen Urlaub"), L.t("Erlaubt sind {0} bis {1}.",
+                String.format(L.locale(), "%.2f", 0.01), String.format(L.locale(), "%.2f", 10.0)));
+        EditText euro = sheet.field(L.t("Euro je kWh"),
+                Double.isNaN(price) || price <= 0 ? "" : String.format(L.locale(), "%.2f", price), false);
+        euro.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        // Auf Deutsch tippt man ein Komma.
+        euro.setKeyListener(DigitsKeyListener.getInstance("0123456789.,"));
+        sheet.primary(L.t("Speichern und starten"), () -> {
+            double value;
+            try {
+                value = Double.parseDouble(euro.getText().toString().trim().replace(',', '.'));
+            } catch (NumberFormatException e) {
+                value = 0;
+            }
+            if (!(value >= 0.01 && value <= 10)) {
+                euro.setError(L.t("Erlaubt sind {0} bis {1}.", String.format(L.locale(), "%.2f", 0.01),
+                        String.format(L.locale(), "%.2f", 10.0)));
+                return;
+            }
+            sheet.dismiss();
+            try {
+                // Erst wenn das Display den Preis angenommen hat, beginnt der Urlaub.
+                api("PUT", "/api/config/energy", new JSONObject().put("price", value),
+                        answer -> send("/api/trip/start", L.t("Urlaub gestartet")), null);
+            } catch (JSONException e) {
+                throw new IllegalStateException(e);
+            }
+        }).cancel(L.t("Abbrechen")).show();
     }
 
     @Override
@@ -857,6 +1032,9 @@ public class MainActivity extends Activity implements Screens.Host, SettingsPage
     public void demo(boolean on) {
         warnings = null;
         checklist = null;
+        charge = null;
+        climate = null;
+        chargeAt = 0;
         apiLevel = 0;
         co2Seen = false;
         if (demo == on) return;

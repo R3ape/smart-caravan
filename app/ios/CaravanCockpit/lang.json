@@ -2838,5 +2838,585 @@
 "Release Notes vor dem Laden ansehen": [
 "Read the release notes before downloading",
 "Release notes lezen vóór het downloaden"
+],
+"Standzeit": [
+"Storage",
+"Stalling"
+],
+"Reisebereit": [
+"Travel ready",
+"Reisklaar"
+],
+"Winter": [
+"Winter",
+"Winter"
+],
+"Eigenes": [
+"Custom",
+"Eigen"
+],
+"Das Ladegerät bleibt immer an.": [
+"The charger always stays on.",
+"De lader blijft altijd aan."
+],
+"Hält den Ladestand zwischen 40 und 70 %.": [
+"Keeps the charge between 40 and 70 %.",
+"Houdt de lading tussen 40 en 70 %."
+],
+"Hält den Ladestand zwischen 70 und 100 %.": [
+"Keeps the charge between 70 and 100 %.",
+"Houdt de lading tussen 70 en 100 %."
+],
+"Hält den Ladestand zwischen 40 und 60 %.": [
+"Keeps the charge between 40 and 60 %.",
+"Houdt de lading tussen 40 en 60 %."
+],
+"Eigene Grenzen.": [
+"Your own limits.",
+"Eigen grenzen."
+],
+"Automatik aus": [
+"Automation off",
+"Automaat uit"
+],
+"Keine Werte vom BMS, zur Sicherheit wird geladen": [
+"No values from the BMS, charging to be safe",
+"Geen waarden van het BMS, voor de zekerheid wordt geladen"
+],
+"Notladung: Batterie fast leer": [
+"Emergency charge: battery almost empty",
+"Noodlading: accu bijna leeg"
+],
+"Lädt voll auf Wunsch": [
+"Full charge on request",
+"Laadt vol op verzoek"
+],
+"Regelmäßige Vollladung": [
+"Regular full charge",
+"Regelmatige volle lading"
+],
+"Lädt bis zum oberen Ziel": [
+"Charging to the upper target",
+"Laadt tot het bovenste doel"
+],
+"Ladestand im Fenster": [
+"Charge within range",
+"Lading binnen het bereik"
+],
+"Ziel erreicht": [
+"Target reached",
+"Doel bereikt"
+],
+"Solar liefert, Netzladen wartet": [
+"Solar is delivering, mains charging waits",
+"Zon levert, netladen wacht"
+],
+"Batterie zu kalt zum Laden": [
+"Battery too cold to charge",
+"Accu te koud om te laden"
+],
+"Bereit zur Abfahrt": [
+"Ready to leave",
+"Klaar voor vertrek"
+],
+"Ladegerät arbeitet": [
+"Charger is working",
+"Lader werkt"
+],
+"Verbrauch frisst den Ladestrom auf": [
+"Consumption uses up the charging current",
+"Verbruik slokt de laadstroom op"
+],
+"Batterie voll": [
+"Battery full",
+"Accu vol"
+],
+"Ladegerät lädt nicht. Bitte prüfen.": [
+"Charger is not charging. Please check.",
+"Lader laadt niet. Controleer dit."
+],
+"Kühlen 1": [
+"Cool 1",
+"Koelen 1"
+],
+"Kühlen 2": [
+"Cool 2",
+"Koelen 2"
+],
+"Kühlen 3": [
+"Cool 3",
+"Koelen 3"
+],
+"Heizen": [
+"Heat",
+"Verwarmen"
+],
+"Kühlen 4": [
+"Cool 4",
+"Koelen 4"
+],
+"Lüften": [
+"Fan",
+"Ventileren"
+],
+"Der IR-Anschluss steht nicht auf „Senden“. Das änderst du am Display.": [
+"The IR port is not set to “Send”. Change this on the display.",
+"De IR-poort staat niet op „Zenden“. Wijzig dit op het display."
+],
+"Noch nicht angelernt. Lerne am Display mindestens „Aus“ und eine Kühlstufe an.": [
+"Not learned yet. On the display, teach at least “Off” and one cooling level.",
+"Nog niet ingeleerd. Leer op het display minstens „Uit“ en één koelstand in."
+],
+"Wartet: kein Landstrom": [
+"Waiting: no shore power",
+"Wacht: geen walstroom"
+],
+"Wartet: keine Temperatur": [
+"Waiting: no temperature",
+"Wacht: geen temperatuur"
+],
+"Automatik regelt": [
+"Automation is in control",
+"Automaat regelt"
+],
+"Wartet: Landstrom zu knapp": [
+"Waiting: not enough shore power",
+"Wacht: te weinig walstroom"
+],
+"heute {0}": [
+"today {0}",
+"vandaag {0}"
+],
+"morgen {0}": [
+"tomorrow {0}",
+"morgen {0}"
+],
+"lädt": [
+"charging",
+"laadt"
+],
+"Noch nicht eingerichtet": [
+"Not set up yet",
+"Nog niet ingesteld"
+],
+"Unter der Adresse antwortet ein anderes Gerät": [
+"A different device answers at this address",
+"Op dit adres antwoordt een ander apparaat"
+],
+"Der Plug ist passwortgeschützt": [
+"The plug is password protected",
+"De stekker is met een wachtwoord beveiligd"
+],
+"Plug nicht erreichbar": [
+"Plug not reachable",
+"Stekker niet bereikbaar"
+],
+"Schalttest fehlt noch": [
+"Switch test still missing",
+"Schakeltest ontbreekt nog"
+],
+"pausiert": [
+"paused",
+"gepauzeerd"
+],
+"bis ca. {0}": [
+"until about {0}",
+"tot ca. {0}"
+],
+"bis unter {0} %": [
+"until below {0} %",
+"tot onder {0} %"
+],
+"Laden": [
+"Charging",
+"Laden"
+],
+"Zum Anzeigen anmelden": [
+"Sign in to view",
+"Meld je aan om te bekijken"
+],
+"Laden: {0}": [
+"Charging: {0}",
+"Laden: {0}"
+],
+"Unbekannt": [
+"Unknown",
+"Onbekend"
+],
+"Innen {0}, Wunsch {1} °C": [
+"Inside {0}, target {1} °C",
+"Binnen {0}, gewenst {1} °C"
+],
+"Klima": [
+"Climate",
+"Klimaat"
+],
+"Ladesteuerung": [
+"Charge control",
+"Laadregeling"
+],
+"Dafür brauchst du das Einstellungs-Passwort.": [
+"You need the settings password for this.",
+"Hiervoor heb je het instellingenwachtwoord nodig."
+],
+"Ladegerät ein, {0} W": [
+"Charger on, {0} W",
+"Lader aan, {0} W"
+],
+"Ladegerät aus, {0} W": [
+"Charger off, {0} W",
+"Lader uit, {0} W"
+],
+"Entferne das Passwort am Shelly.": [
+"Remove the password on the Shelly.",
+"Verwijder het wachtwoord op de Shelly."
+],
+"Prüfe die feste IP-Adresse des Shelly.": [
+"Check the Shelly's fixed IP address.",
+"Controleer het vaste IP-adres van de Shelly."
+],
+"Ladestand unbekannt": [
+"Charge level unknown",
+"Laadniveau onbekend"
+],
+"Ladestand {0} %": [
+"Charge level {0} %",
+"Laadniveau {0} %"
+],
+"Noch kein Plug eingerichtet": [
+"No plug set up yet",
+"Nog geen stekker ingesteld"
+],
+"Bring den Shelly-Plug am Ladegerät in das WLAN des Displays und suche ihn. Beide Shellys brauchen dort eine feste IP-Adresse.": [
+"Connect the charger's Shelly plug to the display's Wi-Fi and search for it. Both Shellys need a fixed IP address there.",
+"Verbind de Shelly-stekker van de lader met de wifi van het display en zoek hem. Beide Shelly's hebben daar een vast IP-adres nodig."
+],
+"Schalttest": [
+"Switch test",
+"Schakeltest"
+],
+"Das Ladegerät geht 8 Sekunden aus und wieder an. Erst danach kannst du ein Profil wählen.": [
+"The charger switches off for 8 seconds and on again. Only then can you choose a profile.",
+"De lader gaat 8 seconden uit en weer aan. Pas daarna kun je een profiel kiezen."
+],
+"Test läuft …": [
+"Test running …",
+"Test loopt …"
+],
+"Schalttest starten": [
+"Start switch test",
+"Schakeltest starten"
+],
+"Schalttest starten?": [
+"Start switch test?",
+"Schakeltest starten?"
+],
+"Das Ladegerät geht 8 Sekunden aus und wieder an.": [
+"The charger switches off for 8 seconds and on again.",
+"De lader gaat 8 seconden uit en weer aan."
+],
+"Hat das Ladegerät aus- und wieder eingeschaltet?": [
+"Did the charger switch off and on again?",
+"Is de lader uit- en weer aangegaan?"
+],
+"Ja, es hat reagiert": [
+"Yes, it responded",
+"Ja, hij reageerde"
+],
+"Profil": [
+"Profile",
+"Profiel"
+],
+"Laden unter": [
+"Charge below",
+"Laden onder"
+],
+"Abschalten bei": [
+"Switch off at",
+"Uitschakelen bij"
+],
+"Vollladung": [
+"Full charge",
+"Volle lading"
+],
+"Alle 3 Wochen voll laden": [
+"Full charge every 3 weeks",
+"Elke 3 weken vol laden"
+],
+"Jetzt voll laden": [
+"Charge fully now",
+"Nu vol laden"
+],
+"Letzte Vollladung vor {0} Tagen": [
+"Last full charge {0} days ago",
+"Laatste volle lading {0} dagen geleden"
+],
+"Abfahrt planen": [
+"Plan departure",
+"Vertrek plannen"
+],
+"Bis zur Abfahrt ist die Batterie dann auf dem gewünschten Stand.": [
+"The battery will then be at the chosen level by departure.",
+"De accu staat dan bij vertrek op het gewenste niveau."
+],
+"Abfahrt festlegen": [
+"Set departure",
+"Vertrek instellen"
+],
+"Mindestens": [
+"At least",
+"Minstens"
+],
+"Zeitpunkt ändern": [
+"Change time",
+"Tijdstip wijzigen"
+],
+"Abfahrt löschen": [
+"Delete departure",
+"Vertrek wissen"
+],
+"Abfahrt": [
+"Departure",
+"Vertrek"
+],
+"Shellys": [
+"Shellys",
+"Shelly's"
+],
+"Ladegerät: {0}": [
+"Charger: {0}",
+"Lader: {0}"
+],
+"Shellys suchen": [
+"Search for Shellys",
+"Shelly's zoeken"
+],
+"Schaltet das Ladegerät": [
+"Switches the charger",
+"Schakelt de lader"
+],
+"Landstromzähler": [
+"Shore power meter",
+"Walstroommeter"
+],
+"Noch nicht zugeordnet": [
+"Not assigned yet",
+"Nog niet toegewezen"
+],
+"Kann nicht schalten": [
+"Cannot switch",
+"Kan niet schakelen"
+],
+"Als Ladegerät verwenden": [
+"Use for the charger",
+"Voor de lader gebruiken"
+],
+"Als Ladegerät verwenden?": [
+"Use for the charger?",
+"Voor de lader gebruiken?"
+],
+"Dieser Shelly ist als Landstromzähler eingetragen. Er ist es dann nicht mehr und wird geschaltet.": [
+"This Shelly is registered as the shore power meter. It will no longer be that and will be switched.",
+"Deze Shelly is ingesteld als walstroommeter. Dat is hij dan niet meer en hij wordt geschakeld."
+],
+"Das Display schaltet diesen Shelly künftig ein und aus.": [
+"From now on the display switches this Shelly on and off.",
+"Het display schakelt deze Shelly voortaan aan en uit."
+],
+"Verwenden": [
+"Use",
+"Gebruiken"
+],
+"Als Landstromzähler verwenden": [
+"Use as shore power meter",
+"Als walstroommeter gebruiken"
+],
+"Als Landstromzähler verwenden?": [
+"Use as shore power meter?",
+"Als walstroommeter gebruiken?"
+],
+"Dieser Shelly schaltet dann nicht mehr das Ladegerät.": [
+"This Shelly will then no longer switch the charger.",
+"Deze Shelly schakelt de lader dan niet meer."
+],
+"Er misst dann den Gesamtverbrauch und wird nie geschaltet.": [
+"It then measures total consumption and is never switched.",
+"Hij meet dan het totale verbruik en wordt nooit geschakeld."
+],
+"Landstromzähler entfernen": [
+"Remove shore power meter",
+"Walstroommeter verwijderen"
+],
+"Landstromzähler entfernen?": [
+"Remove shore power meter?",
+"Walstroommeter verwijderen?"
+],
+"Der Verbrauch wird dann nicht mehr gemessen.": [
+"Consumption will no longer be measured.",
+"Het verbruik wordt dan niet meer gemeten."
+],
+"Ladegerät-Plug entfernen": [
+"Remove charger plug",
+"Laderstekker verwijderen"
+],
+"Ladegerät-Plug entfernen?": [
+"Remove charger plug?",
+"Laderstekker verwijderen?"
+],
+"Der Plug wird vorher eingeschaltet. Die Ladesteuerung ist dann aus.": [
+"The plug is switched on first. Charge control is then off.",
+"De stekker wordt eerst ingeschakeld. De laadregeling is dan uit."
+],
+"Die Klimasteuerung ist am Display nicht eingeschaltet.": [
+"Climate control is not enabled on the display.",
+"De klimaatregeling staat op het display niet aan."
+],
+"Noch nichts gesendet": [
+"Nothing sent yet",
+"Nog niets verzonden"
+],
+"Zuletzt gesendet: {0}": [
+"Last sent: {0}",
+"Laatst verzonden: {0}"
+],
+"Innen {0}, außen {1}": [
+"Inside {0}, outside {1}",
+"Binnen {0}, buiten {1}"
+],
+"Nachtruhe": [
+"Night mode",
+"Nachtrust"
+],
+"Die Anlage meldet nichts zurück. Ob sie läuft, siehst du nur an ihr selbst.": [
+"The unit reports nothing back. Only the unit itself shows whether it is running.",
+"De airco meldt niets terug. Of hij draait, zie je alleen aan het apparaat zelf."
+],
+"Automatik": [
+"Automatic",
+"Automaat"
+],
+"Klima-Automatik einschalten?": [
+"Turn on automatic climate?",
+"Klimaatautomaat inschakelen?"
+],
+"Die Klimaanlage kann dann starten, auch wenn niemand im Wagen ist.": [
+"The air conditioner may then start even when nobody is in the caravan.",
+"De airco kan dan starten, ook als er niemand in de caravan is."
+],
+"Einschalten": [
+"Turn on",
+"Inschakelen"
+],
+"Wunschtemperatur": [
+"Target temperature",
+"Gewenste temperatuur"
+],
+"Bei der Hitze sind {0} °C empfohlen.": [
+"In this heat, {0} °C is recommended.",
+"Bij deze hitte wordt {0} °C aanbevolen."
+],
+"Nachtruhe und Lüfter": [
+"Night and fan",
+"Nacht en ventilator"
+],
+"Nacht von": [
+"Night from",
+"Nacht van"
+],
+"Nacht bis": [
+"Night until",
+"Nacht tot"
+],
+"Höchste Stufe nachts": [
+"Highest level at night",
+"Hoogste stand 's nachts"
+],
+"Höchste Stufe tags": [
+"Highest level by day",
+"Hoogste stand overdag"
+],
+"Anlage hat eine Heizung": [
+"Unit has heating",
+"Airco heeft verwarming"
+],
+"{0} verringern": [
+"Decrease {0}",
+"{0} verlagen"
+],
+"{0} erhöhen": [
+"Increase {0}",
+"{0} verhogen"
+],
+"Die Abfahrt muss in der Zukunft liegen, höchstens ein Jahr voraus.": [
+"Departure must be in the future, at most one year ahead.",
+"Het vertrek moet in de toekomst liggen, hoogstens een jaar vooruit."
+],
+"Erst muss der Schalttest bestanden sein.": [
+"The switch test has to be passed first.",
+"Eerst moet de schakeltest geslaagd zijn."
+],
+"Das geht gerade nicht.": [
+"That is not possible right now.",
+"Dat kan nu niet."
+],
+"Dem Display fehlt die Uhrzeit.": [
+"The display does not know the time.",
+"Het display weet de tijd niet."
+],
+"Ladesteuerung: Profile, Abfahrt, Vollladung und Einrichtung der Shellys": [
+"Charge control: profiles, departure, full charge and Shelly setup",
+"Laadregeling: profielen, vertrek, volle lading en instellen van de Shelly's"
+],
+"Klima-Automatik einstellen und einschalten": [
+"Set up and switch on the automatic climate",
+"Klimaatautomaat instellen en inschakelen"
+],
+"Ist der Strompreis für diesen Urlaub in Ordnung?": [
+"Is the electricity price right for this holiday?",
+"Klopt de stroomprijs voor deze vakantie?"
+],
+"{0} € je kWh": [
+"€{0} per kWh",
+"€ {0} per kWh"
+],
+"Damit werden die Stromkosten dieses Urlaubs berechnet. Die Urlaubswerte beginnen wieder bei null.": [
+"It is used to calculate this holiday's electricity costs. The holiday values start at zero again.",
+"Hiermee worden de stroomkosten van deze vakantie berekend. De vakantiewaarden beginnen weer bij nul."
+],
+"Ja, Urlaub starten": [
+"Yes, start holiday",
+"Ja, vakantie starten"
+],
+"Preis ändern": [
+"Change price",
+"Prijs wijzigen"
+],
+"Strompreis für diesen Urlaub": [
+"Electricity price for this holiday",
+"Stroomprijs voor deze vakantie"
+],
+"Speichern und starten": [
+"Save and start",
+"Opslaan en starten"
+],
+"Beim Urlaubsstart wird der Strompreis abgefragt": [
+"Starting a holiday now asks for the electricity price",
+"Bij het starten van een vakantie wordt de stroomprijs gevraagd"
+],
+"Autarkes Stehen": [
+"Off-grid stay",
+"Zonder walstroom staan"
+],
+"Keine Meldung, wenn ein Shelly fehlt": [
+"No alert when a Shelly is missing",
+"Geen melding als een Shelly ontbreekt"
+],
+"Autarkes Stehen: Keine Meldung, wenn ein Shelly fehlt": [
+"Off-grid stay: no alert when a Shelly is missing",
+"Zonder walstroom staan: geen melding als een Shelly ontbreekt"
+],
+"Beides als Karten in der Übersicht, ab Cockpit 2.7.0": [
+"Both as cards in the overview, from Cockpit 2.7.0",
+"Beide als kaarten in het overzicht, vanaf Cockpit 2.7.0"
 ]
 }

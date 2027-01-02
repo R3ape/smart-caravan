@@ -117,26 +117,6 @@ struct OverviewScreen: View {
         }
         .buttonStyle(.plain)
 
-        if model.apiLevel >= 2 {
-            NavigationLink {
-                ChecklistView(model: model)
-            } label: {
-                Card {
-                    HStack {
-                        Text(tr("Abfahrts-Check"))
-                        Spacer()
-                        if let list = model.checklist {
-                            Text("\(list.int("done"))/\(list.int("total"))").foregroundStyle(.secondary)
-                        }
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 4)
-                }
-                .contentShape(Rectangle())   // die ganze Karte antippbar, nicht nur der Text
-            }
-            .buttonStyle(.plain)
-        }
-
         if layout != 1 {
             // Bei sehr grosser Schrift nur eine Spalte.
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10),
@@ -173,6 +153,10 @@ struct OverviewScreen: View {
                 }
             }
         }
+        if model.apiLevel >= 3 {
+            ClimateCard(model: model)
+        }
+
         Card {
             if on("battery") {
                 Row(tr("Batterie"), fmt(t.value("battery", "battery", "voltage"), 1, "V") + " · "
@@ -189,6 +173,30 @@ struct OverviewScreen: View {
             if layout == 1, let co2 = co2(t) { Row("CO2", co2.value + " " + co2.note) }
             if t["door", "known"] as? Bool == true { Row(tr("Tür"), t["door", "open"] as? Bool == true ? tr("offen") : tr("zu")) }
             if t["fill2", "known"] as? Bool == true { Row(tr("Zweiter Tank"), fmt(t.number("fill2", "percent"), 0, "%")) }
+        }
+
+        // Ganz unten: Laden und Abfahrts-Check.
+        if model.apiLevel >= 3 {
+            ChargeCards(model: model)
+        }
+        if model.apiLevel >= 2 {
+            NavigationLink {
+                ChecklistView(model: model)
+            } label: {
+                Card {
+                    HStack {
+                        Text(tr("Abfahrts-Check"))
+                        Spacer()
+                        if let list = model.checklist {
+                            Text("\(list.int("done"))/\(list.int("total"))").foregroundStyle(.secondary)
+                        }
+                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
+                .contentShape(Rectangle())   // die ganze Karte antippbar, nicht nur der Text
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -270,9 +278,77 @@ struct LevelScreen: View {
 
 // MARK: - Energie
 
+/// Wie am Display: vor dem Start fragen, ob der Strompreis für diesen Urlaub stimmt.
+private struct TripStart: View {
+    let price: Double?
+    /// Nil: mit dem eingestellten Preis starten.
+    let start: (Double?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing = false
+    @State private var text = ""
+    @State private var wrong = false
+    @FocusState private var focused: Bool
+
+    private func formatted(_ value: Double) -> String {
+        String(format: "%.2f", locale: Language.locale, value)
+    }
+
+    private var known: Double? { price.flatMap { $0 > 0 ? $0 : nil } }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let known, !editing {
+                    Section {
+                        Text(tr("Ist der Strompreis für diesen Urlaub in Ordnung?"))
+                        Text(tr("{0} € je kWh", formatted(known))).font(.largeTitle.weight(.semibold))
+                    } footer: {
+                        Text(tr("Damit werden die Stromkosten dieses Urlaubs berechnet. Die Urlaubswerte beginnen wieder bei null."))
+                    }
+                    Section {
+                        Button(tr("Ja, Urlaub starten")) { start(nil) }
+                        Button(tr("Preis ändern")) {
+                            text = formatted(known)
+                            editing = true
+                        }
+                    }
+                } else {
+                    Section {
+                        TextField(tr("Euro je kWh"), text: $text)
+                            .keyboardType(.decimalPad)
+                            .focused($focused)
+                            .onAppear { focused = true }
+                    } header: {
+                        Text(tr("Euro je kWh"))
+                    } footer: {
+                        Text(tr("Erlaubt sind {0} bis {1}.", formatted(0.01), formatted(10)))
+                            .foregroundStyle(wrong ? Color.red : Color.secondary)
+                    }
+                    Section {
+                        Button(tr("Speichern und starten")) {
+                            let value = Double(text.trimmingCharacters(in: .whitespaces)
+                                .replacingOccurrences(of: ",", with: "."))
+                            if let value, value >= 0.01, value <= 10 { start(value) } else { wrong = true }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(tr("Urlaub starten"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Abbrechen")) { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 struct EnergyScreen: View {
     @ObservedObject var model: CockpitModel
     @State private var confirm = false
+    @State private var askingPrice = false
+    /// Nil: nicht starten. Sonst starten, mit neuem Preis oder ohne.
+    @State private var startWith: Double??
 
     var body: some View {
         let t = model.telemetry ?? Telemetry(json: [:])
@@ -297,20 +373,26 @@ struct EnergyScreen: View {
             Row(tr("Gas"), fmt(gas, 1, "kg"))
             Row(tr("Pro Tag"), "\(fmt(per(used), 1, "kWh")) · \(fmt(per(water), 0, "l")) · \(fmt(per(gas), 1, "kg"))")
             Button(running ? tr("Urlaub beenden") : tr("Urlaub starten")) {
-                model.withLogin { confirm = true }
+                model.withLogin { if running { confirm = true } else { askingPrice = true } }
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .disabled(model.telemetry == nil)
         }
-        .alert(running ? tr("Urlaub beenden") : tr("Urlaub starten"), isPresented: $confirm) {
-            Button(running ? tr("Beenden") : tr("Starten")) {
-                model.send(running ? "/api/trip/stop" : "/api/trip/start",
-                           done: running ? tr("Urlaub beendet") : tr("Urlaub gestartet"))
-            }
+        .alert(tr("Urlaub beenden"), isPresented: $confirm) {
+            Button(tr("Beenden")) { model.send("/api/trip/stop", done: tr("Urlaub beendet")) }
             Button(tr("Abbrechen"), role: .cancel) {}
         } message: {
-            Text(running ? tr("Die Urlaubswerte bleiben stehen.")
-                 : tr("Die Urlaubswerte für Strom, Wasser und Gas beginnen wieder bei null."))
+            Text(tr("Die Urlaubswerte bleiben stehen."))
+        }
+        // Erst nach dem Schließen senden, damit die Rückmeldung sichtbar wird.
+        .sheet(isPresented: $askingPrice, onDismiss: {
+            if let chosen = startWith { model.startTrip(price: chosen) }
+            startWith = nil
+        }) {
+            TripStart(price: price) { chosen in
+                startWith = .some(chosen)
+                askingPrice = false
+            }
         }
 
         if t.valid("battery") != nil {

@@ -60,6 +60,8 @@ final class CockpitModel: NSObject, ObservableObject {
         demoAwning = 1
         warnings = nil
         checklist = nil
+        charge = nil
+        climate = nil
         apiLevel = 0
         disabled = []
         victron = nil
@@ -103,6 +105,50 @@ final class CockpitModel: NSObject, ObservableObject {
     var warningsStand: String? {
         guard warnings != nil, offline || status != nil else { return nil }
         return warningsAt.formatted(.dateTime.hour().minute().locale(Language.locale))
+    }
+
+    /// Ab api_level 3: Ladesteuerung und Klima, nil solange unbekannt.
+    @Published var charge: Answer?
+    @Published var climate: Answer?
+
+    var online: Bool { !offline && status == nil }
+
+    func loadCharge() async {
+        guard apiLevel >= 3, loggedIn, online else { return }
+        if let next = try? await request("/api/charge") { charge = next }
+        if let next = try? await request("/api/climate") { climate = next }
+    }
+
+    /// Stellt etwas an Ladesteuerung oder Klima; die Antwort ist der neue Stand.
+    func command(_ path: String, _ method: String, _ body: Answer) {
+        Task {
+            do {
+                var answer: Answer
+                do {
+                    answer = try await request(path, method: method, body: body)
+                } catch let problem as Problem where problem.code == 409 && body["departure"] != nil {
+                    // Dem Display fehlt die Uhrzeit.
+                    _ = try await request("/api/time", method: "PUT", body: ["epoch": Int(Date().timeIntervalSince1970)])
+                    answer = try await request(path, method: method, body: body)
+                }
+                if path.hasPrefix("/api/charge") { charge = answer } else { climate = answer }
+            } catch {
+                var text = error.localizedDescription
+                let code = (error as? Problem)?.code ?? 0
+                if code == 409 {
+                    text = tr(path == "/api/climate" ? "Die Klimasteuerung ist am Display nicht eingeschaltet."
+                                                     : "Dem Display fehlt die Uhrzeit.")
+                } else if code == 422 && body["departure"] != nil {
+                    text = tr("Die Abfahrt muss in der Zukunft liegen, höchstens ein Jahr voraus.")
+                } else if code == 422 && body["profile"] != nil {
+                    text = tr("Erst muss der Schalttest bestanden sein.")
+                } else if code == 422 && path.hasSuffix("action") {
+                    text = tr("Das geht gerade nicht.")
+                }
+                notice = Notice(title: tr("Hat nicht geklappt"), text: text)
+                await loadCharge()
+            }
+        }
     }
 
     private func loadWarnings() async {
@@ -588,6 +634,7 @@ final class CockpitModel: NSObject, ObservableObject {
     struct Problem: LocalizedError {
         let errorDescription: String?
         var unauthorized = false
+        var code = 0
     }
 
     func json(_ path: String, method: String = "GET", body: [String: Any]? = nil,
@@ -604,7 +651,7 @@ final class CockpitModel: NSObject, ObservableObject {
             guard reply.status == 200 || reply.status == 202 else {
                 throw Problem(errorDescription: reply.status == 401
                     ? tr("Dieses iPhone ist am Display nicht mehr angemeldet. Kopple es neu.")
-                    : Self.explain(reply.status), unauthorized: reply.status == 401)
+                    : Self.explain(reply.status), unauthorized: reply.status == 401, code: reply.status)
             }
             return try JSONSerialization.jsonObject(with: reply.body) as? [String: Any] ?? [:]
         }
@@ -622,7 +669,7 @@ final class CockpitModel: NSObject, ObservableObject {
         switch (response as? HTTPURLResponse)?.statusCode {
         case 200, 202: break
         case 401: throw Problem(errorDescription: tr("Passwort falsch oder kurz gesperrt"), unauthorized: true)
-        case let code: throw Problem(errorDescription: Self.explain(code ?? 0))
+        case let code: throw Problem(errorDescription: Self.explain(code ?? 0), code: code ?? 0)
         }
         return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
     }
@@ -668,6 +715,21 @@ final class CockpitModel: NSObject, ObservableObject {
         } catch let problem as Problem where problem.unauthorized {
             if !overBluetooth { logOut() }
             throw problem
+        }
+    }
+
+    /// Ein neuer Preis wird zuerst gespeichert; nimmt das Display ihn nicht an, beginnt kein Urlaub.
+    func startTrip(price: Double?) {
+        Task {
+            do {
+                if let price {
+                    _ = try await request("/api/config/energy", method: "PUT", body: ["price": price])
+                }
+                _ = try await request("/api/trip/start", method: "POST")
+                notice = Notice(title: tr("Urlaub gestartet"), text: "")
+            } catch {
+                notice = Notice(title: tr("Hat nicht geklappt"), text: error.localizedDescription)
+            }
         }
     }
 

@@ -60,6 +60,10 @@ Ab der Display-Firmware mit `api_level` 2: Warnliste, Abfahrts-Checkliste, CO2 u
 ANLEITUNG.md). Android überwacht im Hintergrund mit einem Vordergrunddienst (`WatchService.java`), das iPhone
 mit dem Hintergrundmodus `bluetooth-central` (`Info.plist`); beides nur über Bluetooth. Ab Cockpit 2.3.3 wird das Merkmal „Warnmeldung“ abonniert, davor abgefragt.
 
+## Laden und Klima
+Ab `api_level` 3: `/api/charge` und `/api/climate`, abgefragt alle 5 s, solange Karten oder Seiten sichtbar sind.
+Code: `Charge.java` und `Charge.swift`.
+
 ## Demo-Modus
 
 *Demo ansehen* auf dem Startbildschirm oder der Schalter unter *Setup* zeigt alle Ansichten mit erfundenen

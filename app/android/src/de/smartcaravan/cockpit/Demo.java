@@ -31,6 +31,7 @@ final class Demo implements Api.Link {
             data = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
             long now = System.currentTimeMillis() / 1000;
             data.getJSONObject("/api/telemetry").getJSONObject("trip").put("start_epoch", now - 3 * 86400);
+            data.getJSONObject("/api/charge").put("charge_expected", now + 15 * 3600);
         } catch (IOException | JSONException e) {
             throw new IllegalStateException(e);
         }
@@ -43,6 +44,8 @@ final class Demo implements Api.Link {
             JSONObject values = body == null ? new JSONObject() : new JSONObject(body);
             change(route, values);
             // Wie am Display: Quittieren und Checkliste antworten mit der ganzen Liste.
+            if (route.startsWith("/api/charge")) return data.getJSONObject("/api/charge").toString();
+            if (route.equals("/api/climate")) return data.getJSONObject("/api/climate").toString();
             if (route.equals("/api/warnings/ack")) return translated("/api/warnings");
             if (route.startsWith("/api/checklist/")) return translated("/api/checklist");
             return "{\"ok\":true}";
@@ -109,7 +112,7 @@ final class Demo implements Api.Link {
         return new JSONObject().put("modules", modules).toString();
     }
 
-    private void change(String route, JSONObject body) throws JSONException {
+    private void change(String route, JSONObject body) throws Exception {
         JSONObject config = data.getJSONObject("/api/config");
         JSONObject t = data.getJSONObject("/api/telemetry");
         JSONObject trip = t.getJSONObject("trip");
@@ -119,6 +122,20 @@ final class Demo implements Api.Link {
             return;
         }
         switch (route) {
+            case "/api/charge":
+                charge(body);
+                break;
+            case "/api/charge/action":
+                chargeAction(body);
+                break;
+            case "/api/climate":
+                JSONObject climate = data.getJSONObject(route);
+                merge(climate, body);
+                if (body.has("on")) {
+                    boolean on = body.getBoolean("on");
+                    climate.put("state", on ? 5 : 0).put("last_command", on ? 2 : 0);
+                }
+                break;
             case "/api/trip/start":
                 trip.put("active", true).put("start_epoch", now).put("stop_epoch", 0)
                         .put("water_l", 0).put("gas_kg", 0);
@@ -204,6 +221,57 @@ final class Demo implements Api.Link {
             default:
                 // Suchen, Koppeln und aehnliches gelten als erledigt.
         }
+    }
+
+    private void charge(JSONObject body) throws Exception {
+        JSONObject c = data.getJSONObject("/api/charge");
+        if (body.has("profile") && !c.getBoolean("confirmed")) throw new Api.Refused(422);
+        if (body.has("departure") && body.getLong("departure") != 0
+                && body.getLong("departure") <= System.currentTimeMillis() / 1000) throw new Api.Refused(422);
+        merge(c, body);
+        boolean full = c.getBoolean("full_now"), off = c.getInt("profile") == 0;
+        c.put("on", full || off).put("wanted_on", full || off).put("power", full || off ? 96 : 0)
+                .put("reason", off ? 0 : full ? 3 : 7).put("finding", full || off ? 2 : 1)
+                .put("charge_expected", full || off ? 0 : System.currentTimeMillis() / 1000 + 15 * 3600);
+    }
+
+    private void chargeAction(JSONObject body) throws Exception {
+        JSONObject c = data.getJSONObject("/api/charge");
+        JSONArray found = c.getJSONArray("found");
+        String what = body.getString("action"), host = body.optString("host");
+        switch (what) {
+            case "assign":
+            case "shore":
+                for (int i = 0; i < found.length(); i++) {
+                    JSONObject f = found.getJSONObject(i);
+                    boolean hit = f.getString("host").equals(host);
+                    if (what.equals("shore")) f.put("shore", hit);
+                    else if (hit) f.put("shore", false);
+                    if (hit && what.equals("assign")) {
+                        c.put("configured", true).put("confirmed", false).put("test_done", false).put("profile", 0)
+                                .put("host", host).put("id", f.getString("id")).put("model", f.getString("model"))
+                                .put("online", true).put("on", true).put("reason", 0).put("finding", 2).put("power", 96).put("charge_expected", 0);
+                    }
+                    if (hit && what.equals("shore") && f.getString("id").equals(c.getString("id"))) unassign(c);
+                }
+                break;
+            case "test":
+                c.put("test_done", true);
+                break;
+            case "confirm":
+                c.put("confirmed", true);
+                break;
+            case "remove":
+                unassign(c);
+                break;
+            default:
+                // Suchen ist in der Demo sofort fertig.
+        }
+    }
+
+    private static void unassign(JSONObject c) throws JSONException {
+        c.put("configured", false).put("confirmed", false).put("test_done", false).put("profile", 0)
+                .put("host", "").put("id", "").put("model", "").put("charge_expected", 0);
     }
 
     private static void merge(JSONObject into, JSONObject from) throws JSONException {

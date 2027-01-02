@@ -6,13 +6,10 @@ struct WhatsNewView: View {
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
     private static let new = [
-        tr("Warnungen ganz oben in der Übersicht, mit Quittieren und Mitteilungen"),
-        tr("Abfahrts-Checkliste"),
-        tr("CO2-Wert, -Einstellungen und -Verlauf; Strom am Landstrom-Anschluss"),
-        tr("Warnungen auch im Hintergrund, einschaltbar unter Setup"),
-        tr("Wettertendenz farbig: besser grün, schlechter orange, schnell schlechter rot"),
-        tr("Firmware-Vorabversionen zur Auswahl, einschaltbar unter Setup"),
-        tr("Release Notes vor dem Laden ansehen"),
+        tr("Ladesteuerung: Profile, Abfahrt, Vollladung und Einrichtung der Shellys"),
+        tr("Klima-Automatik einstellen und einschalten"),
+        tr("Beides als Karten in der Übersicht, ab Cockpit 2.7.0"),
+        tr("Beim Urlaubsstart wird der Strompreis abgefragt"),
     ]
     private static let fixed: [String] = []
 

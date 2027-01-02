@@ -66,6 +66,36 @@ fragen, was Akku spart. Mit älterer Firmware fragt sie regelmäßig nach.
 
 Verlasse dich bei Frost und Sicherung nicht allein auf das Handy.
 
+## Laden und Klima
+
+Ab Cockpit 2.7.0 stehen in der Übersicht zwei Karten: **Klima** unter den Kacheln, **Laden** ganz unten
+vor dem Abfahrts-Check. Beide brauchen die Anmeldung
+(gekoppeltes Handy oder Einstellungs-Passwort).
+
+### Ladesteuerung
+Das Display schaltet einen eigenen Shelly-Plug am Ladegerät nach dem Ladestand. Die App stellt nur ein.
+
+**Einrichten:**
+1. Beide Shellys (Ladegerät und Landstrom) ins WLAN des Displays bringen und ihnen dort eine feste IP-Adresse geben.
+2. Auf der Seite **Ladesteuerung** die Shellys suchen und den Plug am Ladegerät zuordnen.
+3. **Schalttest** starten und nur bestätigen, wenn das Ladegerät wirklich aus- und wieder angegangen ist.
+4. Ein Profil wählen.
+
+Außerdem dort: eigene Grenzen, Vollladung, Abfahrt mit gewünschtem Ladestand und der Landstromzähler.
+Dieselbe Shelly-Auswahl steht auch unter **Setup → Batterie und Strom**.
+Die angezeigte Uhrzeit für den nächsten Ladebeginn ist eine Schätzung.
+
+### Klima
+Die Karte erscheint nur, wenn die Klimasteuerung am Display eingeschaltet ist. Einstellen lassen sich Automatik,
+Wunschtemperatur, Nachtzeit, Lüfterstufen und Heizung. Die Infrarot-Befehle werden am Display angelernt.
+
+Die Anlage meldet nichts zurück: Die App zeigt nur, was zuletzt gesendet wurde. Beim Einschalten fragt sie nach,
+weil die Anlage dann auch ohne jemanden im Wagen starten kann.
+
+Lädt das Ladegerät nicht oder ist der Plug nicht erreichbar, steht das bei den Warnungen und kommt als
+Mitteilung aufs Handy. Wer ohne Landstrom steht, schaltet unter **Setup → Warnungen** *Autarkes Stehen* ein:
+Dann gibt es keine Meldung, wenn ein Shelly fehlt.
+
 ## Waage
 
 <img src="anleitung/waage.png" alt="Wasserwaage mit Neigung quer und längs" width="240">
@@ -78,6 +108,7 @@ Die App sagt, welche Seite du unterlegen und ob du das Stützrad anheben oder ab
 <img src="anleitung/energie.png" alt="Urlaubskosten und Batterie" width="240">
 
 - **Urlaub:** Kosten, Strom, Wasser und Gas. *Urlaub starten* setzt die Urlaubswerte auf null.
+  Vorher fragt die App, ob der Strompreis stimmt; über *Preis ändern* gibst du den richtigen ein.
 - **Batterie:** Ladestand, Spannung, Strom, Temperatur.
 - **Solar:** Leistung, Ladephase, Ladestrom. Die PV-Spannung liefert der Victron nur mit VE.Direct-Kabel.
 

@@ -68,6 +68,12 @@ final class Screens {
         void checklist(String command, JSONObject body);
         void confirm(String title, String text, String label, Runnable action);
         void page(int which);
+        /** Ab api_level 3: Ladesteuerung und Klima, null solange unbekannt. */
+        JSONObject charge();
+        JSONObject climate();
+        boolean online();
+        void command(String method, String path, JSONObject body);
+        void refresh();
         boolean background();
         void background(boolean on);
     }
@@ -325,6 +331,8 @@ final class Screens {
         s.root.addView(alerts);
         Safety safety = new Safety(a, host);
         String[] alertsShown = {""};
+        Charge charger = new Charge(a, host);
+        String[] chargeShown = {""};
         int layout = host.layout();
         VanView van = layout == 0 ? null : new VanView(a, VanView.OVERVIEW);
         if (van != null) card(s.root).addView(van);
@@ -337,17 +345,13 @@ final class Screens {
         banner.setFocusable(true);
         banner.setOnClickListener(v -> host.open(LEVEL));
 
-        LinearLayout depart = card(s.root);
-        depart.setBackground(Ui.pressable(a, a.getColor(R.color.surface), 18));
-        TextView departed = row(depart, L.t("Abfahrts-Check"));
-        depart.setFocusable(true);
-        depart.setOnClickListener(v -> host.page(Safety.CHECKLIST));
-
         Tile air = tile("CO2", false);
         Tile water = tile(L.t("Frischwasser"), true), gas = tile(L.t("Gas"), true), battery = tile(L.t("Batterie"), true),
                 solar = tile(L.t("Solar"), false), inside = tile(L.t("Innen 1"), false), probe = tile(L.t("Display-Sensor"), false),
                 outside = tile(L.t("Außen"), false);
         Runnable arrange = layout == 1 ? null : grid(s.root, water, gas, battery, solar, inside, probe, outside, air);
+        LinearLayout cooling = Ui.column(a);
+        s.root.addView(cooling);
 
         LinearLayout more = card(s.root);
         TextView volt = row(more, L.t("Batterie")), shore = row(more, L.t("Landstrom")), awning = row(more, host.awningName()),
@@ -356,6 +360,15 @@ final class Screens {
                 forecast = row(more, L.t("Wetter")), door = row(more, L.t("Tür")), second = row(more, L.t("Zweiter Tank")),
                 co2Row = row(more, "CO2");
 
+        // Ganz unten: Laden und Abfahrts-Check.
+        LinearLayout control = Ui.column(a);
+        s.root.addView(control);
+        LinearLayout depart = card(s.root);
+        depart.setBackground(Ui.pressable(a, a.getColor(R.color.surface), 18));
+        TextView departed = row(depart, L.t("Abfahrts-Check"));
+        depart.setFocusable(true);
+        depart.setOnClickListener(v -> host.page(Safety.CHECKLIST));
+
         s.update = t -> {
             test.setVisibility(t != null && t.optBoolean("test_mode") ? View.VISIBLE : View.GONE);
             JSONObject list = host.warnings();
@@ -363,6 +376,12 @@ final class Screens {
             if (!now.equals(alertsShown[0])) {
                 alertsShown[0] = now;
                 safety.cards(alerts);
+            }
+            String loads = String.valueOf(host.charge()) + host.climate() + host.apiLevel() + host.online() + host.loggedIn();
+            if (!loads.equals(chargeShown[0])) {
+                chargeShown[0] = loads;
+                charger.chargeCard(control);
+                charger.climateCard(cooling);
             }
             depart.setVisibility(host.apiLevel() >= 2 ? View.VISIBLE : View.GONE);
             departed.setText((host.checklist() == null ? "" : Safety.progress(host.checklist()) + " ") + "›");

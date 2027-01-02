@@ -86,6 +86,7 @@ struct TopicView: View {
             }
         }
         .navigationTitle(tr(topic.rawValue))
+        .modifier(Watching(model: model, active: topic == .power && model.apiLevel >= 3))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: "\(model.loggedIn) \(model.status == nil)") { await load() }
         .alert(question?.title ?? "", isPresented: Binding(get: { question != nil }, set: { if !$0 { question = nil } }),
@@ -307,9 +308,17 @@ struct TopicView: View {
                                               "frost_alarm_c": Int(alarm)])
             }
         }
-        Section(tr("Landstrom")) {
+        Section {
+            // Erst ab Cockpit 2.7.0.
+            if w["off_grid"] != nil {
+                toggle(tr("Autarkes Stehen"), w.flag("off_grid")) { send("/api/config/warnings", ["off_grid": $0]) }
+            }
             choice(tr("Absicherung am Stellplatz"), fuses.map { "\($0) A" },
                    fuses.firstIndex(of: w.int("shore_fuse_a")) ?? 0) { send("/api/config/warnings", ["shore_fuse_a": fuses[$0]]) }
+        } header: {
+            Text(tr("Landstrom"))
+        } footer: {
+            if w["off_grid"] != nil { Text(tr("Autarkes Stehen: Keine Meldung, wenn ein Shelly fehlt")) }
         }
     }
 
@@ -620,14 +629,27 @@ struct TopicView: View {
                 if let price = number("price", tr("Strompreis"), 0...10) { send("/api/config/energy", ["price": price]) }
             }
         }
-        Section(tr("Landstrom (Shelly)")) {
-            LabeledContent(tr("Status"), value: shore.flag("online") ? fmt(shore.num("power"), 0, "W")
-                : shore.flag("configured") ? tr("nicht erreichbar") : tr("kein Gerät"))
-            field(tr("Adresse des Shelly"), "shelly", keyboard: .URL)
-            Button(searching == "shelly" ? tr("Suche …") : tr("Automatisch suchen")) { detectShelly() }
-                .disabled(searching != nil)
-            Button(tr("Adresse speichern")) {
-                send("/api/config/shelly", ["host": (fields["shelly"] ?? "").trimmingCharacters(in: .whitespaces)])
+        if model.apiLevel >= 3 {
+            Section(tr("Landstrom (Shelly)")) {
+                LabeledContent(tr("Status"), value: shore.flag("online") ? fmt(shore.num("power"), 0, "W")
+                    : shore.flag("configured") ? tr("nicht erreichbar") : tr("kein Gerät"))
+            }
+            if let c = model.charge {
+                ShellySection(model: model, c: c) { title, text, button, action in ask(title, text, button, action) }
+            } else {
+                Section { ProgressView(tr("Lade …")) }
+            }
+        } else {
+            // Ältere Firmware kennt nur eine Adresse.
+            Section(tr("Landstrom (Shelly)")) {
+                LabeledContent(tr("Status"), value: shore.flag("online") ? fmt(shore.num("power"), 0, "W")
+                    : shore.flag("configured") ? tr("nicht erreichbar") : tr("kein Gerät"))
+                field(tr("Adresse des Shelly"), "shelly", keyboard: .URL)
+                Button(searching == "shelly" ? tr("Suche …") : tr("Automatisch suchen")) { detectShelly() }
+                    .disabled(searching != nil)
+                Button(tr("Adresse speichern")) {
+                    send("/api/config/shelly", ["host": (fields["shelly"] ?? "").trimmingCharacters(in: .whitespaces)])
+                }
             }
         }
     }

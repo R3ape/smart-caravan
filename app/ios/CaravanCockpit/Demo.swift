@@ -16,6 +16,7 @@ final class DemoDisplay {
             data = json
         }
         edit("/api/telemetry", "trip") { $0["start_epoch"] = Self.now - 3 * 86400 }
+        data["/api/charge"]?["charge_expected"] = Self.now + 15 * 3600
     }
 
     private static var now: Int { Int(Date().timeIntervalSince1970) }
@@ -26,6 +27,8 @@ final class DemoDisplay {
         if method != "GET" {
             change(route, body)
             // Wie am Display: Quittieren und Checkliste antworten mit der ganzen Liste.
+            if route.hasPrefix("/api/charge") { return data["/api/charge"] }
+            if route == "/api/climate" { return data[route] }
             if route == "/api/warnings/ack" { return translated("/api/warnings", "warnings") }
             if route.hasPrefix("/api/checklist/") { return translated("/api/checklist", "items") }
             return ["ok": true]
@@ -79,6 +82,53 @@ final class DemoDisplay {
         data[path]?["done"] = shown.filter { ($0["checked"] as? NSNumber)?.boolValue ?? false }.count
     }
 
+    private func flag(_ value: Any?) -> Bool { (value as? NSNumber)?.boolValue ?? false }
+
+    private func charge(_ body: [String: Any]) {
+        var c = data["/api/charge"] ?? [:]
+        c.merge(body) { _, new in new }
+        let full = flag(c["full_now"]), off = (c["profile"] as? NSNumber)?.intValue == 0
+        let charging = full || off
+        c["on"] = charging
+        c["wanted_on"] = charging
+        c["power"] = charging ? 96 : 0
+        c["reason"] = off ? 0 : full ? 3 : 7
+        c["finding"] = charging ? 2 : 1
+        c["charge_expected"] = charging ? 0 : Self.now + 15 * 3600
+        data["/api/charge"] = c
+    }
+
+    private func chargeAction(_ body: [String: Any]) {
+        var c = data["/api/charge"] ?? [:]
+        var found = c["found"] as? [[String: Any]] ?? []
+        let what = body["action"] as? String ?? "", host = body["host"] as? String ?? ""
+        func unassign() {
+            c.merge(["configured": false, "confirmed": false, "test_done": false, "profile": 0,
+                     "host": "", "id": "", "model": "", "charge_expected": 0]) { _, new in new }
+        }
+        switch what {
+        case "assign", "shore":
+            for i in found.indices {
+                let hit = found[i]["host"] as? String == host
+                if what == "shore" { found[i]["shore"] = hit } else if hit { found[i]["shore"] = false }
+                guard hit else { continue }
+                if what == "assign" {
+                    c.merge(["configured": true, "confirmed": false, "test_done": false, "profile": 0, "host": host,
+                             "id": found[i]["id"] ?? "", "model": found[i]["model"] ?? "", "online": true,
+                             "on": true, "reason": 0, "finding": 2, "power": 96, "charge_expected": 0]) { _, new in new }
+                } else if found[i]["id"] as? String == c["id"] as? String {
+                    unassign()
+                }
+            }
+        case "test": c["test_done"] = true
+        case "confirm": c["confirmed"] = true
+        case "remove": unassign()
+        default: break   // Suchen ist in der Demo sofort fertig.
+        }
+        c["found"] = found
+        data["/api/charge"] = c
+    }
+
     private var status: [String: Any] {
         let mask = data["/api/config"]?["modules_mask"] as? Int ?? 511
         return ["modules": Self.modules.enumerated().map { index, name -> [String: Any] in
@@ -100,6 +150,16 @@ final class DemoDisplay {
             return
         }
         switch route {
+        case "/api/charge":
+            charge(body)
+        case "/api/charge/action":
+            chargeAction(body)
+        case "/api/climate":
+            data[route]?.merge(body) { _, new in new }
+            if let on = body["on"] as? Bool {
+                data[route]?["state"] = on ? 5 : 0
+                data[route]?["last_command"] = on ? 2 : 0
+            }
         case "/api/warnings/ack":
             let list = data["/api/warnings"]?["warnings"] as? [[String: Any]] ?? []
             data["/api/warnings"]?["warnings"] = list.map { entry -> [String: Any] in
