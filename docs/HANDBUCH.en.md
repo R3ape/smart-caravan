@@ -25,6 +25,9 @@ inside the caravan and a **sensor ESP** that collects the sensors and the third-
 - [Supported sensors and third-party devices](#supported-sensors-and-third-party-devices)
 - [Available measurements](#available-measurements)
 - [Display and web interface](#display-and-web-interface)
+- [Charge control](#charge-control)
+- [Climate automation](#climate-automation)
+- [Charging warnings and off-grid stays](#charging-warnings-and-off-grid-stays)
 - [Wi-Fi, access point and BLE](#wi-fi-access-point-and-ble)
 - [Project structure](#project-structure)
 - [Required hardware](#required-hardware)
@@ -370,6 +373,140 @@ against table values by the host test `test_feuchte`.
 
 **No humidity, no warning.** With a BMP280 the bar stays off; that is intended, because without a
 humidity value nothing can be said.
+
+## Charge control
+
+*From Cockpit 2.7.0, currently a pre-release.*
+
+A caravan that stays on shore power keeps its battery full all the time. Charge control therefore switches the
+230 V charger on and off according to the state of charge. It is optional and off by default.
+
+> **Important:** The Cockpit switches a real device. Check during the first days that the charger switches on and off
+> as expected. It replaces neither the battery management system nor the charger's protective functions.
+
+The German names shown below in brackets are the labels in the German interface.
+
+### What you need
+
+- A Shelly plug of **its own** (Gen2 or newer, e.g. Plug M Gen3) with **only** the charger plugged into it.
+  The Shelly that meters the whole shore power is a different device and is never switched.
+- Battery values from the JBD BMS.
+- A charger that resumes its LiFePO4 programme **by itself** when 230 V come back. Many do, not all: try it first.
+- A charger whose power suits the plug.
+
+### Setting up
+
+1. Plug in the Shelly. It opens its own Wi-Fi "Shelly…". Connect your phone and open `192.168.33.1`.
+2. Under Wi-Fi, enter the name and password of the display's Wi-Fi.
+3. Choose **"Static IP"** there, e.g. IP `192.168.4.200`, netmask `255.255.255.0`, gateway `192.168.4.1`.
+   Use another address for the shore power Shelly, e.g. `192.168.4.201`.
+4. Set **no password** on the Shelly.
+5. Plug the charger into the plug.
+6. On the display, **Settings → Energy and charging → Shellys**: assign the plug as **charger** ("Ladegerät") and the
+   meter as **shore power** ("Landstrom").
+7. Start the **switch test**. The charger goes off for 8 seconds and on again. Confirm only if you saw that.
+   Only then can a profile be selected.
+
+The setup wizard offers the same steps.
+
+### Profiles
+
+Open them under **Settings → Energy and charging → Charge control**, or tap the charging line on the Energy page.
+
+| Profile | Charges below | Switches off at | Meant for |
+|---|---|---|---|
+| Off | – | – | the charger stays on |
+| Storage ("Standzeit") | 40 % | 70 % | long stays on shore power |
+| Ready to travel ("Reisebereit") | 70 % | 100 % | leaving soon |
+| Winter | 40 % | 60 % | winter storage |
+| Custom ("Eigenes") | your choice | your choice | your own limits |
+
+At least 30 minutes pass between two regular switchings. While a solar charger delivers, mains charging waits and only
+starts 10 percentage points below the lower limit.
+
+**Full charge:** every 3 weeks the charger charges fully once and holds for an hour (can be switched off, not in the
+Winter profile). "Charge full now" does it at once.
+
+**Planning a departure:** enter date and time on the number pad and choose the wanted state of charge. The display
+starts in good time, with a reserve for the slow end of charging. This needs the clock.
+
+**Display:** the Energy page shows profile and state, and during a pause also the expected time. It is an
+**estimate** from the consumption during pauses, the planned departure and the next full charge. Heating, fridge or
+solar can shift it considerably.
+
+### Safety
+
+| Case | Behaviour |
+|---|---|
+| Battery below **12.4 V** or a cell below **3.0 V** for more than 2 minutes | **Emergency charge**, even during a pause. It ends once at least 13.2 V are present and the lower limit is reached |
+| No values from the BMS for 5 minutes | The charger is switched on |
+| Battery below **1 °C** | **No** charging, not even in an emergency, because it damages LiFePO4. It resumes from 3 °C |
+| Display fails or loses the Wi-Fi | The Shelly switches itself back on after 30 minutes at the latest |
+| Profile "Off" | The charger is always on, also in frost |
+
+Without shore power nothing can be charged.
+
+## Climate automation
+
+*From Cockpit 2.7.0. **Not yet tried on a real air conditioner**.*
+
+The display takes the place of the remote control: it measures the inside temperature and sends the air conditioner
+the fitting infrared commands. It is meant for the Dometic FreshJet; the keys of other units can be learned too.
+The unit reports nothing back: the display only knows what it has sent.
+
+### What you need
+
+An IR receiver (for learning only) and an IR transmitter with a transistor at the display's **GPIO** connector.
+Wiring and parts are described in [ANSCHLUSS.md](../ANSCHLUSS.md) (German). The connector can do only one of the two:
+the receiver is plugged in for learning, the transmitter afterwards.
+
+### Learning
+
+Under **Settings → Sensors and climate → Air conditioner (infrared)**. The **"?"** there shows these instructions on
+the device. With **"SET"** the remote sends everything at once: mode, temperature and fan level.
+
+1. Choose "Learn" and plug in the receiver.
+2. Turn the remote away from the display and set mode, temperature and fan level.
+3. Tap "Learn" at the matching command, point at the receiver, press "SET", and once more when asked.
+
+| Command | Setting on the remote |
+|---|---|
+| Cool level 1, 2, 3 (and 4) | mode Cool, 19 °C, the fan level |
+| Fan | mode Fan |
+| Heat (only with a heater) | mode Heat, 26 °C |
+| Off | see below |
+
+**"Off":** the power key sends off and on alternately. With the remote showing on: point at the receiver and press
+power. Turn away, press power (on again). Point at the receiver, press power.
+
+At least **"Off" and one cooling level** must be learned. Then plug in the transmitter, choose "Send" and check that
+"Cool level 1" also switches the unit on from standby.
+
+### Using it
+
+Via the **"Klima"** button in the indoor climate card on the overview.
+
+- **Wanted temperature** 19 to 28 °C.
+- The further the inside is above it, the higher the fan level, up to the chosen level by day and a separate, quieter
+  one for the **night** (default 22:00 to 7:00, at most level 2).
+- Inside is the mean of the sensor box and the sensor on the display.
+- Once the target is reached the unit circulates quietly by day (if "Fan" is learned) and goes off at night.
+- The compressor stays in one state for at least 10 minutes.
+- Below 16 °C outside there is no cooling.
+- From 30 °C outside the display suggests a higher wanted temperature.
+- Without shore power the automation waits, likewise if the site fuse has not enough headroom.
+- **After a restart the automation is always off.** If the inside temperature is missing for 5 minutes it sends "Off".
+
+## Charging warnings and off-grid stays
+
+| Message | When |
+|---|---|
+| Charger is not charging | charge control finds that the charger does not charge despite power |
+| Charger plug unreachable | a profile is active and the plug has been gone for 5 minutes (not if the shore power Shelly is gone too) |
+
+**Off-grid:** without shore power the Shellys are dead. So that the display does not report them each time, set
+**"Off-grid"** to on under **warning triangle → Settings**. The messages about the shore power Shelly and the charger
+plug are then dropped, all other warnings remain. Back on shore power, set it to off again.
 
 ## Wi-Fi, access point and BLE
 
@@ -878,6 +1015,9 @@ If a card drops out while running, the display tries to mount it again at growin
   insulated window; it is an estimate, not a measurement.
 - **Shelly Gen1**: the conversion factor rests solely on the manufacturer's documentation
   and is not verified on any device. Only a Shelly Plus 1PM (Gen2) has been tried.
+- **Charge control:** finding, assigning, the switch test and switching by state of charge run on the device. Emergency
+  charge, full charge, cold block and departure are checked on a computer but not yet seen in real use.
+- **Climate automation** has not been tried on a real air conditioner yet.
 - **Door contact** is only provided for in the protocol; there is no evaluation.
 - **Second water tank** (`fill2Percent`) is in the protocol but is filled by no sensor.
 - **Wireless updates** are proven on the devices (display and sensor); how long the sensor update takes over BLE
@@ -979,6 +1119,8 @@ The versions of the last days (details in the [Cockpit README](../display-esp-ne
 
 | Version | Content |
 |---|---|
+| Cockpit 2.7.0, Sensor 1.21.0 (pre-release) | charge control through its own Shelly plug, climate automation over infrared, manual Shelly assignment, arrow buttons for scrolling, charging warnings, "Off-grid" switch |
+| Cockpit 2.3.x, Sensor 1.21.0 (pre-releases) | warning list with acknowledging, departure checklist, CO2 sensor (optional), infrared remote, test mode, warnings to the app over Bluetooth; no more Wi-Fi "sign in" window |
 | Cockpit 2.2.5, Sensor 1.20.9 | A single DS18B20 is detected and kept. Before, the sensor always read "outside" and "awning", took the empty second slot for a broken cable, forgot the probe and searched again every 10 seconds: it only flashed up briefly in the assignment dialog. Now a single probe counts as "outside", "awning" stays empty, and an assignment is only required with several probes. An assigned probe that is missing from the bus is still an error. The display is unchanged, its version number just counts along |
 | Cockpit 2.2.4, Sensor 1.20.8 | Victron solar charger: the energy page shows the charge stage (bulk, absorption, float, storage, equalise, fault, start, off; fault in red, "--" without a connection). The sensor now passes on all stages (storage, equalise, fault and start used to arrive as "active" only). `GET /api/telemetry` gains `solar.state_id` (number 0 to 8, see [HANDY-PROTOKOLL.md](HANDY-PROTOKOLL.md)); `solar.state` stays as German text |
 | Cockpit 2.2.3, Sensor 1.20.7 | JBD BMS with login: a BMS with new firmware (e.g. DGJBD 4.x) stays silent until you have logged in like the JBD app; the sensor now does that itself (factory password 123123, one automatic retry), a password of your own is entered in the BMS dialog (command `0x14`); new "Bericht" button with services, values and the course of the login; cause code "login refused". Victron: single faulty records no longer set the charger offline, the sensor listens every 9 instead of every 18 seconds, offline only counts after 3 minutes; the assignment dialog no longer shows "PV nan V"; the status list names the reason instead of "not reachable". Only the VE.Direct cable provides the panel voltage |

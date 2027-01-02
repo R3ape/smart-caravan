@@ -26,6 +26,9 @@ im Innenraum und einem **Sensor-ESP**, der die Messfühler und die Fremdgeräte 
 - [Verfügbare Messwerte](#verfügbare-messwerte)
 - [Bedienoberfläche und Weboberfläche](#bedienoberfläche-und-weboberfläche)
 - [Kondensationswarnung](#kondensationswarnung)
+- [Ladesteuerung](#ladesteuerung)
+- [Klima-Automatik](#klima-automatik)
+- [Warnungen zum Laden und autarkes Stehen](#warnungen-zum-laden-und-autarkes-stehen)
 - [WLAN, Access Point und BLE](#wlan-access-point-und-ble)
 - [Projektstruktur](#projektstruktur)
 - [Benötigte Hardware](#benötigte-hardware)
@@ -373,6 +376,140 @@ als 2 K kommt. Die Physik steht in `display-esp-next/include/Feuchte.h` und wird
 
 **Ohne Luftfeuchte keine Warnung.** Mit einem BMP280 bleibt der Balken aus — das ist so
 gewollt, denn ohne Feuchtewert lässt sich nichts aussagen.
+
+## Ladesteuerung
+
+*Ab Cockpit 2.7.0, zurzeit als Vorabversion.*
+
+Wer dauerhaft am Landstrom steht, hält seine Batterie immer voll. Die Ladesteuerung schaltet deshalb das
+230-V-Ladegerät nach dem Ladestand ein und aus. Sie ist freiwillig und ab Werk aus.
+
+> **Wichtig:** Das Cockpit schaltet damit ein echtes Gerät. Prüfe in den ersten Tagen, ob das Ladegerät wie erwartet
+> ein- und ausschaltet. Sie ersetzt weder das Batteriemanagement noch die Schutzfunktionen des Ladegeräts.
+
+### Was du brauchst
+
+- Einen **eigenen** Shelly-Plug (Gen2 oder neuer, zum Beispiel Plug M Gen3), in dem **nur** das Ladegerät steckt.
+  Der Shelly, der den gesamten Landstrom misst, ist ein anderes Gerät und wird nie geschaltet.
+- Batteriewerte vom JBD-BMS.
+- Ein Ladegerät, das nach dem Einschalten der 230 V **von selbst** wieder im LiFePO4-Programm lädt. Viele tun das,
+  aber nicht alle: Vorher einmal ausprobieren.
+- Die Leistung des Ladegeräts muss zum Plug passen.
+
+### Einrichten
+
+1. Shelly einstecken. Er öffnet ein eigenes WLAN „Shelly…“. Mit dem Handy verbinden und `192.168.33.1` öffnen.
+2. Unter Wi-Fi Name und Passwort des Display-WLANs eintragen.
+3. Dort **„Static IP“** wählen, zum Beispiel IP `192.168.4.200`, Netzmaske `255.255.255.0`, Gateway `192.168.4.1`.
+   Für den Landstrom-Shelly eine andere Adresse nehmen, zum Beispiel `192.168.4.201`.
+4. **Kein Passwort** auf dem Shelly setzen.
+5. Ladegerät in den Plug stecken.
+6. Am Display **Einstellungen → Energie und Laden → Shellys**: den Plug als **„Ladegerät“**, den Stromzähler als
+   **„Landstrom“** zuordnen.
+7. **Schalttest** starten. Das Ladegerät geht 8 Sekunden aus und wieder an. Nur wenn du das gesehen hast,
+   mit **„Ja, hat reagiert“** bestätigen. Erst danach lässt sich ein Profil wählen.
+
+Dasselbe geht im Einrichtungsassistenten (Schritt „Ladesteuerung“).
+
+### Profile
+
+Öffnen unter **Einstellungen → Energie und Laden → Ladesteuerung** oder durch Antippen der Zeile „Laden: …“ auf der
+Energie-Seite.
+
+| Profil | Laden unter | Abschalten bei | Gedacht für |
+|---|---|---|---|
+| Aus | – | – | Ladegerät bleibt immer an |
+| Standzeit | 40 % | 70 % | der Wagen steht länger am Strom |
+| Reisebereit | 70 % | 100 % | du willst bald los |
+| Winter | 40 % | 60 % | Winterlager |
+| Eigenes | wählbar | wählbar | eigene Grenzen |
+
+Zwischen zwei normalen Schaltungen liegen mindestens 30 Minuten. Liefert ein Solarregler Ertrag, wartet das
+Netzladen und beginnt erst 10 Prozentpunkte unter der unteren Grenze.
+
+**Vollladung:** Alle 3 Wochen lädt das Ladegerät einmal voll und hält eine Stunde (abschaltbar, nicht im Profil
+Winter). **„Jetzt voll laden“** macht das sofort.
+
+**Abfahrt planen:** Datum und Uhrzeit über das Ziffernfeld eingeben und den gewünschten Ladestand wählen. Das
+Display beginnt rechtzeitig vorher, mit einer Reserve für das langsame Ende der Ladung. Dafür braucht es die Uhrzeit.
+
+**Anzeige:** Auf der Energie-Seite steht Profil und Zustand, in einer Pause auch „bis ca. …“. Das ist eine
+**Schätzung** aus dem Verbrauch der Pausen, der geplanten Abfahrt und der nächsten Vollladung. Heizung,
+Kühlschrank oder Solar können sie deutlich verschieben.
+
+### Sicherheit
+
+| Fall | Verhalten |
+|---|---|
+| Batterie unter **12,4 V** oder eine Zelle unter **3,0 V**, länger als 2 Minuten | **Notladung**, auch mitten in einer Pause. Sie endet, wenn wieder mindestens 13,2 V anliegen und die untere Grenze erreicht ist |
+| 5 Minuten keine Werte vom BMS | Das Ladegerät wird eingeschaltet |
+| Batterie unter **1 °C** | Es wird **nicht** geladen, auch nicht im Notfall, weil LiFePO4 dabei Schaden nimmt. Ab 3 °C geht es weiter |
+| Display fällt aus oder verliert das WLAN | Der Shelly schaltet sich nach spätestens 30 Minuten selbst wieder ein |
+| Profil „Aus“ | Das Ladegerät ist immer an, auch bei Frost |
+
+Ohne Landstrom kann nichts geladen werden.
+
+## Klima-Automatik
+
+*Ab Cockpit 2.7.0. Noch **nicht an einer echten Klimaanlage erprobt**.*
+
+Das Display ersetzt die Fernbedienung: Es misst die Temperatur innen und schickt der Klimaanlage per Infrarot die
+passenden Befehle. Gedacht ist das für die Dometic FreshJet, angelernt werden können die Tasten anderer Anlagen ebenso.
+Die Anlage meldet nichts zurück: Das Display weiß nur, was es gesendet hat.
+
+### Was du brauchst
+
+Einen IR-Empfänger (nur zum Anlernen) und einen IR-Sender mit Transistor am Anschluss **GPIO** des Displays.
+Anschluss und Teile stehen in [ANSCHLUSS.md](../ANSCHLUSS.md). Der Anschluss kann nur eines von beidem: Zum Anlernen
+steckt der Empfänger, danach der Sender.
+
+### Anlernen
+
+Unter **Einstellungen → Sensoren und Klima → Klimaanlage (Infrarot)**. Das **„?“** dort zeigt diese Anleitung am Gerät.
+Die Fernbedienung schickt mit **„SET“** alles auf einmal: Modus, Temperatur und Lüfterstufe.
+
+1. „Anlernen“ wählen, Empfänger anstecken.
+2. Fernbedienung vom Display wegdrehen, Modus, Temperatur und Lüfterstufe einstellen.
+3. Beim passenden Befehl auf „Anlernen“ tippen, auf den Empfänger richten, „SET“ drücken, auf Nachfrage noch einmal.
+
+| Befehl | Einstellung an der Fernbedienung |
+|---|---|
+| Kühlen Stufe 1, 2, 3 (und 4) | Modus Kühlen, 19 °C, jeweilige Lüfterstufe |
+| Lüften | Modus Lüften |
+| Heizen (nur mit Heizung) | Modus Heizen, 26 °C |
+| Aus | siehe unten |
+
+**„Aus“:** Die Ein/Aus-Taste schickt abwechselnd aus und ein. Bei laufender Fernbedienung: auf den Empfänger richten
+und Ein/Aus drücken. Wegdrehen, Ein/Aus (wieder an). Auf den Empfänger richten, Ein/Aus.
+
+Mindestens **„Aus“ und eine Kühlstufe** müssen angelernt sein. Danach den Sender anstecken, „Senden“ wählen und
+prüfen, ob „Kühlen Stufe 1“ die Anlage auch aus dem Stand-by einschaltet.
+
+### Bedienen
+
+Über den Knopf **„Klima“** in der Karte „Wohnklima“ auf der Übersicht.
+
+- **Wunschtemperatur** 19 bis 28 °C.
+- Je weiter es innen darüber liegt, desto höher die Lüfterstufe. Höchstens die gewählte Stufe tags, und eine eigene,
+  leisere für die **Nachtruhe** (Vorgabe 22 bis 7 Uhr, höchstens Stufe 2).
+- Innen zählt der Mittelwert aus Sensor-Box und Sensor am Display.
+- Ist das Ziel erreicht, wälzt die Anlage tags leise um (wenn „Lüften“ angelernt ist), nachts geht sie aus.
+- Der Kompressor bleibt mindestens 10 Minuten in einem Zustand.
+- Unter 16 °C außen wird nicht gekühlt.
+- Bei 30 °C und mehr draußen schlägt das Display eine höhere Wunschtemperatur vor.
+- Ohne Landstrom wartet die Automatik, ebenso wenn an der Absicherung nicht genug frei ist.
+- **Nach einem Neustart ist die Automatik immer aus.** Fehlt 5 Minuten lang die Innentemperatur, schickt sie „Aus“.
+
+## Warnungen zum Laden und autarkes Stehen
+
+| Meldung | Wann |
+|---|---|
+| Ladegerät lädt nicht | Die Ladesteuerung stellt fest, dass das Ladegerät trotz Strom nicht lädt |
+| Lade-Plug nicht erreichbar | Profil aktiv, Plug seit 5 Minuten weg (nicht, wenn auch der Landstrom-Shelly weg ist) |
+
+**Autarkes Stehen:** Ohne Landstrom sind die Shellys stromlos. Damit das Display sie nicht jedes Mal meldet, unter
+**Warndreieck → Einstellungen** den Schalter **„Autarkes Stehen“** auf „An“ stellen. Dann entfallen die Meldungen zu
+Landstrom-Shelly und Lade-Plug, alle anderen Warnungen bleiben. Wieder am Strom, den Schalter zurück auf „Aus“.
 
 ## WLAN, Access Point und BLE
 
@@ -823,6 +960,9 @@ Einstellungsspeicher des ESP32, übersteht Stromausfall und Neustart*).
 | Einbaulage und Nullpunkt der Wasserwaage | Display; Nullpunkt auch Weboberfläche | Sensor-NVS |
 | BMS- und Victron-Adresse | Display oder Weboberfläche | Sensor-NVS |
 | Strompreis, Shelly | Display oder Weboberfläche | Display-NVS |
+| Ladesteuerung (Plug, Profil, Abfahrt) | Display, Weboberfläche oder Handy-App | Display-NVS |
+| Klima-Automatik | Display oder Handy-App; Anlernen nur am Display | Display-NVS |
+| „Autarkes Stehen“ | Display oder Handy-App | Display-NVS |
 | Batterie-Nennkapazität und Reserve | Weboberfläche | Display-NVS |
 
 Die Dateien `include/Secrets.h` (beide Projekte) sind **optional** und nicht versioniert.
@@ -860,6 +1000,8 @@ Ohne Karte läuft alles andere normal weiter.
 | Wasserwaage driftet oder springt | lose Montage, tatsächliche Bewegung oder instabiler Beschleunigungssensor | Rohwinkel über `/api/telemetry` über mehrere Minuten vergleichen | Sensor fest verschrauben, nach kurzer Beruhigung neu nullen; bleibt der Rohwinkel im Stand instabil, Sensor prüfen |
 | Keine Historie | Karte fehlt, voll oder defekt | `/api/system` → `sd_online` | Karte neu formatieren (FAT32) |
 | Landstrom bleibt leer | Shelly nicht erreichbar | `/api/telemetry` | Shelly und Display im selben WLAN? |
+| Suche findet keinen Shelly | Shelly nicht im WLAN des Displays | `http://<Adresse>/shelly` im Browser am Display-WLAN | Adresse muss mit `192.168.4.` beginnen; feste IP prüfen, dann „Neu suchen“ |
+| Ladegerät bleibt aus | Pause laut Profil oder Batterie zu kalt | Grund im Dialog „Ladesteuerung“ | „Jetzt voll laden“ oder Profil „Aus“ |
 | Display startet ständig neu | nach vier schnellen Neustarts Safe-Mode | Serienprotokoll | Ursache beheben; im Safe-Mode bleiben BLE und Shelly aus |
 | Sensor wird per BLE nicht gefunden | Sensor hängt nach einem USB-Flash oder hat wackelige Versorgung | serielles Log des Sensors: „BLE advertising as 'CaravanSensor'“? | Sensor kurz vom Strom trennen, USB-Kabel und Netzteil prüfen; das Display koppelt danach von selbst |
 | Display zeigt „Verschlüsselung fehlgeschlagen“, Sensor meldet „unbekanntes Gerät abgewiesen“ | Sensor ist schon mit einem anderen Display gekoppelt (z. B. nach Display-Tausch) | Am Sensor die **BOOT-Taste** drücken (5 Minuten Kopplungsfenster), dann koppelt das Display neu |
@@ -888,6 +1030,9 @@ Ohne Karte läuft alles andere normal weiter.
   gedämmtes Fenster — sie ist eine Schätzung, keine Messung.
 - **Shelly Gen1** — der Umrechnungsfaktor stützt sich allein auf die Herstellerdokumentation
   und ist an keinem Gerät geprüft. Erprobt ist nur ein Shelly Plus 1PM (Gen2).
+- **Ladesteuerung:** Finden, Zuordnen, Schalttest und Schalten nach Ladestand laufen am Gerät. Notladung, Vollladung,
+  Kältesperre und Abfahrt sind am Rechner geprüft, im echten Betrieb noch nicht erlebt.
+- **Klima-Automatik** ist noch nicht an einer echten Klimaanlage erprobt.
 - **Türkontakt** ist nur im Protokoll vorgesehen, es gibt keine Auswertung.
 - **Zweiter Wassertank** (`fill2Percent`) steht im Protokoll, wird aber von keinem Fühler
   befüllt.
@@ -990,6 +1135,8 @@ Die Versionen der letzten Tage (Details im [Cockpit-README](../display-esp-next/
 
 | Version | Inhalt |
 |---|---|
+| Cockpit 2.7.0, Sensor 1.21.0 (Vorabversion) | Ladesteuerung über einen eigenen Shelly-Plug, Klima-Automatik über Infrarot, Shellys selbst zuordnen, Pfeiltasten zum Scrollen, Warnungen zum Laden, Schalter „Autarkes Stehen“ |
+| Cockpit 2.3.x, Sensor 1.21.0 (Vorabversionen) | Warnliste mit Quittieren, Abfahrts-Checkliste, CO2-Sensor (optional), Infrarot-Fernbedienung, Testmodus, Warnungen per Bluetooth an die App; kein „Anmelden“-Fenster mehr beim WLAN |
 | Cockpit 2.2.5, Sensor 1.20.9 | Ein einzelner DS18B20 wird erkannt und behalten. Bisher las der Sensor „Außen“ und „Vorzelt“ immer beide, wertete den leeren zweiten Platz als Kabelbruch, vergaß den Fühler und suchte alle 10 Sekunden neu: Er blitzte im Zuordnungsdialog nur kurz auf. Jetzt gilt ein einzelner Fühler als „Außen“, „Vorzelt“ bleibt leer, und eine Zuordnung wird nur bei mehreren Fühlern verlangt. Ein zugeordneter Fühler, der am Bus fehlt, bleibt ein Fehler. Das Display ist unverändert, seine Versionsnummer zählt nur mit |
 | Cockpit 2.2.4, Sensor 1.20.8 | Victron-Solarregler: Die Energie-Seite zeigt die Ladephase (Bulk, Absorption, Float, Lagerung, Ausgleich, Fehler, Start, Aus; Fehler rot, ohne Verbindung „--“). Der Sensor reicht jetzt alle Phasen weiter (bisher kamen Lagerung, Ausgleich, Fehler und Start nur als „Aktiv“ an). `GET /api/telemetry` hat dazu `solar.state_id` (Nummer 0 bis 8, siehe [HANDY-PROTOKOLL.md](HANDY-PROTOKOLL.md)); `solar.state` bleibt als deutscher Text erhalten |
 | Cockpit 2.2.3, Sensor 1.20.7 | JBD-BMS mit Anmeldung: Ein BMS mit neuer Firmware (z. B. DGJBD 4.x) schweigt, bis man sich wie mit der JBD-App angemeldet hat; der Sensor tut das jetzt selbst (Werkspasswort 123123, einmal automatische Wiederholung), ein eigenes Passwort trägt man im BMS-Dialog ein (Befehl `0x14`); neuer Knopf „Bericht“ mit Diensten, Werten und Ablauf der Anmeldung; Ursachencode „Anmeldung abgelehnt“. Victron: einzelne fehlerhafte Datensätze setzen den Regler nicht mehr auf offline, der Sensor hört alle 9 statt alle 18 Sekunden zu, offline gilt erst nach 3 Minuten; der Zuordnungsdialog zeigt kein „PV nan V“ mehr; die Statusliste nennt den Grund statt „nicht erreichbar“. Die Panelspannung liefert nur das VE.Direct-Kabel |

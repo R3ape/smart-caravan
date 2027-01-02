@@ -31,6 +31,10 @@ Temperatur und die Neigung beim Aufstellen. Ohne Cloud, ohne Internet, ohne Kont
   Für „innen“ lässt sich ein zweiter Klimasensor direkt am Display anschließen.
 - **Nivellieren:** Das Display zeigt, wie schief der Wohnwagen steht und wie viele Millimeter du an welcher Seite
   auffahren musst.
+- **Ladesteuerung** (optional, Vorabversion 2.7.0): schaltet das Ladegerät über einen eigenen Shelly-Plug nach dem
+  Ladestand, mit Profilen, Abfahrtsplanung, Notladung und Kältesperre. [Mehr dazu](docs/HANDBUCH.md#ladesteuerung)
+- **Klima-Automatik** (optional, Vorabversion 2.7.0): hält die Wunschtemperatur, indem das Display die Klimaanlage per
+  Infrarot bedient. Noch nicht an einer echten Anlage erprobt. [Mehr dazu](docs/HANDBUCH.md#klima-automatik)
 - **Warnungen:** zum Beispiel bei Kondensation (Tauwasser), niedrigem Gasstand oder schwacher Sensorbatterie.
 - **Verlauf:** Die Werte werden auf einer microSD-Karte gespeichert, so siehst du den Tagesverlauf.
 - **Auch am Handy:** Das Display baut ein eigenes WLAN auf. Damit rufst du die Werte im Browser ab und richtest
@@ -67,7 +71,8 @@ flowchart LR
 **Je nachdem, was du messen willst:** Neigungssensor (BNO055 oder BNO08x), Klimasensor (BME280 oder BMP280),
 zwei Temperaturfühler (DS18B20), Ultraschallsensor für den Wassertank (A02YYUW), Batterie-Management (JBD),
 Victron-Solarregler, Shelly-Zwischenstecker für den Landstrom, und für Gas entweder eine Waage (HX711 mit
-Wägezelle), ein Mopeka-Pro-Sensor oder ein Senso4s.
+Wägezelle), ein Mopeka-Pro-Sensor oder ein Senso4s. Für die Ladesteuerung ein zweiter Shelly-Plug (Gen2 oder neuer)
+nur am Ladegerät, für die Klima-Automatik IR-Empfänger und IR-Sender ([Anschluss](ANSCHLUSS.md)).
 
 Platine und Gehäuseteile zum Selbstdrucken findest du im Ordner [`hardware/`](hardware/README.md).
 
@@ -92,6 +97,9 @@ Das meiste läuft am echten Gerät. Einiges ist noch nicht ausprobiert oder hat 
 | Batterie (JBD) mit Anmeldung | **Am Gerät erprobt** an einem BMS mit neuer Firmware (DGJBD 4.4): Das Display meldet sich wie die JBD-App an, Werkspasswort 123123; ein eigenes Passwort trägt man im BMS-Dialog ein |
 | Victron-Solarregler über Bluetooth | **Am Gerät erprobt** (Leistung, Strom und Batteriespannung). Die Panelspannung sendet der Regler per Bluetooth nicht, sie kommt nur über das Kabel |
 | Victron-Solarregler über Kabel (VE.Direct) | **Noch nicht getestet** |
+| Ladesteuerung (2.7.0): Shellys finden und zuordnen, Schalttest, Schalten nach Ladestand | **Am Gerät erprobt** |
+| Ladesteuerung: Notladung, Vollladung, Kältesperre, Abfahrt, Lade-Warnungen | **Noch nicht im Betrieb erlebt** (am Rechner geprüft) |
+| Klima-Automatik, CO2-Sensor | **Noch nicht getestet** |
 | Türkontakt | **Nur vorbereitet**, ohne Funktion |
 
 Was als „noch nicht getestet“ steht, ist programmiert, kann aber Fehler oder Komplikationen zeigen. Melde sie gern.
@@ -128,6 +136,9 @@ durch alles Weitere:
 
 ### 4. Neue Versionen
 
+Der Web-Flasher installiert die letzte fertige Version. Vorabversionen wie 2.7.0 spielst du per Funkupdate mit dem
+Sammelpaket `CaravanUpdate-….scu` aus den Releases ein.
+
 Neue Versionen stehen auf der Seite der [Releases](https://github.com/R3ape/smart-caravan/releases). Am
 einfachsten spielst du sie wieder mit dem Web-Flasher ein. Ohne Kabel geht es über das **Funkupdate**
 (Setup → Wartung → „Funkupdate freigeben“), dort nimmt das Display nur Pakete an, die der Projektautor signiert hat.
@@ -146,7 +157,7 @@ erfundenen Werten, auch ganz ohne Display.
 
 | Handy | Stand |
 |---|---|
-| Android (ab 10) | Fertig in den [Releases](https://github.com/R3ape/smart-caravan/releases) unter „Handy-App“ (aktuell 1.6.0); sie meldet neue Versionen von App und Firmware. Die WLAN-Verbindung samt Einstellungen und Funkupdate war **am Handy erprobt** (bis 1.3). Bluetooth und die Einstellungen in der App (ab 1.4) sind **noch nicht am echten Display erprobt** |
+| Android (ab 10) | Fertig in den [Releases](https://github.com/R3ape/smart-caravan/releases) unter „Handy-App“; sie meldet neue Versionen von App und Firmware. Die WLAN-Verbindung samt Einstellungen und Funkupdate war **am Handy erprobt** (bis 1.3). Bluetooth und die Einstellungen in der App (ab 1.4) sind **noch nicht am echten Display erprobt** |
 | iPhone (ab iOS 17) | Der Quelltext liegt in [app/ios](app/ios): selbst bauen mit Xcode; automatisches Verbinden braucht ein bezahltes Apple-Entwicklerkonto. Die **Bluetooth-Verbindung zum echten Display ist am iPhone erprobt** (Version 1.5), die Einstellungen der Version 1.6 **noch nicht am Gerät** |
 
 **Eigene App oder Anbindung:** Das Protokoll, über das die App mit dem Display spricht, ist beschrieben

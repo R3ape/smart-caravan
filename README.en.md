@@ -31,6 +31,10 @@ when you set it up. No cloud, no internet, no account.
   A second climate sensor can be connected directly to the display for "inside".
 - **Levelling:** the display shows how much the caravan is tilted and by how many millimetres you have to raise
   which side.
+- **Charge control** (optional, pre-release 2.7.0): switches the charger through its own Shelly plug according to the
+  state of charge, with profiles, departure planning, emergency charge and cold block. [More](docs/HANDBUCH.en.md#charge-control)
+- **Climate automation** (optional, pre-release 2.7.0): keeps your wanted temperature by operating the air conditioner
+  over infrared. Not yet tried on a real unit. [More](docs/HANDBUCH.en.md#climate-automation)
 - **Warnings:** for example for condensation (dew), low gas level or a weak sensor battery.
 - **History:** the values are saved on a microSD card, so you can see the course of the day.
 - **On your phone too:** the display creates its own Wi-Fi. Use it to read the values in a browser and to set
@@ -67,6 +71,8 @@ flowchart LR
 **Depending on what you want to measure:** tilt sensor (BNO055 or BNO08x), climate sensor (BME280 or BMP280), two
 temperature sensors (DS18B20), ultrasonic sensor for the water tank (A02YYUW), battery management (JBD), Victron solar
 charger, Shelly plug for mains power, and for gas either a scale (HX711 with load cell), a Mopeka Pro sensor or a Senso4s.
+For charge control a second Shelly plug (Gen2 or newer) for the charger only, for the climate automation an IR receiver
+and an IR transmitter ([wiring](ANSCHLUSS.md), German).
 
 The board and the enclosure parts for 3D printing are in the [`hardware/`](hardware/README.en.md) folder.
 
@@ -91,6 +97,9 @@ Most of it runs on the real device. Some parts have not been tried yet or have k
 | Battery (JBD) with login | **Tried on the device** with a BMS with new firmware (DGJBD 4.4): the display logs in like the JBD app, factory password 123123; a password of your own is entered in the BMS dialog |
 | Victron solar charger over Bluetooth | **Tried on the device** (power, current and battery voltage). The charger does not send the panel voltage over Bluetooth, it only comes over the cable |
 | Victron solar charger over cable (VE.Direct) | **Not tested yet** |
+| Charge control (2.7.0): finding and assigning the Shellys, switch test, switching by state of charge | **Tried on the device** |
+| Charge control: emergency charge, full charge, cold block, departure, charging warnings | **Not yet seen in use** (checked on a computer) |
+| Climate automation, CO2 sensor | **Not tested yet** |
 | Door contact | **Prepared only**, no function |
 
 Anything listed as "not tested yet" is programmed but may show errors or complications. Please report them.
@@ -126,6 +135,9 @@ Power both devices. The display shows the boot image and then the **setup wizard
 
 ### 4. New versions
 
+The web flasher installs the latest finished version. Install pre-releases such as 2.7.0 by wireless update with the
+combined package `CaravanUpdate-….scu` from the releases.
+
 New versions are on the [releases](https://github.com/R3ape/smart-caravan/releases) page. The easiest way is to install
 them again with the web flasher. Without a cable use the **wireless update** (Setup → Maintenance → "Release wireless update"); the
 display accepts only packages signed by the project's author.
@@ -143,7 +155,7 @@ wireless update still goes over Wi-Fi. The **demo mode** shows every view with m
 
 | Phone | Status |
 |---|---|
-| Android (10 or later) | Ready to download in the [releases](https://github.com/R3ape/smart-caravan/releases) under "Handy-App" (currently 1.6.0); it reports new versions of the app and the firmware. The Wi-Fi connection with settings and wireless update was **tried on a phone** (up to 1.3). Bluetooth and the settings in the app (from 1.4) are **not yet tried with a real display** |
+| Android (10 or later) | Ready to download in the [releases](https://github.com/R3ape/smart-caravan/releases) under "Handy-App"; it reports new versions of the app and the firmware. The Wi-Fi connection with settings and wireless update was **tried on a phone** (up to 1.3). Bluetooth and the settings in the app (from 1.4) are **not yet tried with a real display** |
 | iPhone (iOS 17 or later) | The source code is in [app/ios](app/ios): build it yourself with Xcode; connecting automatically needs a paid Apple developer account. The **Bluetooth connection to a real display is tried on an iPhone** (version 1.5); the settings of version 1.6 are **not yet tried on the device** |
 
 **Your own app or integration:** The protocol the app uses to talk to the display is described
