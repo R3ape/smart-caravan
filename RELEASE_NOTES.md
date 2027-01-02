@@ -1,5 +1,9 @@
 > **Vorabversion (Pre-Release) zum Ausprobieren.** Die Ladesteuerung **schaltet dein Ladegerät** und ist noch neu. Die Klima-Automatik ist noch **nicht** an einer echten Klimaanlage geprüft. Wer auf Nummer sicher gehen will, bleibt bei 2.2.5.
 
+### Behoben in Cockpit 2.7.4 und Sensor 1.21.1
+- **Dauer-Neustarts durch eine defekte SD-Karte:** Eine lahme oder beschädigte Karte konnte das Display immer wieder neu starten. Es gibt jetzt beim Warten auf die Karte Rechenzeit ab und meldet die Karte nach dem dritten Hänger ab. Mit einer defekten Karte am Gerät geprüft. Die Karte solltest du dann tauschen.
+- **Wasserwaage blieb auf „Neigung über 45°“ stehen:** Lieferte der Lagesensor keine Werte mehr, zeigte die Sensorbox den letzten Wert unbegrenzt weiter. Sie startet den Lagesensor jetzt selbst neu. Am Gerät noch nicht nachgestellt; bisher half ein Neustart der Sensorbox.
+
 ### Behoben in 2.7.2: Handy-App fand das Display nicht mehr
 - Nach einer Weile außer Reichweite konnte sich die Handy-App erst nach einem Neustart des Displays wieder verbinden. Das Display sendete zwar, aber ohne die Kennung, nach der die App sucht. Die Kennung wird jetzt regelmäßig neu gesetzt. Am Gerät bisher nur kurz erprobt.
 - Der Kopplungsdialog zeigt zusätzlich „sichtbar: ja/nein“.
@@ -34,7 +38,7 @@
 - Nach der Einrichtung den Schalttest machen, erst dann lässt sich ein Profil wählen.
 
 ### Hinweise
-- Cockpit 2.7.2 und Sensor 1.21.0 (seit 2.3.0 unverändert). Zum Aktualisieren genügt `CaravanUpdate-2.7.2.scu`.
-- Die Versionen 2.4 bis 2.6 und 2.7.1 waren Teststände und wurden nicht veröffentlicht.
+- Cockpit 2.7.4 und Sensor 1.21.1. Zum Aktualisieren genügt `CaravanUpdate-2.7.4.scu`.
+- Die Versionen 2.4 bis 2.6, 2.7.1 und 2.7.3 waren Teststände und wurden nicht veröffentlicht.
 - Am Gerät bestätigt: Shellys finden und zuordnen, Schalttest, Ladesteuerung, Anzeige der Pause, Schalter „Autarkes Stehen“.
 - Noch offen: Notladung, Vollladung, Kältesperre und Abfahrt im echten Betrieb, die neuen Lade-Warnungen, Klima-Automatik, CO2-Sensor.

@@ -113,6 +113,9 @@ class I2cSensors {
   float lengthMm_ = config::level::VEHICLE_LENGTH_MM;
   float widthMm_ = config::level::VEHICLE_WIDTH_MM;
   uint32_t lastLevelSample_ = 0, lastBmeSample_ = 0;
+  // Zeitpunkt des letzten frischen Messwerts vom Lagesensor (siehe tick()).
+  uint32_t lastGravityMs_ = 0;
+  static constexpr uint32_t kLevelStummMs = 5000;
   // Wiederanlauf: nach fehlgeschlagener Initialisierung oder unplausiblen
   // Messwerten wurde der Sensor frueher nie wieder angefasst - ein erst spaeter
   // angestecktes Geraet blieb bis zum Neustart tot. Jetzt erneute Versuche mit

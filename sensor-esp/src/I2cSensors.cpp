@@ -106,6 +106,7 @@ void I2cSensors::tryInitLevel() {
     Serial.printf("Lagesensor an 0x%02X: BNO055 (Beschleunigung, ohne Fusion)\n", adr);
     levelStatus.success();
     levelFails_ = 0; levelRetryAt_ = 0;
+    lastGravityMs_ = millis();
     return;
   }
 
@@ -120,6 +121,7 @@ void I2cSensors::tryInitLevel() {
     Serial.printf("Lagesensor an 0x%02X: BNO08x (SHTP)\n", adr);
     levelStatus.success();
     levelFails_ = 0; levelRetryAt_ = 0;
+    lastGravityMs_ = millis();
     return;
   }
 
@@ -229,6 +231,20 @@ void I2cSensors::tick() {
     float g[3];
     float rollGrad = NAN, nickGrad = NAN;
     const bool frisch = schwerkraft(g);
+    if (frisch) lastGravityMs_ = now;
+    // Bleiben die Messwerte aus, stand frueher der letzte Wert fuer immer da und der Sensor
+    // galt weiter als in Ordnung (am Geraet: "Neigung ueber 45 Grad" trotz Zurueckstellen).
+    if (!frisch && now - lastGravityMs_ >= kLevelStummMs) {
+      Serial.println("Lagesensor liefert keine Werte mehr - wird neu gestartet");
+      level_.rawRollDegrees = level_.rawPitchDegrees = NAN;
+      level_.rollDegrees = level_.pitchDegrees = NAN;
+      level_.rollMm = level_.pitchMm = NAN;
+      rawX_ = rawY_ = NAN;
+      gRuhigOk_ = false;
+      levelFilter_ = {};          // nicht mit der alten Lage mischen
+      levelStatus.fail("Lagesensor liefert keine Werte");
+      levelRetryAt_ = now + 1000;
+    }
     if (frisch) {
       gravityWindow_.push(g, now);
       if (learner_.hasReference()) {
@@ -306,6 +322,8 @@ bool I2cSensors::schwerkraft(float v[3]) {
     // ausschliesslich hier aufgefrischt werden. Ohne diesen Aufruf stehen die
     // Zahlen still, waehrend der Sensor weiter als online gilt - genau dieser
     // Fehler war am Geraet zu sehen.
+    // Hat sich der Baustein selbst zurueckgesetzt, ist die Bestellung des Berichts weg.
+    if (bno08x_.hasReset()) bno08x_.enableGravity(50);
     if (!bno08x_.dataAvailable()) return false;
     v[0] = bno08x_.getGravityX();
     v[1] = bno08x_.getGravityY();

@@ -136,6 +136,7 @@ volatile uint64_t g_sdTotalMb = 0;
 // dafuer ist, ausfuehren muss es aber loop(): beginStorage() schaltet ueber den
 // I2C-Portexpander - denselben Bus, an dem der Touchcontroller haengt.
 volatile bool g_sdReinitPending = false;
+void pruefeSdTempo(uint32_t dauerUs);   // meldet eine zu langsame Karte ab
 bool displayOnline = false;
 // Safe-Mode: nach mehreren schnellen Neustarts hintereinander werden optionale
 // Module (BLE/Sensor-Gateway, Shelly) NICHT gestartet, damit das Geraet
@@ -957,7 +958,8 @@ void sensorTask(void*) {
       // geschrieben wird - sonst stockte die Ausgabe nach Serial mit.
       if (sdOnline) { SdLock sperre(200); if (sperre) sysLogDrain(true); }
       else          { sysLogDrain(false); }
-      recordMaxDuration(maxSdUs, begonnenUs); }
+      recordMaxDuration(maxSdUs, begonnenUs);
+      pruefeSdTempo(micros() - begonnenUs); }
     // Abbrueche ueber den Zaehler erkennen, nicht ueber den Zustand: ein
     // Reconnect innerhalb desselben tick()-Aufrufs bliebe sonst unsichtbar.
     const uint32_t abbrueche = sensorLink.disconnects();
@@ -3211,6 +3213,12 @@ void pruneCsvArchive() {
 
 void beginStorage();   // Vorwaertsdeklaration fuer den Wiederanlauf
 
+// Eine Karte, die sich anmeldet, aber sekundenlang fuer einen Zugriff braucht, wird abgemeldet.
+// Nach dem dritten Mal bleibt sie es: das Neuanmelden gelingt ja und wuerde endlos wiederholt.
+constexpr uint32_t kSdZuLangsamUs = 3000000;
+constexpr uint8_t kSdMaxLangsam = 3;
+uint8_t g_sdLangsam = 0;
+
 // SD-Fehler zaehlen und mit wachsendem Abstand erneut versuchen.
 // Laeuft im Sensortask - hier darf weder LVGL noch der I2C-Bus angefasst
 // werden. Die Anzeige fuehrt loop() anhand von sdOnline nach.
@@ -3229,12 +3237,29 @@ void noteSdFailure(const char* grund) {
          grund, (unsigned long)((g_sdRetryAt - millis()) / 1000));
 }
 
+void pruefeSdTempo(uint32_t dauerUs) {
+  if (dauerUs < kSdZuLangsamUs) return;
+  // Auch zaehlen, wenn der Zugriff nach dem langen Warten gescheitert ist und die Karte damit
+  // schon als gestoert gilt: genau so verhielt sich die defekte Karte am Geraet.
+  static uint32_t zuletzt = 0;
+  if (millis() - zuletzt > 600000UL) g_sdLangsam = 0;   // einzelne Haenger verjaehren
+  zuletzt = millis();
+  if (sdOnline) noteSdFailure("Karte zu langsam");
+  if (++g_sdLangsam >= kSdMaxLangsam) {
+    sdOnline = false;
+    g_sdRetryAt = 0;
+    g_sdGaveUp = true;
+    sysLog(LogLevel::Warn, "SD", "Karte dreimal zu langsam - bleibt abgemeldet (pruefen oder tauschen)");
+  }
+}
+
 // Vom Knopf in den Einstellungen: die Suche von vorn beginnen (auch nach "aufgegeben").
 // Der Versuch selbst laeuft wie immer in loop().
 bool deviceRescanSd() {
   if (!displayOnline || sdOnline) return false;
   g_sdGaveUp = false;
   g_sdFails = 0;
+  g_sdLangsam = 0;
   g_sdRetryAt = 0;
   g_sdReinitPending = true;
   return true;
