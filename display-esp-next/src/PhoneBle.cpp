@@ -46,6 +46,13 @@ NimBLECharacteristic* g_info = nullptr;
 NimBLECharacteristic* g_warn = nullptr;
 WarnStand g_warnStand;
 
+// Warum wurde zuletzt getrennt? Der Rueckruf merkt es sich, loop() schreibt es ins Protokoll.
+volatile int g_trennGrund = 0;
+volatile bool g_getrennt = false;
+
+constexpr uint32_t kPruefMs = 3000;          // Takt der Selbstpruefung
+constexpr uint32_t kAuffrischMs = 60000;    // ohne Handy jede Minute die Aussendung neu setzen
+
 Conn* freierPlatz() {
   for (auto& c : g_conn) if (c.handle == 0xFFFF) return &c;
   return nullptr;
@@ -250,6 +257,21 @@ void handleRequest(Conn& c, uint8_t id, const uint8_t* msg, size_t len) {
   forward(c, id, r);
 }
 
+// Die Aussendung jedes Mal vollstaendig neu setzen. Am Geraet gesehen: das Display sendete, aber
+// ohne Service-Kennung, und nach genau der sucht die App. Der Name gehoert in die Scan-Antwort,
+// er passt nicht neben die 128-Bit-Kennung.
+bool sichtbarStarten() {
+  NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
+  adv->stop();
+  NimBLEAdvertisementData daten, antwort;
+  daten.setFlags(BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP);
+  daten.addServiceUUID(kSvcUuid);
+  antwort.setName("CaravanDisplay");
+  adv->enableScanResponse(true);
+  const bool gesetzt = adv->setAdvertisementData(daten) && adv->setScanResponseData(antwort);
+  return adv->start() && gesetzt;
+}
+
 // ---- GATT-Rueckrufe (laufen im Bluetooth-Task) --------------------------------------------
 class ServerCb : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer* srv, NimBLEConnInfo& info) override {
@@ -259,11 +281,12 @@ class ServerCb : public NimBLEServerCallbacks {
     frei->handle = info.getConnHandle();
     frei->mtu = info.getMTU();
     // Beim Verbinden endet die Sichtbarkeit: fuer das zweite Handy neu starten.
-    if (freierPlatz()) NimBLEDevice::startAdvertising();
+    if (freierPlatz()) sichtbarStarten();
   }
-  void onDisconnect(NimBLEServer*, NimBLEConnInfo& info, int) override {
+  void onDisconnect(NimBLEServer*, NimBLEConnInfo& info, int grund) override {
+    g_trennGrund = grund; g_getrennt = true;
     if (Conn* c = findConn(info.getConnHandle())) { c->handle = 0xFFFF; c->authed = false; c->in.reset(); }
-    NimBLEDevice::startAdvertising();
+    sichtbarStarten();
   }
   void onMTUChange(uint16_t mtu, NimBLEConnInfo& info) override {
     if (Conn* c = findConn(info.getConnHandle())) c->mtu = mtu;
@@ -304,6 +327,40 @@ class WarnCb : public NimBLECharacteristicCallbacks {
   }
 };
 
+// Selbstheilung: Nach Abbruechen ausser Reichweite war das Display bis zum Neustart nicht mehr findbar.
+// Tote Plaetze freigeben und die Sichtbarkeit wieder einschalten, mit Protokoll.
+void selbstpruefung() {
+  static uint32_t letzte = 0, frisch = 0;
+  static bool startFehler = false;
+  if (g_getrennt) {
+    g_getrennt = false;
+    sysLog(LogLevel::Info, "PHONE", "Getrennt, Grund %d, noch verbunden %d, Heap %u",
+           g_trennGrund, connectedCount(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+  }
+  const uint32_t jetzt = millis();
+  if (jetzt - letzte < kPruefMs) return;
+  letzte = jetzt;
+
+  for (auto& c : g_conn) {
+    if (c.handle == 0xFFFF) continue;
+    ble_gap_conn_desc desc;
+    if (ble_gap_conn_find(c.handle, &desc) == 0) continue;   // Verbindung gibt es wirklich
+    sysLog(LogLevel::Warn, "PHONE", "Tote Verbindung %u aufgeraeumt", (unsigned)c.handle);
+    c.handle = 0xFFFF; c.authed = false; c.in.reset();
+  }
+
+  if (!freierPlatz()) return;
+  // Ohne Handy regelmaessig auffrischen, auch wenn angeblich gesendet wird.
+  const bool auffrischen = connectedCount() == 0 && jetzt - frisch >= kAuffrischMs;
+  if (!auffrischen && NimBLEDevice::getAdvertising()->isAdvertising()) { startFehler = false; return; }
+  frisch = jetzt;
+  const bool ok = sichtbarStarten();
+  if (!ok && !startFehler)
+    sysLog(LogLevel::Warn, "PHONE", "Sichtbarkeit laesst sich nicht starten, Heap %u",
+           (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+  startFehler = !ok;
+}
+
 ServerCb g_serverCb;
 ReqCb g_reqCb;
 WarnCb g_warnCb;
@@ -334,15 +391,12 @@ void begin() {
   g_warn->setCallbacks(&g_warnCb);
   srv->start();
 
-  NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
-  adv->addServiceUUID(kSvcUuid);
-  adv->setName("CaravanDisplay");
-  adv->enableScanResponse(true);
-  adv->start();
+  sichtbarStarten();
   sysLog(LogLevel::Info, "PHONE", "Handy-BLE bereit (%d Handys gekoppelt)", g_keys.count());
 }
 
 void pump() {
+  selbstpruefung();
   if (!g_pending.used) return;
   Conn* c = findConn(g_pending.handle);
   if (c) handleRequest(*c, g_pending.id, g_pending.data, g_pending.len);
@@ -382,6 +436,7 @@ uint32_t pairingCode() { return g_gate.code(); }
 uint32_t pairingSecondsLeft() { return g_gate.secondsLeft(millis()); }
 int phoneCount() { return g_keys.count(); }
 int connectedCount() { int n = 0; for (auto& c : g_conn) if (c.handle != 0xFFFF) ++n; return n; }
+bool visible() { return NimBLEDevice::getAdvertising()->isAdvertising(); }
 void forgetAll() {
   g_keys.clear();
   keysSave();

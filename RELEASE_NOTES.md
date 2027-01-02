@@ -1,5 +1,10 @@
 > **Vorabversion (Pre-Release) zum Ausprobieren.** Die Ladesteuerung **schaltet dein Ladegerät** und ist noch neu. Die Klima-Automatik ist noch **nicht** an einer echten Klimaanlage geprüft. Wer auf Nummer sicher gehen will, bleibt bei 2.2.5.
 
+### Behoben in 2.7.2: Handy-App fand das Display nicht mehr
+- Nach einer Weile außer Reichweite konnte sich die Handy-App erst nach einem Neustart des Displays wieder verbinden. Das Display sendete zwar, aber ohne die Kennung, nach der die App sucht. Die Kennung wird jetzt regelmäßig neu gesetzt. Am Gerät bisher nur kurz erprobt.
+- Der Kopplungsdialog zeigt zusätzlich „sichtbar: ja/nein“.
+- Die Vorabversion 2.7.0 wurde deshalb zurückgezogen. Wer sie installiert hat, sollte auf 2.7.2 aktualisieren.
+
 ### Neu seit 2.3.3
 
 **Ladesteuerung (optional)**
@@ -29,7 +34,7 @@
 - Nach der Einrichtung den Schalttest machen, erst dann lässt sich ein Profil wählen.
 
 ### Hinweise
-- Cockpit 2.7.0 und Sensor 1.21.0 (seit 2.3.0 unverändert). Zum Aktualisieren genügt `CaravanUpdate-2.7.0.scu`.
-- Die Versionen 2.4 bis 2.6 waren Teststände und wurden nicht veröffentlicht.
+- Cockpit 2.7.2 und Sensor 1.21.0 (seit 2.3.0 unverändert). Zum Aktualisieren genügt `CaravanUpdate-2.7.2.scu`.
+- Die Versionen 2.4 bis 2.6 und 2.7.1 waren Teststände und wurden nicht veröffentlicht.
 - Am Gerät bestätigt: Shellys finden und zuordnen, Schalttest, Ladesteuerung, Anzeige der Pause, Schalter „Autarkes Stehen“.
 - Noch offen: Notladung, Vollladung, Kältesperre und Abfahrt im echten Betrieb, die neuen Lade-Warnungen, Klima-Automatik, CO2-Sensor.

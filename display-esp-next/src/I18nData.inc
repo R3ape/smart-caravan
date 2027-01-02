@@ -1,5 +1,5 @@
 // ERZEUGT von tools/make_i18n.py - nicht von Hand aendern.
-// 1267 Eintraege, sortiert nach den Bytes des deutschen Schluessels.
+// 1270 Eintraege, sortiert nach den Bytes des deutschen Schluessels.
   {"\nSensor-Box %.1f \302\260C   Display %.1f \302\260C", "\nSensor box %.1f \302\260C   Display %.1f \302\260C", "\nSensorbox %.1f \302\260C   Display %.1f \302\260C"},
   {"\nbis ca. %s", "\nuntil about %s", "\ntot ongeveer %s"},
   {"\nbis unter %u %%", "\nuntil below %u %%", "\ntot onder %u %%"},
@@ -466,6 +466,7 @@
   {"Gasvorrat niedrig", "Gas running low", "Gasvoorraad laag"},
   {"Gekoppelte Handys: %d", "Paired phones: %d", "Gekoppelde telefoons: %d"},
   {"Gekoppelte Handys: %d, verbunden: %d", "Paired phones: %d, connected: %d", "Gekoppelde telefoons: %d, verbonden: %d"},
+  {"Gekoppelte Handys: %d, verbunden: %d, sichtbar: %s", "Paired phones: %d, connected: %d, visible: %s", "Gekoppelde telefoons: %d, verbonden: %d, zichtbaar: %s"},
   {"Gemerkte Werte dieser Flasche geladen - mit Speichern \303\274bernehmen", "Saved values of this cylinder loaded - confirm with Save", "Opgeslagen waarden van deze fles geladen - bevestigen met Opslaan"},
   {"Genau 6 Zeichen. Leer lassen = Werkspasswort 123123.", "Exactly 6 characters. Leave empty = factory password 123123.", "Precies 6 tekens. Leeg laten = standaardwachtwoord 123123."},
   {"Geraete suchen", "Search devices", "Apparaten zoeken"},
@@ -1207,6 +1208,7 @@
   {"gut", "good", "goed"},
   {"heute", "today", "vandaag"},
   {"h\303\266her", "higher", "hoger"},
+  {"ja", "yes", "ja"},
   {"kalibriert", "calibrated", "gekalibreerd"},
   {"kein Empfang", "no signal", "geen ontvangst"},
   {"kein Luftdruck", "no air pressure", "geen luchtdruk"},
@@ -1223,6 +1225,7 @@
   {"nach links geneigt", "tilted left", "naar links gekanteld"},
   {"nach rechts geneigt", "tilted right", "naar rechts gekanteld"},
   {"nach vorn geneigt", "tilted forwards", "naar voren gekanteld"},
+  {"nein", "no", "nee"},
   {"nicht eingelegt", "not inserted", "niet geplaatst"},
   {"nicht erreichbar", "not reachable", "niet bereikbaar"},
   {"nicht geeignet", "not suitable", "niet geschikt"},

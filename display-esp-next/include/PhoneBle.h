@@ -32,5 +32,6 @@ uint32_t pairingSecondsLeft();
 int phoneCount();                          // gekoppelte Handys
 void forgetAll();                          // alle Schluessel loeschen, Verbindungen trennen
 int connectedCount();                      // gerade verbundene Handys
+bool visible();                            // sendet das Display gerade (findbar)?
 
 }  // namespace phoneble

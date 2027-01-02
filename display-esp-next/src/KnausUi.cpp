@@ -5109,7 +5109,8 @@ void KnausUi::refreshPhoneModal() {
     snprintf(b, sizeof(b), "%s", tr("Kopplung geschlossen. \"Neuer Code\" starten."));
   }
   lv_label_set_text(phoneRest_, b);
-  snprintf(b, sizeof(b), tr("Gekoppelte Handys: %d, verbunden: %d"), phoneble::phoneCount(), phoneble::connectedCount());
+  snprintf(b, sizeof(b), tr("Gekoppelte Handys: %d, verbunden: %d, sichtbar: %s"), phoneble::phoneCount(),
+           phoneble::connectedCount(), phoneble::visible() ? tr("ja") : tr("nein"));
   lv_label_set_text(phoneInfo_, b);
 }
 
