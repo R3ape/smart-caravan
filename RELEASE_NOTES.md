@@ -7,7 +7,7 @@
 ### Behoben in 2.7.2: Handy-App fand das Display nicht mehr
 - Nach einer Weile außer Reichweite konnte sich die Handy-App erst nach einem Neustart des Displays wieder verbinden. Das Display sendete zwar, aber ohne die Kennung, nach der die App sucht. Die Kennung wird jetzt regelmäßig neu gesetzt. Am Gerät bisher nur kurz erprobt.
 - Der Kopplungsdialog zeigt zusätzlich „sichtbar: ja/nein“.
-- Die Vorabversion 2.7.0 wurde deshalb zurückgezogen. Wer sie installiert hat, sollte auf 2.7.2 aktualisieren.
+- Die Vorabversion 2.7.0 wurde deshalb zurückgezogen. Wer sie installiert hat, sollte auf 2.7.4 aktualisieren.
 
 ### Neu seit 2.3.3
 
